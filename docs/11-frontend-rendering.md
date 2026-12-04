@@ -115,7 +115,7 @@ authenticated (Laravel's `guest` middleware).
 ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, false);
 ```
 
-[`LoadDataProvider`](../hashtagcms-api/src/main/java/org/hashtagcms/api/spi/LoadDataProvider.java)
+[`LoadDataProvider`](../hashtagcms-contract/src/main/java/org/hashtagcms/api/spi/LoadDataProvider.java)
 is a pluggable seam with two shipped implementations:
 
 - **`LocalLoadDataProvider`** (default) — calls the in-process

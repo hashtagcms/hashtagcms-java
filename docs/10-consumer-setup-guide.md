@@ -77,12 +77,7 @@ repository is needed. You can declare the standalone dependencies directly, or i
         <artifactId>spring-boot-starter-data-jpa</artifactId>
     </dependency>
 
-    <!-- MySQL driver -->
-    <dependency>
-        <groupId>com.mysql</groupId>
-        <artifactId>mysql-connector-j</artifactId>
-        <scope>runtime</scope>
-    </dependency>
+    <!-- No JDBC driver needed: hashtagcms-core ships the MySQL, MariaDB and PostgreSQL drivers. -->
 </dependencies>
 ```
 
@@ -129,6 +124,7 @@ spring.application.name=my-cms
 
 # Database (see step 4 to create it)
 spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+# PostgreSQL: spring.datasource.url=jdbc:postgresql://localhost:5432/mycms
 spring.datasource.username=mycms
 spring.datasource.password=change-me
 

@@ -48,6 +48,15 @@ public final class AdminAccountProvisioner {
      */
     public static Result provision(UserRepository userRepository, JdbcTemplate jdbcTemplate,
                                    PasswordEncoder passwordEncoder, String email, String password) {
+        return provision(userRepository, jdbcTemplate, passwordEncoder, null, email, password);
+    }
+
+    /**
+     * As {@link #provision(UserRepository, JdbcTemplate, PasswordEncoder, String, String)}, also
+     * setting the admin's display name when {@code name} is not blank.
+     */
+    public static Result provision(UserRepository userRepository, JdbcTemplate jdbcTemplate,
+                                   PasswordEncoder passwordEncoder, String name, String email, String password) {
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("An admin email is required");
         }
@@ -61,6 +70,9 @@ public final class AdminAccountProvisioner {
                 .email(cleanEmail)
                 .userType(UserType.Staff)
                 .build());
+        if (name != null && !name.isBlank()) {
+            user.setName(name.trim());
+        }
         user.setUserType(UserType.Staff);
         user.setPassword(passwordEncoder.encode(plain));
         User saved = userRepository.save(user);

@@ -39,10 +39,37 @@ class InstallControllerGuardTest {
     @Test
     void installedSiteRejectsMigrateSeedRunAndSave() throws Exception {
         InstallController c = controller(dataSourceWithStaffCount(1));
-        assertThatThrownBy(c::runMigrate).isInstanceOf(ResponseStatusException.class).hasMessageContaining("already installed");
-        assertThatThrownBy(() -> c.runSeed(true)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> c.runInstall(false)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(() -> c.save("admin@example.com", "secret123")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> c.runMigrate(null, null)).isInstanceOf(ResponseStatusException.class).hasMessageContaining("already installed");
+        assertThatThrownBy(() -> c.runSeed(true, null, null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> c.runInstall(false, null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> c.save(null, java.util.Map.of("user_email", "admin@example.com", "user_password", "secret123")))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void installedSiteRejectsEvenTheRightCode() throws Exception {
+        InstallController c = controller(dataSourceWithStaffCount(1));
+        c.setConfiguredCode("ABCD-EFGH-JKLM");
+        assertThatThrownBy(() -> c.runMigrate("ABCD-EFGH-JKLM", null)).hasMessageContaining("already installed");
+    }
+
+    @Test
+    void notInstalledSiteStillNeedsTheInstallCode() throws Exception {
+        InstallController c = controller(dataSourceWithStaffCount(0));
+        c.setConfiguredCode("ABCD-EFGH-JKLM");
+        assertThatThrownBy(() -> c.runMigrate(null, null)).hasMessageContaining("install code");
+        assertThatThrownBy(() -> c.runInstall(false, "WRONG-CODE", null)).hasMessageContaining("install code");
+        assertThatThrownBy(() -> c.save(null, java.util.Map.of("user_email", "admin@example.com", "user_password", "secret123")))
+                .hasMessageContaining("install code");
+        assertThat(c.verify(null, "abcd efgh jklm").getStatusCode().value()).isEqualTo(200);
+        assertThat(c.verify("ABCDEFGHJKLM", null).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void generatedCodesAreRandomAndReadable() {
+        String a = InstallController.generateCode();
+        assertThat(a).matches("[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}");
+        assertThat(a).isNotEqualTo(InstallController.generateCode());
     }
 
     @Test
@@ -50,7 +77,7 @@ class InstallControllerGuardTest {
         DataSource ds = mock(DataSource.class);
         when(ds.getConnection()).thenThrow(new SQLException("connection refused"));
         InstallController c = controller(ds);
-        assertThatThrownBy(c::runMigrate).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> c.runMigrate(null, null)).isInstanceOf(ResponseStatusException.class);
         assertThat(c.status().getBody()).asString().contains("installed=true").contains("connected=false");
     }
 }

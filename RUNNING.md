@@ -10,7 +10,7 @@ Before starting the application, ensure the following services and tools are run
 
 - **Java Development Kit (JDK)**: Java 21+ (`java -version`)
 - **Maven**: 3.9+ (`mvn -version`)
-- **MySQL**: Running on port `3306` (database name: `test_htcms` or configured in properties)
+- **Database**: MySQL 8, MariaDB or PostgreSQL (for example MySQL on port `3306`, database `test_htcms`, or as configured in properties)
 - **Redis**: Running on port `6379`
 
 ---
@@ -103,7 +103,7 @@ Configuration files are located in `hashtagcms-app/src/main/resources/`:
 ### Core Infrastructure (`application.properties`)
 - `server.port=8082` — Web server port (overridable via `SERVER_PORT` or `PORT`).
 - `server.servlet.context-path=/hashtag-cms` — Base servlet context path mounting the application (`SERVER_SERVLET_CONTEXT_PATH`).
-- `spring.datasource.*` — MySQL connection credentials (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
+- `spring.datasource.*` — database connection (MySQL, MariaDB or PostgreSQL; the URL picks it) (`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`).
 - `spring.data.redis.*` — Redis host, port, and password (`SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT`, `SPRING_DATA_REDIS_PASSWORD`).
 - See [`.env.example`](.env.example) at the repository root for a complete reference of all environment variables.
 

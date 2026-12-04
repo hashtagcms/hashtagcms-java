@@ -16,11 +16,11 @@ cd hashtagcms-java
 ### Step 1: Prerequisites
 - **JDK 21** (`java -version`)
 - **Maven 3.9+** (`mvn -version`)
-- **MySQL 8.x** (or H2 in-memory for evaluation — see [09-running-without-a-database.md](09-running-without-a-database.md))
+- **MySQL 8.x, MariaDB 10.6+ or PostgreSQL 13+** (or H2 in-memory for evaluation — see [09-running-without-a-database.md](09-running-without-a-database.md))
 - **Redis** *(optional, only if `cache.enabled=true`)*
 
 ### Step 2: Configure Environment & Database
-Create an empty MySQL database and configure credentials (via environment variables or `hashtagcms-app/src/main/resources/application.properties`):
+Create an empty database (MySQL shown; for PostgreSQL use `createdb mycms` and a `jdbc:postgresql://` URL) and configure credentials (via environment variables or `hashtagcms-app/src/main/resources/application.properties`):
 
 ```bash
 mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4;"
@@ -47,7 +47,7 @@ This runs the Flyway baseline (`V1__baseline.sql`), seeds `classpath:db/seed/*.j
 ### Step 5: Run
 ```bash
 ./cms run
-# or: java -jar hashtagcms-app/target/hashtagcms-app-1.0-SNAPSHOT.jar
+# or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 ```
 - Frontend: `http://localhost:8082/hashtag-cms/`
 - Admin: `http://localhost:8082/hashtag-cms/admin/dashboard`

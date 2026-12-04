@@ -67,7 +67,7 @@ Install HashtagCMS: create the schema and seed data.
 
 | Option | Default | Description |
 |---|---|---|
-| `--langs` | `en` | Informational (translation-content seeding is not ported) |
+| `--langs` | `en` | Comma-separated languages to install, e.g. `en,fr` (adds each to every seeded site with its translations) |
 | `--schema-only` | `false` | Create schema only; skip seeding |
 | `--force` | `false` | Seed even tables that already contain rows |
 | `--admin-email` | — | After seeding, reset/create this Staff admin |

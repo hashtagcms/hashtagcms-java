@@ -18,7 +18,7 @@ There are two ways to run HashtagCMS Java:
 |---|---|
 | JDK | **21** (the build uses Lombok; run Maven under JDK 21) |
 | Maven | 3.9+ |
-| MySQL | 8.x (schema uses InnoDB, `utf8mb4`) |
+| Database | MySQL 8.x, MariaDB 10.6+ or PostgreSQL 13+ (the JDBC URL picks it) |
 | Redis | Optional; used for caching when `cache.enabled=true` |
 | Node.js | Only to rebuild admin/frontend assets (bundled via the Maven build) |
 
@@ -36,7 +36,7 @@ There are two ways to run HashtagCMS Java:
 mvn clean install                       # or: ./cms build
 ```
 
-The runnable jar is `hashtagcms-app/target/hashtagcms-app-1.0-SNAPSHOT.jar`.
+The runnable jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`.
 
 ### 2. Configure the database
 
@@ -45,6 +45,7 @@ Set the datasource in `hashtagcms-app/src/main/resources/application.properties`
 
 ```properties
 spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+# PostgreSQL: spring.datasource.url=jdbc:postgresql://localhost:5432/mycms
 spring.datasource.username=root
 spring.datasource.password=secret
 ```
@@ -65,6 +66,15 @@ SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
   ./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
 ```
 
+**Or use the web installer** (as in the PHP edition): skip the command, start the app
+(step 4) against the empty database and open `http://localhost:8082/hashtag-cms/install`.
+It first asks for the one-time **install code** that the app writes to the server log at
+startup while the site is not installed (`HTCMS_INSTALLER_CODE` sets a fixed one). Then it
+creates the tables, loads the CMS data, and asks for the site title, name, domain and
+context and for the admin's name, email and password. It turns itself off once an admin
+exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the site context there, set `htcms.fe.site` in
+`config/hashtagcms.properties` (or `HTCMS_FE_SITE`) to the same value and restart.
+
 See [`cms:install`](02-console-commands.md#cmsinstall) for options (`--schema-only`,
 `--force`, `--langs`). If you already point at a pre-seeded database (e.g. Orbit),
 skip this step.
@@ -74,7 +84,7 @@ skip this step.
 ```bash
 ./cms run          # start the daemon on port 8082
 # or:
-java -jar hashtagcms-app/target/hashtagcms-app-1.0-SNAPSHOT.jar
+java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 ```
 
 Then open:
@@ -117,8 +127,8 @@ Import the BOM, then add the modules you need — no per-dependency versions:
 </dependencies>
 ```
 
-Artifacts are published to a private/commercial Maven repository — add it (with your
-access token) to your `~/.m2/settings.xml`. Your plain `@SpringBootApplication` needs
+Or add `hashtagcms-starter` alone to get the API, admin and frontend in one dependency.
+Artifacts are published to Maven Central, so no extra repository is needed. Your plain `@SpringBootApplication` needs
 no `@ComponentScan` / `@EntityScan`; the modules auto-configure themselves.
 
 Configure the datasource, then provision the schema either with

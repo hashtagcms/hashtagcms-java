@@ -68,7 +68,7 @@ API-specific settings (mirrors PHP `hashtagcmsapi.php`).
 -   `cms.api.throttle.*`: Per-endpoint rate limits as `requests,minutes`.
 
 ## Media & File Storage (Pluggable Drivers)
-HashtagCMS Java provides an enterprise-grade pluggable storage architecture (`htcms.storage.*`) supporting local disk, Amazon S3 / MinIO, and Google Cloud Storage (GCS).
+HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local disk, Amazon S3 / MinIO, and Google Cloud Storage (GCS).
 - `htcms.storage.driver`: `local` (default) \| `s3` \| `minio` \| `gcs`.
 - `htcms.storage.local.upload-dir`: Filesystem directory for uploads (`uploads`).
 - `htcms.storage.local.base-url`: Web prefix (`/uploads`). Mapped automatically to Spring MVC static resource handlers.

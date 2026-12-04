@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Install HashtagCMS</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3f4f6;color:#1f2937}
+  .wrap{max-width:640px;margin:48px auto;padding:0 16px}
+  .brand{text-align:center;margin-bottom:24px}
+  .brand h1{margin:0;font-size:28px;color:#111827}
+  .brand p{margin:6px 0 0;color:#6b7280}
+  .card{background:#fff;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.08);overflow:hidden;margin-bottom:24px}
+  .card-head{padding:16px 24px;background:#f9fafb;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center}
+  .card-head.busy{background:#4f46e5;color:#fff;border:0}
+  .card-head h2{margin:0;font-size:18px}
+  .card-body{padding:24px 28px}
+  label{display:block;font-size:14px;font-weight:600;color:#374151;margin-bottom:4px}
+  .field{margin-bottom:18px}
+  input{width:100%;padding:9px 12px;font-size:15px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;outline:none}
+  input:focus{border-color:#3b82f6;background:#fff;box-shadow:0 0 0 3px rgba(59,130,246,.2)}
+  .err{color:#dc2626;font-size:13px;margin-top:4px;font-style:italic}
+  .note{font-size:12px;color:#6b7280;background:#f9fafb;border-left:4px solid #60a5fa;padding:6px 8px;margin-top:6px;border-radius:4px}
+  .actions{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #f3f4f6;padding-top:20px;margin-top:28px}
+  .btns{display:flex;gap:12px}
+  button{font:inherit;font-weight:600;border-radius:8px;padding:9px 22px;cursor:pointer;border:1px solid transparent}
+  button[disabled]{opacity:.6;cursor:default}
+  .primary{background:#2563eb;color:#fff}.primary:hover{background:#1d4ed8}
+  .success{background:#16a34a;color:#fff}.success:hover{background:#15803d}
+  .ghost{background:#fff;border-color:#d1d5db;color:#374151}
+  .muted{color:#9ca3af;font-size:14px;font-weight:600}
+  .step{margin-bottom:18px}
+  .step-row{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-bottom:6px}
+  .bar{height:10px;background:#f3f4f6;border-radius:99px;overflow:hidden}
+  .bar>div{height:100%;width:0;background:#4f46e5;transition:width .7s}
+  .bar>div.done{background:#16a34a;width:100%}
+  .bar>div.fail{background:#dc2626;width:100%}
+  .alert{padding:12px 14px;border-radius:8px;font-size:14px;margin-top:12px}
+  .alert.red{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+  .alert.amber{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+  code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+  .spin{display:inline-block;width:18px;height:18px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  a{color:#2563eb}
+  [hidden]{display:none!important}
+  footer{text-align:center;color:#9ca3af;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <h1>#CMS</h1>
+    <p>Install HashtagCMS</p>
+  </div>
+
+  <!-- No database connection -->
+  <div class="card" id="noDb" hidden>
+    <div class="card-head"><h2>Cannot reach the database</h2></div>
+    <div class="card-body">
+      <p>HashtagCMS could not connect to its database. Check <code>SPRING_DATASOURCE_URL</code>,
+        <code>SPRING_DATASOURCE_USERNAME</code> and <code>SPRING_DATASOURCE_PASSWORD</code>, make sure the
+        database exists, restart the application and reload this page.</p>
+    </div>
+  </div>
+
+  <!-- Install code -->
+  <div class="card" id="codeCard" hidden>
+    <div class="card-head"><h2>Enter your install code</h2></div>
+    <div class="card-body">
+      <form id="codeForm" novalidate>
+        <p style="margin-top:0">To keep strangers from claiming your new site, the installer needs the one-time code
+          that HashtagCMS wrote to the <strong>server log</strong>. Look for the line
+          <code>HashtagCMS is not installed yet</code>.</p>
+        <div class="field"><label for="install_code">Install code</label>
+          <input id="install_code" placeholder="XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,monospace;letter-spacing:1px">
+          <div class="err" data-for="install_code"></div></div>
+        <div class="actions" style="margin-top:8px"><div class="btns"><button type="submit" class="primary" id="codeBtn">Continue</button></div></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Database setup progress -->
+  <div class="card" id="setup" hidden>
+    <div class="card-head busy" id="setupHead"><h2><span class="spin"></span>Setting up the HashtagCMS database…</h2></div>
+    <div class="card-body">
+      <div class="step"><div class="step-row"><span>Creating tables</span><span class="muted" id="st-migrate">Waiting</span></div><div class="bar"><div id="bar-migrate"></div></div></div>
+      <div class="step"><div class="step-row"><span>Loading CMS data</span><span class="muted" id="st-seed">Waiting</span></div><div class="bar"><div id="bar-seed"></div></div></div>
+      <p class="muted" style="text-align:center;font-style:italic;font-weight:400" id="setupWait">Please wait, do not refresh the page.</p>
+      <div class="alert red" id="setupErr" hidden></div>
+      <div class="btns" style="margin-top:16px" id="retryBox" hidden><button class="primary" id="retry" type="button">Try again</button></div>
+    </div>
+  </div>
+
+  <!-- Configuration form -->
+  <div class="card" id="formCard" hidden>
+    <div class="card-head"><h2 id="formTitle">Site information</h2></div>
+    <div class="card-body">
+      <form id="form" novalidate>
+        <div id="step1">
+          <div class="field"><label for="site_title">Site title</label><input id="site_title" name="site_title" placeholder="e.g. My Awesome Site" maxlength="255" required><div class="err" data-for="site_title"></div></div>
+          <div class="field"><label for="site_name">Site name</label><input id="site_name" name="site_name" placeholder="e.g. AwesomeSite" maxlength="100" required><div class="err" data-for="site_name"></div></div>
+          <div class="field"><label for="site_domain">Site domain</label><input id="site_domain" name="site_domain" placeholder="e.g. https://www.awesomesite.com" maxlength="255" required><div class="err" data-for="site_domain"></div></div>
+          <div class="field"><label for="site_context">Site context</label><input id="site_context" name="site_context" maxlength="40" required>
+            <div class="note"><strong>Note:</strong> the site is found by this context. If you change it, set <code>htcms.fe.site</code> in <code>config/hashtagcms.properties</code> (or the <code>HTCMS_FE_SITE</code> environment variable) to the same value and restart.</div>
+            <div class="err" data-for="site_context"></div></div>
+        </div>
+        <div id="step2" hidden>
+          <div class="field"><label for="name">Full name</label><input id="name" name="name" maxlength="255" autocomplete="name" required><div class="err" data-for="name"></div></div>
+          <div class="field"><label for="user_email">Email</label><input id="user_email" name="user_email" type="email" placeholder="admin@example.com" maxlength="255" autocomplete="email" required><div class="err" data-for="user_email"></div></div>
+          <div class="field"><label for="user_password">Password</label><input id="user_password" name="user_password" type="password" minlength="8" autocomplete="new-password" required><div class="err" data-for="user_password"></div></div>
+          <div class="field"><label for="user_password2">Confirm password</label><input id="user_password2" type="password" autocomplete="new-password" required><div class="err" data-for="user_password2"></div></div>
+        </div>
+        <div class="alert red" id="saveErr" hidden></div>
+        <div class="actions">
+          <div class="btns">
+            <button type="button" class="ghost" id="prev" hidden>Previous</button>
+            <button type="button" class="primary" id="next">Next</button>
+            <button type="submit" class="success" id="save" hidden>Complete installation</button>
+          </div>
+          <div class="muted" id="stepLabel">Step 1 of 2</div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Done -->
+  <div class="card" id="done" hidden>
+    <div class="card-head"><h2>Your site is configured</h2><a id="visit" href="#">Visit site →</a></div>
+    <div class="card-body">
+      <p id="doneMsg"></p>
+      <p>Sign in to the admin panel at <a id="login" href="#"></a> with the email and password you just set.</p>
+      <div class="alert amber" id="ctxWarn" hidden></div>
+    </div>
+  </div>
+
+  <footer>Powered by <a href="https://www.hashtagcms.org/" target="_blank" rel="noopener">HashtagCMS</a></footer>
+</div>
+
+<script>
+(function () {
+  var S = /*__INSTALL_STATE__*/null;
+  var $ = function (id) { return document.getElementById(id); };
+  var step = 1;
+  var code = '';
+
+  function post(path, data) {
+    var body = new URLSearchParams(data || {});
+    return fetch(S.installUrl + path, {
+      method: 'POST', body: body, credentials: 'same-origin',
+      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-Install-Code': code }
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j; try { j = t ? JSON.parse(t) : {}; } catch (e) { j = { message: t || r.statusText }; }
+        j._status = r.status; j._ok = r.ok;
+        return j;
+      });
+    });
+  }
+
+  function setStep(key, state, text) {
+    var bar = $('bar-' + key);
+    bar.className = state === 'done' ? 'done' : state === 'fail' ? 'fail' : '';
+    if (state === 'run') { bar.style.width = '60%'; }
+    $('st-' + key).textContent = text;
+  }
+
+  function showForm() {
+    $('setup').hidden = true;
+    $('formCard').hidden = false;
+    var i = S.siteInfo || {};
+    $('site_title').value = i.title || '';
+    $('site_name').value = i.name || '';
+    $('site_domain').value = i.domain || '';
+    $('site_context').value = i.context || '';
+    $('site_title').focus();
+  }
+
+  function runSetup() {
+    $('setup').hidden = false;
+    $('setupErr').hidden = true;
+    $('retryBox').hidden = true;
+    $('setupWait').hidden = false;
+    setStep('migrate', 'run', 'Running…');
+    setStep('seed', '', 'Waiting');
+    post('/migrate').then(function (m) {
+      if (!m._ok || m.success === false) { throw new Error(m.message || 'Could not create the tables.'); }
+      setStep('migrate', 'done', '✓ Done');
+      setStep('seed', 'run', 'Running…');
+      return post('/seed');
+    }).then(function (s) {
+      if (!s._ok || s.success === false) {
+        var msg = (s.errors && s.errors.length) ? s.errors.join('\n') : (s.message || 'Could not load the CMS data.');
+        throw new Error(msg);
+      }
+      setStep('seed', 'done', '✓ Done');
+      if (s.siteInfo) { S.siteInfo = s.siteInfo; }
+      setTimeout(showForm, 400);
+    }).catch(function (e) {
+      ['migrate', 'seed'].forEach(function (k) { if ($('st-' + k).textContent === 'Running…') setStep(k, 'fail', 'Failed'); });
+      $('setupHead').innerHTML = '<h2>Database setup failed</h2>';
+      $('setupWait').hidden = true;
+      $('setupErr').textContent = e.message;
+      $('setupErr').style.whiteSpace = 'pre-wrap';
+      $('setupErr').hidden = false;
+      $('retryBox').hidden = false;
+    });
+  }
+
+  function clearErrors() {
+    document.querySelectorAll('.err').forEach(function (el) { el.textContent = ''; });
+    $('saveErr').hidden = true;
+  }
+
+  function fieldError(name, msg) {
+    var el = document.querySelector('.err[data-for="' + name + '"]');
+    if (el) { el.textContent = msg; }
+  }
+
+  function validate(ids) {
+    var ok = true;
+    ids.forEach(function (id) {
+      var el = $(id);
+      if (!el.value.trim()) { fieldError(id, 'This field is required.'); ok = false; }
+      else if (el.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(el.value.trim())) { fieldError(id, 'Enter a valid email address.'); ok = false; }
+    });
+    return ok;
+  }
+
+  function goTo(n) {
+    step = n;
+    $('step1').hidden = n !== 1;
+    $('step2').hidden = n !== 2;
+    $('prev').hidden = n !== 2;
+    $('next').hidden = n !== 1;
+    $('save').hidden = n !== 2;
+    $('stepLabel').textContent = 'Step ' + n + ' of 2';
+    $('formTitle').textContent = n === 1 ? 'Site information' : 'Administrator account';
+    (n === 1 ? $('site_title') : $('name')).focus();
+  }
+
+  $('next').addEventListener('click', function () {
+    clearErrors();
+    if (validate(['site_title', 'site_name', 'site_domain', 'site_context'])) { goTo(2); }
+  });
+  $('prev').addEventListener('click', function () { clearErrors(); goTo(1); });
+  $('retry').addEventListener('click', function () {
+    $('setupHead').innerHTML = '<h2><span class="spin"></span>Setting up the HashtagCMS database…</h2>';
+    runSetup();
+  });
+  document.querySelectorAll('input').forEach(function (el) {
+    el.addEventListener('input', function () { fieldError(el.id, ''); $('saveErr').hidden = true; });
+  });
+
+  $('form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (step !== 2) { $('next').click(); return; }
+    clearErrors();
+    var ok = validate(['name', 'user_email', 'user_password', 'user_password2']);
+    var pw = $('user_password').value;
+    if (pw && pw.length < 8) { fieldError('user_password', 'The password must be at least 8 characters.'); ok = false; }
+    if (pw && $('user_password2').value && pw !== $('user_password2').value) { fieldError('user_password2', 'The passwords do not match.'); ok = false; }
+    if (!ok) { return; }
+
+    var data = {};
+    ['site_title', 'site_name', 'site_domain', 'site_context', 'name', 'user_email', 'user_password']
+      .forEach(function (k) { data[k] = $(k).value.trim(); });
+    data.user_password = pw;
+
+    $('save').disabled = true; $('prev').disabled = true;
+    $('save').textContent = 'Saving…';
+    post('/save', data).then(function (r) {
+      if (!r._ok || r.success === false) {
+        if (r.errors) {
+          var first = null;
+          Object.keys(r.errors).forEach(function (k) { fieldError(k, r.errors[k]); if (!first) first = k; });
+          if (first && ['site_title', 'site_name', 'site_domain', 'site_context'].indexOf(first) >= 0) { goTo(1); }
+        }
+        $('saveErr').textContent = r.installed === true
+          ? 'HashtagCMS is already installed. Reload the page to go to the site.'
+          : (r.message || 'Could not save. Check the server log.');
+        $('saveErr').hidden = false;
+        return;
+      }
+      $('formCard').hidden = true;
+      $('done').hidden = false;
+      $('doneMsg').textContent = r.message + '.';
+      $('visit').href = S.siteUrl;
+      $('login').href = S.loginUrl;
+      $('login').textContent = location.origin + S.loginUrl;
+      if (r.contextChanged) {
+        $('ctxWarn').innerHTML = 'You changed the site context. Set <code>htcms.fe.site=' +
+          r.siteContext.replace(/[<>&"]/g, '') + '</code> in <code>config/hashtagcms.properties</code> ' +
+          '(or <code>HTCMS_FE_SITE</code>) and restart, so the website and the API use the new context.';
+        $('ctxWarn').hidden = false;
+      }
+    }).catch(function (e) {
+      $('saveErr').textContent = e.message; $('saveErr').hidden = false;
+    }).then(function () {
+      $('save').disabled = false; $('prev').disabled = false;
+      $('save').textContent = 'Complete installation';
+    });
+  });
+
+  function start() {
+    $('codeCard').hidden = true;
+    if (S.needsDbSetup) { runSetup(); } else { showForm(); }
+  }
+
+  $('codeForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    fieldError('install_code', '');
+    var v = $('install_code').value.trim();
+    if (!v) { fieldError('install_code', 'Enter the code from the server log.'); return; }
+    code = v;
+    $('codeBtn').disabled = true;
+    post('/verify').then(function (r) {
+      if (r._ok && r.success) { start(); return; }
+      code = '';
+      fieldError('install_code', r.installed === true
+        ? 'HashtagCMS is already installed. Reload the page.'
+        : 'That code is not right. Copy it from the server log; a restart makes a new one.');
+    }).catch(function (e) { code = ''; fieldError('install_code', e.message); })
+      .then(function () { $('codeBtn').disabled = false; });
+  });
+
+  if (!S.connected) { $('noDb').hidden = false; }
+  else { $('codeCard').hidden = false; $('install_code').focus(); }
+})();
+</script>
+</body>
+</html>
