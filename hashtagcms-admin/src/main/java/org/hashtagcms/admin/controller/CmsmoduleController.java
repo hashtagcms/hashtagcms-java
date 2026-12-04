@@ -92,7 +92,18 @@ public class CmsmoduleController extends BaseController<CMSModules, Long> {
      * ({@code cmsmodule/add}) seeded with the list of DB tables and the parent CMS
      * modules, so a new admin module can be scaffolded from the panel.
      */
-    @org.springframework.web.bind.annotation.GetMapping("/create")
+    @Override
+    @org.springframework.web.bind.annotation.GetMapping(value = {"/create", "/add", "/edit/{id}"})
+    public String form(@org.springframework.web.bind.annotation.PathVariable(required = false) Long id, Model model) {
+        // Editing an existing CMS module uses the generic form; adding one opens the module
+        // creator. Both routes live on this one method: a second @GetMapping("/create") next
+        // to the inherited one made Spring reject the request as ambiguous.
+        if (id != null) {
+            return super.form(id, model);
+        }
+        return create(model);
+    }
+
     public String create(Model model) {
         Map<String, Object> viewData = new java.util.HashMap<>();
         viewData.put("actionPerformed", "add");

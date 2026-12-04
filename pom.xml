@@ -53,6 +53,7 @@
         <module>hashtagcms-api</module>
         <module>hashtagcms-admin</module>
         <module>hashtagcms-frontend</module>
+        <module>hashtagcms-starter</module>
         <module>hashtagcms-testkit</module>
         <module>hashtagcms-app</module>
         <module>examples/consumer-app</module>
@@ -99,6 +100,11 @@
             <dependency>
                 <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-frontend</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-starter</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

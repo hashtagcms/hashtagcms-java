@@ -17,6 +17,7 @@
                     Please leave us your email address. We will update you.
                 </p>
                 <form data-form="newsletter-form" class="flex flex-col sm:flex-row gap-3" th:action="${h.path('common/newsletter')}" method="post">
+                    <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                     <div class="flex-grow">
                         <input type="email" name="email" class="w-full h-14 px-6 rounded-lg bg-slate-50 border border-slate-100 text-slate-900 placeholder:text-slate-400 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm font-medium" th:placeholder="${h.trans('hashtagcms::auth.E-Mail Address','Email Address')}" placeholder="E-Mail Address" required>
                     </div>

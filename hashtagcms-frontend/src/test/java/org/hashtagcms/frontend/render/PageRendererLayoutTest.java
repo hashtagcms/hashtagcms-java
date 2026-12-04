@@ -106,6 +106,28 @@ class PageRendererLayoutTest {
     }
 
     @Test
+    void theBuiltInDocumentCarriesTheRequestCsrfToken() {
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        request.setAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName(),
+                new org.springframework.security.web.csrf.DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "tok-123"));
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            String html = flat(renderer.render(page("plaintheme")));
+            assertTrue(html.contains("<meta name=\"csrf-token\" content=\"tok-123\">"), html);
+            assertTrue(!html.contains("%{csrf_token}%"), html);
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    void outsideARequestTheCsrfPlaceholderIsEmptied() {
+        String html = flat(renderer.render(page("plaintheme")));
+        assertTrue(html.contains("<meta name=\"csrf-token\" content=\"\">"), html);
+    }
+
+    @Test
     void theNotFoundPageComesFromTheTheme() {
         String html = renderer.renderNotFound("no-such");
 

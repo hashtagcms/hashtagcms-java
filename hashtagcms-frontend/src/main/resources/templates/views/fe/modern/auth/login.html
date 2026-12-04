@@ -15,6 +15,7 @@
                 </div>
                 <div class="p-8 lg:p-10 bg-white">
                     <form method="POST" th:action="${h.path('login')}" class="space-y-6">
+                        <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                         <input type="hidden" name="redirect" th:if="${redirect != null}" th:value="${redirect}">
                         <div class="space-y-2">
                             <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Email Address','Email Id')}">Email Address</label>

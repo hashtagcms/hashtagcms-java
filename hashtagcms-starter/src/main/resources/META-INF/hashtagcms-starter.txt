@@ -1,0 +1,3 @@
+HashtagCMS Starter: this jar has no code of its own. It brings in hashtagcms-api,
+hashtagcms-admin and hashtagcms-frontend (and hashtagcms-core through them), which
+configure themselves through Spring Boot auto-configuration.

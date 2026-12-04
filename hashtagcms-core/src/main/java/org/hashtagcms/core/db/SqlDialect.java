@@ -112,6 +112,11 @@ public final class SqlDialect {
         return isPostgres() ? "current_schema()" : "DATABASE()";
     }
 
+    /** Null-safe equality with one parameter: {@code col <=> ?} on MySQL, {@code IS NOT DISTINCT FROM} on PostgreSQL. */
+    public String nullSafeEquals(String column) {
+        return isPostgres() ? column + " IS NOT DISTINCT FROM ?" : column + " <=> ?";
+    }
+
     // Catalog queries ------------------------------------------------------------------------
 
     /**

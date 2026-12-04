@@ -25,7 +25,10 @@ import java.util.Map;
  * category already renders via HomeController). This controller exposes the underlying
  * data so a template or SPA can render the list/detail.</p>
  */
-@Controller
+// Named explicitly: the admin panel's default /admin/blog controller is the bean
+// "blogController" (overridable by name), and a second bean of that name here made the
+// admin one back off, so /admin/blog answered 404.
+@Controller("frontendBlogController")
 @RequiredArgsConstructor
 public class BlogController {
 

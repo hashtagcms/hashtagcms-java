@@ -36,6 +36,16 @@ Everything you need is here; deeper topics link out at the end.
 HashtagCMS is published to Maven Central under the **`org.hashtagcms`** group, so no extra
 repository is needed. You can declare the standalone dependencies directly, or import the **BOM** to omit versions across modules:
 
+### Everything in one dependency: the starter
+
+```xml
+<dependency>
+    <groupId>org.hashtagcms</groupId>
+    <artifactId>hashtagcms-starter</artifactId>   <!-- api + admin + frontend -->
+    <version>1.0.0</version>
+</dependency>
+```
+
 ### Option A: Direct Dependencies (Standalone)
 
 ```xml

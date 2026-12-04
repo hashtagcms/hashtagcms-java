@@ -280,14 +280,7 @@ public class SiteClonerService {
                     if (count != null && count > 0) {
                         ignored++;
                     } else {
-                        jdbcTemplate.update(
-                                "INSERT INTO modules (site_id, name, alias, data_type, query_statement, query_as, data_handler, is_shared, is_seo_module, is_cacheable, cache_group, method_type, service_params, created_at, updated_at) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                targetSiteId, row.get("name"), alias, row.get("data_type"), row.get("query_statement"),
-                                row.get("query_as"), row.get("data_handler"), row.get("is_shared"), row.get("is_seo_module"),
-                                row.get("is_cacheable"), row.get("cache_group"), row.get("method_type"), row.get("service_params"),
-                                now, now
-                        );
+                        copyRow("modules", row, Map.of("site_id", targetSiteId, "created_at", now, "updated_at", now));
                         copied++;
                     }
                 }
@@ -302,12 +295,7 @@ public class SiteClonerService {
                     if (count != null && count > 0) {
                         ignored++;
                     } else {
-                        jdbcTemplate.update(
-                                "INSERT INTO themes (site_id, name, alias, directory, skeleton, preview_image, created_at, updated_at) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                                targetSiteId, row.get("name"), alias, row.get("directory"), row.get("skeleton"),
-                                row.get("preview_image"), now, now
-                        );
+                        copyRow("themes", row, Map.of("site_id", targetSiteId, "created_at", now, "updated_at", now));
                         copied++;
                     }
                 }
@@ -319,7 +307,7 @@ public class SiteClonerService {
                     String name = (String) row.get("name");
                     Object platformId = row.get("platform_id");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM site_props WHERE site_id = ? AND name = ? AND platform_id <=> ?",
+                            "SELECT COUNT(*) FROM site_props WHERE site_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
                             Integer.class, targetSiteId, name, platformId);
                     if (count != null && count > 0) {
                         ignored++;
@@ -346,25 +334,15 @@ public class SiteClonerService {
                         ignored++;
                     } else {
                         Long oldId = ((Number) row.get("id")).longValue();
-                        Long newCatId = org.hashtagcms.core.db.JdbcInserts.insertReturningId(jdbcTemplate,
-                                "INSERT INTO categories (site_id, parent_id, link_rewrite, is_new, is_login_required, position, publish_status, read_only, created_at, updated_at) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                targetSiteId, row.get("parent_id"), linkRewrite, row.get("is_new"),
-                                row.get("is_login_required"), row.get("position"), row.get("publish_status"),
-                                row.get("read_only"), now, now
-                        );
+                        Long newCatId = copyRow("categories", row,
+                                Map.of("site_id", targetSiteId, "created_at", now, "updated_at", now));
 
                         // Copy category_langs
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
                                 "SELECT * FROM category_langs WHERE category_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
-                            jdbcTemplate.update(
-                                    "INSERT INTO category_langs (category_id, lang_id, name, title, excerpt, content, active_key, is_module_assigned, created_at, updated_at) " +
-                                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                    newCatId, lRow.get("lang_id"), lRow.get("name"), lRow.get("title"),
-                                    lRow.get("excerpt"), lRow.get("content"), lRow.get("active_key"),
-                                    lRow.get("is_module_assigned"), now, now
-                            );
+                            copyRow("category_langs", lRow,
+                                    Map.of("category_id", newCatId, "created_at", now, "updated_at", now));
                         }
 
                         // Copy category_site
@@ -409,18 +387,14 @@ public class SiteClonerService {
                         ignored++;
                     } else {
                         Long oldId = ((Number) row.get("id")).longValue();
-                        Long newId = org.hashtagcms.core.db.JdbcInserts.insertReturningId(jdbcTemplate,
-                                "INSERT INTO static_module_contents (site_id, title, alias, update_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-                                targetSiteId, row.get("title"), alias, row.get("update_by"), now, now
-                        );
+                        Long newId = copyRow("static_module_contents", row,
+                                Map.of("site_id", targetSiteId, "created_at", now, "updated_at", now));
 
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
                                 "SELECT * FROM static_module_content_langs WHERE static_module_content_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
-                            jdbcTemplate.update(
-                                    "INSERT INTO static_module_content_langs (static_module_content_id, lang_id, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                                    newId, lRow.get("lang_id"), lRow.get("content"), now, now
-                            );
+                            copyRow("static_module_content_langs", lRow,
+                                    Map.of("static_module_content_id", newId, "created_at", now, "updated_at", now));
                         }
                         copied++;
                     }
@@ -442,26 +416,22 @@ public class SiteClonerService {
                     Object platformId = row.get("platform_id");
 
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM module_props WHERE site_id = ? AND module_id = ? AND name = ? AND platform_id <=> ?",
+                            "SELECT COUNT(*) FROM module_props WHERE site_id = ? AND module_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
                             Integer.class, targetSiteId, targetModuleId, name, platformId);
                     if (count != null && count > 0) {
                         ignored++;
                     } else {
                         Long oldId = ((Number) row.get("id")).longValue();
-                        Long newId = org.hashtagcms.core.db.JdbcInserts.insertReturningId(jdbcTemplate,
-                                "INSERT INTO module_props (site_id, module_id, platform_id, name, value, group_name, is_public, created_at, updated_at) " +
-                                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                targetSiteId, targetModuleId, platformId, name, row.get("value"),
-                                row.get("group_name"), row.get("is_public"), now, now
-                        );
+                        Map<String, Object> propRow = new java.util.LinkedHashMap<>(row);
+                        propRow.remove("module_alias"); // joined in above, not a module_props column
+                        Long newId = copyRow("module_props", propRow,
+                                Map.of("site_id", targetSiteId, "module_id", targetModuleId, "created_at", now, "updated_at", now));
 
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
                                 "SELECT * FROM module_prop_langs WHERE module_prop_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
-                            jdbcTemplate.update(
-                                    "INSERT INTO module_prop_langs (module_prop_id, lang_id, value, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-                                    newId, lRow.get("lang_id"), lRow.get("value"), now, now
-                            );
+                            copyRow("module_prop_langs", lRow,
+                                    Map.of("module_prop_id", newId, "created_at", now, "updated_at", now));
                         }
                         copied++;
                     }
@@ -470,6 +440,33 @@ public class SiteClonerService {
         }
 
         return Map.of("copied", copied, "ignored", ignored);
+    }
+
+    private org.hashtagcms.core.db.SqlDialect dialect() {
+        return org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate);
+    }
+
+    /**
+     * Copies one row read with {@code SELECT * FROM table}: every column except {@code id},
+     * with {@code overrides} applied (new site id, new parent id, fresh timestamps). Copying
+     * the columns the row actually has keeps the clone in step with the schema instead of a
+     * hand-written column list. Returns the new row's id when the table has one.
+     */
+    Long copyRow(String table, Map<String, Object> source, Map<String, Object> overrides) {
+        Map<String, Object> values = new java.util.LinkedHashMap<>(source);
+        boolean hasId = values.remove("id") != null || source.containsKey("id");
+        values.putAll(overrides);
+        List<String> cols = new java.util.ArrayList<>(values.keySet());
+        org.hashtagcms.core.db.SqlDialect d = dialect();
+        String sql = "INSERT INTO " + table + " ("
+                + String.join(", ", cols.stream().map(d::quote).toList()) + ") VALUES ("
+                + String.join(", ", java.util.Collections.nCopies(cols.size(), "?")) + ")";
+        Object[] args = cols.stream().map(values::get).toArray();
+        if (hasId) {
+            return org.hashtagcms.core.db.JdbcInserts.insertReturningId(jdbcTemplate, sql, args);
+        }
+        jdbcTemplate.update(sql, args);
+        return null;
     }
 
     /**

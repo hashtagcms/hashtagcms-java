@@ -42,7 +42,18 @@ are `api`, `admin`, `frontend`.
 > Full step-by-step (bundle **and** consumer app, schema + seed):
 > [docs/01-installation.md](docs/01-installation.md).
 
-Import the BOM, then add the modules you need — no per-dependency versions:
+The quickest way is the starter, which brings in the API, the admin panel and the site
+renderer in one dependency:
+
+```xml
+<dependency>
+  <groupId>org.hashtagcms</groupId>
+  <artifactId>hashtagcms-starter</artifactId>
+  <version>${hashtagcms.version}</version>
+</dependency>
+```
+
+To pick modules one by one, import the BOM, then add the modules you need — no per-dependency versions:
 
 ```xml
 <dependencyManagement>
@@ -63,8 +74,9 @@ Import the BOM, then add the modules you need — no per-dependency versions:
 </dependencies>
 ```
 
-Artifacts are published to a private/commercial Maven repository — add it (with
-your access token) to your `~/.m2/settings.xml`. Your plain `@SpringBootApplication`
+Artifacts are published to Maven Central under the `org.hashtagcms` group, so no extra
+repository is needed. MySQL, MariaDB and PostgreSQL are supported: the JDBC URL picks the
+database. Your plain `@SpringBootApplication`
 needs no `@ComponentScan`/`@EntityScan`; the modules auto-configure themselves.
 
 ---

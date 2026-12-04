@@ -9,6 +9,7 @@
                 </div>
                 <div class="p-8 lg:p-10 bg-white">
                     <form method="POST" th:action="${h.path('password/email')}" class="space-y-6">
+                        <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                         <div class="space-y-2">
                             <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.E-Mail Address','Email Address')}">Email Address</label>
                             <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">

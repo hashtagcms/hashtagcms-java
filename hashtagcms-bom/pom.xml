@@ -67,6 +67,11 @@
             </dependency>
             <dependency>
                 <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-testkit</artifactId>
                 <version>${project.version}</version>
             </dependency>

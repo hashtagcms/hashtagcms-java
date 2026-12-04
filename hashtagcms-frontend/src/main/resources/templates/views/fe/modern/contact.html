@@ -25,6 +25,7 @@
                 <div class="lg:col-span-8">
                     <div class="modern-card bg-white border-slate-100 shadow-xl shadow-slate-200/50 p-8 lg:p-12">
                         <form data-form="contact-form" th:action="${h.path('common/contact')}" method="post" class="space-y-6">
+                            <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div class="space-y-2">
                                     <label for="name" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::modules.Name','Name')}">Name</label>

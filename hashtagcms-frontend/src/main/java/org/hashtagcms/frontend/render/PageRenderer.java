@@ -160,6 +160,7 @@ public class PageRenderer {
                .append(meta.getLang() != null && meta.getLang().getIsoCode() != null ? meta.getLang().getIsoCode() : "en")
                .append("\">\n<head>\n<meta charset=\"utf-8\">\n")
                .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+               .append("<meta name=\"csrf-token\" content=\"").append(CSRF_PLACEHOLDER).append("\">\n")
                .append("<title>").append(escape(title)).append("</title>\n")
                .append(seoHead)
                .append(headContent).append("\n</head>\n<body class=\"").append(bodyClass).append("\">\n")
@@ -171,6 +172,7 @@ public class PageRenderer {
                 .replace("%{css_path}%", cssPath)
                 .replace("%{js_path}%", jsPath)
                 .replace("%{img_path}%", imgPath)
+                .replace(CSRF_PLACEHOLDER, escape(currentCsrfToken()))
                 .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
     }
@@ -417,6 +419,27 @@ public class PageRenderer {
                 .sorted(java.util.Comparator.comparing(p -> p.getOrder() == null ? 0 : p.getOrder()))
                 .forEach(p -> sb.append(p.getHtml()).append("\n"));
         return sb.toString();
+    }
+
+    /**
+     * Placeholder for the viewer's CSRF token. Templates are rendered outside Spring MVC
+     * (and module output may be cached), so Thymeleaf cannot add the token to forms itself.
+     * Forms carry {@code <input type="hidden" name="_csrf" value="%{csrf_token}%">} and the
+     * layout carries {@code <meta name="csrf-token" content="%{csrf_token}%">} (read by the
+     * theme's JS for XHR posts); the token is filled in when the page is assembled.
+     */
+    static final String CSRF_PLACEHOLDER = "%{csrf_token}%";
+
+    /** The current request's CSRF token, or "" outside a request. */
+    private static String currentCsrfToken() {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            Object token = sra.getRequest().getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
+            if (token instanceof org.springframework.security.web.csrf.CsrfToken t) {
+                return t.getToken();
+            }
+        }
+        return "";
     }
 
     /** Current viewer auth state exposed to module templates as {@code auth}. */

@@ -41,6 +41,7 @@
                        class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
                        th:text="${auth.name != '' ? auth.name : h.trans('hashtagcms::links.profile','Profile')}">Profile</a>
                     <form th:action="${h.path('logout')}" method="post" class="inline">
+                        <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                         <button type="submit" class="modern-button"
                                 th:text="${h.trans('hashtagcms::links.logout','Logout')}">Logout</button>
                     </form>
