@@ -15,7 +15,7 @@ common pitfalls. The example consumer app demonstrates it with
 
 Each shipped controller is **not** component-scanned. Instead it is excluded from
 the scan and supplied as an *overridable default bean* in
-[`AdminAutoConfiguration`](../hashtagcms-admin/src/main/java/hashtag/cms/admin/config/AdminAutoConfiguration.java):
+[`AdminAutoConfiguration`](../hashtagcms-admin/src/main/java/org/hashtagcms/admin/config/AdminAutoConfiguration.java):
 
 ```java
 @Bean(name = "countryController")
@@ -70,10 +70,10 @@ module. Spring derives the bean name for a `@HashtagAdminController` class like 
 ```java
 package com.example.consumer.controller;
 
-import hashtag.cms.admin.cmsmodel.CountryWrapper;
-import hashtag.cms.admin.controller.BaseController;
-import hashtag.cms.common.web.HashtagAdminController;
-import hashtag.cms.core.model.Country;
+import org.hashtagcms.admin.cmsmodel.CountryWrapper;
+import org.hashtagcms.admin.controller.BaseController;
+import org.hashtagcms.common.web.HashtagAdminController;
+import org.hashtagcms.core.model.Country;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -139,9 +139,9 @@ shipped bean backed off:
 ```java
 Object countryController = applicationContext.getBean("countryController");
 assertInstanceOf(CustomCountryController.class, countryController);
-assertFalse(countryController instanceof hashtag.cms.admin.controller.CountryController);
+assertFalse(countryController instanceof org.hashtagcms.admin.controller.CountryController);
 assertEquals(0, applicationContext
-        .getBeanNamesForType(hashtag.cms.admin.controller.CountryController.class).length,
+        .getBeanNamesForType(org.hashtagcms.admin.controller.CountryController.class).length,
         "shipped CountryController @Bean must back off");
 ```
 

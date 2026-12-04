@@ -109,7 +109,7 @@ public class MyApp {
 }
 ```
 
-- HashtagCMS entities (`hashtag.cms.core.model.*`) and repositories (`hashtag.cms.core.repo.*`) are registered additively into `AutoConfigurationPackages` — no manual `@EntityScan` or `@EnableJpaRepositories` required!
+- HashtagCMS entities (`org.hashtagcms.core.model.*`) and repositories (`org.hashtagcms.core.repo.*`) are registered additively into `AutoConfigurationPackages` — no manual `@EntityScan` or `@EnableJpaRepositories` required!
 - HashtagCMS controllers, services, and security filters are contributed by **auto-configuration**. Every bean is `@ConditionalOnMissingBean`, so you can override any controller or service by declaring your own bean.
 
 `src/main/resources/application.properties` — datasource, route prefixes, pagination:

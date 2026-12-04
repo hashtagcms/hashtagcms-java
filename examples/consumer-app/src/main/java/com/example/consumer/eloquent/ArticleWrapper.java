@@ -1,9 +1,9 @@
 package com.example.consumer.eloquent;
 
 import com.example.consumer.model.Article;
-import hashtag.cms.admin.cmsmodel.SiteWrapper;
-import hashtag.cms.core.annotations.EloquentModel;
-import hashtag.cms.core.eloquent.EloquentWrapper;
+import org.hashtagcms.admin.cmsmodel.SiteWrapper;
+import org.hashtagcms.core.annotations.EloquentModel;
+import org.hashtagcms.core.eloquent.EloquentWrapper;
 
 /**
  * Eloquent wrapper for {@link Article}, demonstrating how consuming applications

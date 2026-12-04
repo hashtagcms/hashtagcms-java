@@ -1,0 +1,40 @@
+package org.hashtagcms.core.model;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "site_props")
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+@Data
+public class SiteProp extends CrudTimeProp implements Serializable {
+
+    @Id
+    private long id;
+
+    @Column(name = "group_name")
+    private String groupName;
+
+    @Column(name = "is_public")
+    private byte isPublic;
+
+    private String name;
+
+    @Column(name = "site_id")
+    private Long siteId;
+
+    @Column(name = "platform_id")
+    private Long platformId;
+
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)       // a text column read as a string (a @Lob String asks PostgreSQL for a large object and fails)
+    private String value;
+
+
+}

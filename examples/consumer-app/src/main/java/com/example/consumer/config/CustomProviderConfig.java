@@ -1,7 +1,7 @@
 package com.example.consumer.config;
 
 import com.example.consumer.provider.CustomLoadDataProvider;
-import hashtag.cms.api.spi.LoadDataProvider;
+import org.hashtagcms.api.spi.LoadDataProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

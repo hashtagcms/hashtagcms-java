@@ -1,0 +1,72 @@
+package org.hashtagcms.admin.config;
+
+import org.hashtagcms.admin.service.PermissionService;
+import org.hashtagcms.common.web.HashtagAdminController;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Applies the admin URL prefix ({@code cms.admin.prefix}, default {@code /admin})
+ * to admin controllers. A controller qualifies if it lives in the shipped
+ * {@code org.hashtagcms.admin.controller} package <em>or</em> is annotated with
+ * {@link HashtagAdminController} — so a consumer's override controller in their own
+ * package still maps under {@code /admin}.
+ */
+@Slf4j
+@Configuration
+public class AdminWebConfig implements WebMvcConfigurer {
+
+    @Value("${cms.admin.prefix:/admin}")
+    private String adminPrefix;
+
+    private final PermissionService permissionService;
+
+    @Value("${htcms.storage.local.upload-dir:uploads}")
+    private String uploadDir;
+
+    @Value("${htcms.storage.local.base-url:/uploads}")
+    private String uploadBaseUrl;
+
+    public AdminWebConfig(PermissionService permissionService) {
+        this.permissionService = permissionService;
+    }
+
+    @Override
+    public void addResourceHandlers(org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry registry) {
+        java.nio.file.Path uploadPath = java.nio.file.Paths.get(uploadDir).toAbsolutePath().normalize();
+        String fileLocation = "file:" + uploadPath.toString() + "/";
+        String baseUrl = uploadBaseUrl.startsWith("/") ? uploadBaseUrl : "/" + uploadBaseUrl;
+        if (baseUrl.endsWith("/")) baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+
+        registry.addResourceHandler(baseUrl + "/**")
+                .addResourceLocations(fileLocation);
+
+        if (!baseUrl.equals("/media")) {
+            registry.addResourceHandler("/media/**")
+                    .addResourceLocations(fileLocation + "media/");
+        }
+
+        registry.addResourceHandler("/storage/media/**")
+                .addResourceLocations(fileLocation + "media/");
+        log.info("[admin] mapped local storage resource handlers: {}/** -> {}", baseUrl, fileLocation);
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new AdminPermissionInterceptor(permissionService))
+                .addPathPatterns(adminPrefix + "/**");
+    }
+
+    @Override
+    public void configurePathMatch(PathMatchConfigurer configurer) {
+        log.info("[admin] applying URL prefix '{}'", adminPrefix);
+        configurer.addPathPrefix(adminPrefix, c ->
+                c.getPackageName().startsWith("org.hashtagcms.admin.controller")
+                        || AnnotatedElementUtils.hasAnnotation(c, HashtagAdminController.class));
+    }
+}

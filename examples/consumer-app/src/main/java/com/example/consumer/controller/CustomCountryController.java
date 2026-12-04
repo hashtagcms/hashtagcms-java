@@ -1,9 +1,9 @@
 package com.example.consumer.controller;
 
-import hashtag.cms.admin.cmsmodel.CountryWrapper;
-import hashtag.cms.admin.controller.BaseController;
-import hashtag.cms.common.web.HashtagAdminController;
-import hashtag.cms.core.model.Country;
+import org.hashtagcms.admin.cmsmodel.CountryWrapper;
+import org.hashtagcms.admin.controller.BaseController;
+import org.hashtagcms.common.web.HashtagAdminController;
+import org.hashtagcms.core.model.Country;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;

@@ -1,6 +1,6 @@
 # HashtagCMS Java — Developer Documentation
 
-Documentation for **HashtagCMS Java** — the Spring Boot 3 /
+Documentation for **HashtagCMS Java** — the Spring Boot 4 /
 Java 21 port of HashtagCMS. It follows the same structure as the
 [PHP HashtagCMS docs](https://github.com/hashtagcms/hashtagcms/tree/master/docs);
 pages are added here as topics are ported.

@@ -89,7 +89,7 @@ Your Spring Boot app must see both the shipped and your own entities:
 
 ```java
 @SpringBootApplication
-@EntityScan(basePackages = {"hashtag.cms.core.model", "com.example.myapp.model"})
+@EntityScan(basePackages = {"org.hashtagcms.core.model", "com.example.myapp.model"})
 @EnableJpaRepositories(basePackages = "com.example.myapp.repository")
 public class MyApp { … }
 ```

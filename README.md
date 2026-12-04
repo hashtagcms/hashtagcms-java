@@ -1,6 +1,6 @@
 # HashtagCMS — Java Edition
 
-A headless, multi-site CMS for **Spring Boot 3 / Java 21**, shipped as **three
+A headless, multi-site CMS for **Spring Boot 4 / Java 21**, shipped as **three
 independently consumable libraries** plus a runnable **bundle** —
 the same ergonomics as the PHP/Laravel HashtagCMS:
 
@@ -116,7 +116,7 @@ security beans (`SecurityFilterChain`, `PasswordEncoder`, …) are likewise
 
 ## Extending the base model (Eloquent)
 
-Subclass `EloquentWrapper<T>` (in `hashtag.cms.core.eloquent`) and declare relations;
+Subclass `EloquentWrapper<T>` (in `org.hashtagcms.core.eloquent`) and declare relations;
 query with the fluent `read()` builder. All base methods are exposed.
 
 ```java

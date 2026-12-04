@@ -4,10 +4,10 @@ import com.example.consumer.controller.CustomCountryController;
 import com.example.consumer.eloquent.ArticleWrapper;
 import com.example.consumer.model.Article;
 import com.example.consumer.repository.ArticleRepository;
-import hashtag.cms.core.eloquent.Operator;
+import org.hashtagcms.core.eloquent.Operator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.web.servlet.MockMvc;
@@ -58,10 +58,10 @@ class ConsumerAppIntegrationTest {
 
         // The shipped @Bean is guarded by @ConditionalOnMissingBean(name="countryController"),
         // so once the consumer defines that bean the shipped one must back off entirely:
-        assertFalse(countryController instanceof hashtag.cms.admin.controller.CountryController,
+        assertFalse(countryController instanceof org.hashtagcms.admin.controller.CountryController,
                 "the bean must NOT be the shipped CountryController");
         assertEquals(0,
-                applicationContext.getBeanNamesForType(hashtag.cms.admin.controller.CountryController.class).length,
+                applicationContext.getBeanNamesForType(org.hashtagcms.admin.controller.CountryController.class).length,
                 "no bean of the shipped CountryController type should remain — it backed off");
 
         assertTrue(java.util.Arrays.stream(CustomCountryController.class.getMethods())

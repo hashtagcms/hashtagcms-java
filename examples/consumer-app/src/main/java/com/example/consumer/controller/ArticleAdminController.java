@@ -2,8 +2,8 @@ package com.example.consumer.controller;
 
 import com.example.consumer.eloquent.ArticleWrapper;
 import com.example.consumer.model.Article;
-import hashtag.cms.admin.controller.BaseController;
-import hashtag.cms.common.web.HashtagAdminController;
+import org.hashtagcms.admin.controller.BaseController;
+import org.hashtagcms.common.web.HashtagAdminController;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 /**

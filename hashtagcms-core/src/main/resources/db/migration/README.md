@@ -13,18 +13,37 @@ need Orbit's pre-seeded MySQL.
   spring.flyway.baseline-on-migrate=true
   ```
 
+## One folder per database
+
+MySQL/MariaDB and PostgreSQL each have their own scripts:
+
+    db/migration/mysql/V1__baseline.sql        (MySQL 8, MariaDB)
+    db/migration/postgresql/V1__baseline.sql   (PostgreSQL 13+)
+
+The installer, `cms:upgrade` and Spring Boot's own Flyway run pick the folder for the
+connected database (`SqlDialect.migrationLocation()`); an app that sets
+`spring.flyway.locations` itself keeps its own value. Every new migration ships in
+**both** folders with the same version number (`cms:module` writes both).
+
+The PostgreSQL baseline is a translation of the MySQL one: unsigned integers become
+`bigint`, `tinyint` becomes `smallint`, enums become `varchar` with a CHECK constraint, and
+every foreign key is `DEFERRABLE` so seeding can load tables in any order inside one
+transaction. Moving the MySQL baseline into `mysql/` keeps its name and checksum, so an
+existing install's Flyway history still matches.
+
 ## Adding the baseline
 
 Generate the baseline from the current Orbit schema and drop it here as:
 
-    V1__baseline.sql
+    mysql/V1__baseline.sql
 
 Then add incremental changes as `V2__*.sql`, `V3__*.sql`, … (Flyway naming).
 Migrations on this classpath location (`db/migration`) are picked up automatically
 when Flyway is enabled.
 
 `V1__baseline.sql` is the full structure dump of the reference schema (all tables +
-foreign keys, wrapped in `SET FOREIGN_KEY_CHECKS=0/1` so create order is irrelevant),
+foreign keys, wrapped in `SET FOREIGN_KEY_CHECKS=0/1` so create order is irrelevant; the
+PostgreSQL twin adds its foreign keys after all tables),
 kept in sync with the JPA entities.
 
 **Policy: `V1__baseline.sql` is frozen once released.** Every schema change from

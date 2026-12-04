@@ -47,12 +47,12 @@ Import `hashtagcms-bom` and declare the modules you need with **no version numbe
 ### 2. Boot class scan configuration — [`ConsumerApplication`](../examples/consumer-app/src/main/java/com/example/consumer/ConsumerApplication.java)
 ```java
 @SpringBootApplication
-@EntityScan(basePackages = {"hashtag.cms.core.model", "com.example.consumer.model"})
+@EntityScan(basePackages = {"org.hashtagcms.core.model", "com.example.consumer.model"})
 @EnableJpaRepositories(basePackages = "com.example.consumer.repository")
 public class ConsumerApplication { … }
 ```
-- `@SpringBootApplication` on `com.example.consumer` component-scans **your** packages. The CMS controllers/services come from the libraries' **auto-configuration**, so you do not scan `hashtag.cms.*` yourself.
-- `@EntityScan` **must list both** `hashtag.cms.core.model` (the shipped entities) **and** your own model package — otherwise JPA won't see one or the other.
+- `@SpringBootApplication` on `com.example.consumer` component-scans **your** packages. The CMS controllers/services come from the libraries' **auto-configuration**, so you do not scan `org.hashtagcms.*` yourself.
+- `@EntityScan` **must list both** `org.hashtagcms.core.model` (the shipped entities) **and** your own model package — otherwise JPA won't see one or the other.
 - `@EnableJpaRepositories` points at your repository package.
 
 ### 3. Configuration — [`application.properties`](../examples/consumer-app/src/main/resources/application.properties)
@@ -101,7 +101,7 @@ see [Console Commands](02-console-commands.md)).
 
 Every shipped admin controller is registered as an *overridable* default bean —
 `@Bean(name = "xController")` guarded by `@ConditionalOnMissingBean(name = "xController")`
-in [`AdminAutoConfiguration`](../hashtagcms-admin/src/main/java/hashtag/cms/admin/config/AdminAutoConfiguration.java).
+in [`AdminAutoConfiguration`](../hashtagcms-admin/src/main/java/org/hashtagcms/admin/config/AdminAutoConfiguration.java).
 Declare your own bean with the **same name** and the shipped one backs off entirely —
 the "publish & override" behaviour.
 
@@ -131,9 +131,9 @@ into your controller's constructor with no extra wiring.
 
 ### Pattern 4 — Swap the data-source (the `LoadDataProvider` SPI)
 
-The frontend depends on the [`LoadDataProvider`](../hashtagcms-contract/src/main/java/hashtag/cms/api/spi/LoadDataProvider.java)
+The frontend depends on the [`LoadDataProvider`](../hashtagcms-contract/src/main/java/org/hashtagcms/api/spi/LoadDataProvider.java)
 **interface**, not a concrete service. The default is chosen in
-[`ApiAutoConfiguration`](../hashtagcms-api/src/main/java/hashtag/cms/api/config/ApiAutoConfiguration.java):
+[`ApiAutoConfiguration`](../hashtagcms-api/src/main/java/org/hashtagcms/api/config/ApiAutoConfiguration.java):
 ```java
 @Bean
 @ConditionalOnMissingBean(LoadDataProvider.class)

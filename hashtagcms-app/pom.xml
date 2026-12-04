@@ -71,7 +71,7 @@
         <dependency>
             <groupId>org.springframework.shell</groupId>
             <artifactId>spring-shell-starter</artifactId>
-            <version>3.4.0</version>
+            <version>4.0.4</version>
             <exclusions>
                 <exclusion>
                     <groupId>org.springframework.boot</groupId>
@@ -144,7 +144,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <mainClass>hashtag.cms.app.CMSApplication</mainClass>
+                    <mainClass>org.hashtagcms.app.CMSApplication</mainClass>
                 </configuration>
             </plugin>
         </plugins>

@@ -1,7 +1,7 @@
 package com.example.consumer.provider;
 
-import hashtag.cms.api.dto.*;
-import hashtag.cms.api.spi.LoadDataProvider;
+import org.hashtagcms.api.dto.*;
+import org.hashtagcms.api.spi.LoadDataProvider;
 import org.apache.http.Header;
 
 import java.util.List;

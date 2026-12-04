@@ -53,7 +53,7 @@ scanning automatically.
 
 > **Where files land** — inside the monorepo they go straight into `hashtagcms-core` /
 > `hashtagcms-admin`. Run it in a consuming app instead and files are written under
-> `--output` (default `generated/`) using `hashtag.cms.app.*` packages; move them into
+> `--output` (default `generated/`) using `org.hashtagcms.app.*` packages; move them into
 > your source tree and ensure your `@ComponentScan` covers those packages.
 
 ### Single-file generators

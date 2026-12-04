@@ -1,0 +1,229 @@
+package org.hashtagcms.api.service;
+
+
+import org.hashtagcms.api.constants.Constants;
+import org.hashtagcms.api.dto.*;
+import org.hashtagcms.api.mappers.LangDataMapper;
+import org.hashtagcms.api.mappers.PlatformDataMapper;
+import org.hashtagcms.api.mappers.SiteDataMapper;
+import org.hashtagcms.api.menuloaders.MenuLoader;
+import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.core.model.*;
+import io.micrometer.common.util.StringUtils;
+import org.apache.http.Header;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ *
+ * This service computes content and menu data from the CMS for a specific site, platform, lang, category(page e.g. home),
+ * and store to be displayed on the web or app page. It delivers a structured payload organized by themes, hooks, and modules,
+ * along with essential metadata such as language, category, and platform-specific configurations.
+ *
+ */
+@Service
+public class LoadDataService {
+
+    @Autowired
+    private LangService langService;
+
+    @Autowired
+    private PlatformService platformService;
+
+    @Autowired
+    private SiteInfoService siteInfoService;
+
+    @Autowired
+    private CategoryService categoryService;
+
+    @Autowired
+    private SiteDataMapper siteDataMapper;
+
+    @Autowired
+    private LangDataMapper langDataMapper;
+
+    @Autowired
+    private PlatformDataMapper platformDataMapper;
+
+    @Autowired
+    private ThemeInfoService themeInfoService;
+
+    @Autowired
+    private MenuLoader menuLoader;
+
+    @Autowired
+    private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    /**
+     * Retrieves computed content to be displayed on web/app page for given site, platform, category(page e.g. home), lang and store
+     * from cache if available.
+     *
+     * @param request  The load data request containing site context, language(iso) code, platform link rewrite, and category(page) link rewrite.
+     * @param headerList List of HTTP headers from the client request
+     * @param queryParameters Map of query parameters from the request
+     * @param isCacheDown Flag indicating if the cache is currently down
+     * @return ContentResponse containing the requested content and metadata
+     * @throws Exception if there's an error loading the data or if required services are unavailable
+     */
+    @Cacheable(cacheNames = CacheConstant.LOAD_DATA_CACHE, keyGenerator = CacheConstant.LOAD_DATA_CACHE_KEY_GENERATOR)
+    public ContentResponse loadDataCached(final LoadDataRequest request, final List<Header> headerList,
+                                        final Map<String, Object> queryParameters, final boolean isCacheDown) throws Exception {
+        return loadData(request, headerList, queryParameters, isCacheDown);
+    }
+
+
+
+    /**
+     * Computes content and menu to be displayed on web/app page for given site, platform, category(page e.g. home), lang and store.
+     *
+     * @param request The load data request containing parameters for content retrieval
+     * @param headerList List of HTTP headers from the client request
+     * @param queryParameters Map of query parameters from the request
+     * @param isCacheDown Flag indicating if the cache is currently down
+     * @return ContentResponse containing the requested content and metadata
+     * @throws Exception if there's an error loading the data or if required services are unavailable
+     */
+    public ContentResponse loadData(final LoadDataRequest request, final List<Header> headerList,
+                                  final Map<String, Object> queryParameters, final boolean isCacheDown) throws Exception {
+
+        final Lang lang = langService.getLangInfo(request.getLang(), isCacheDown);
+        final Platform platform = platformService.getPlatformInfo(request.getPlatform(), isCacheDown);
+        final Site site = siteInfoService.getSiteInfo(request.getSite(), lang.getId(), isCacheDown);
+        final CategoryData categoryData = categoryService.getCategoryInfo(lang.getId(), site.getId(),
+                queryParameters, request.getCategory(), platform.getId(), isCacheDown);
+
+        final List<SiteProp> siteProps = siteInfoService.getSitePropList(site.getId(), platform.getId(), isCacheDown);
+
+        // Use the category's own theme when assigned (category_site.theme_id is
+        // nullable), otherwise fall back to the site's default theme.
+        Long resolvedThemeId = (categoryData.getThemeId() != null && categoryData.getThemeId() > 0)
+                ? categoryData.getThemeId()
+                : site.getThemeId();
+        if (resolvedThemeId == null || resolvedThemeId <= 0) {
+            throw new org.hashtagcms.core.exceptions.ResourceNotFoundException(
+                    org.hashtagcms.core.exceptions.ErrorCode.RESOURCE_NOT_FOUND,
+                    String.format("No theme assigned to category '%s' or site '%s'",
+                            request.getCategory(), request.getSite()));
+        }
+        final Theme theme = themeInfoService.getThemeInfo(resolvedThemeId, isCacheDown);
+        final SiteData siteData = siteDataMapper.convert(site);
+        final LangData langData = langDataMapper.convert(lang);
+
+        final ModuleLoaderContext context = createContext(lang, categoryData,
+                site, platform, request.getStoreId(), queryParameters, headerList);
+
+        if (StringUtils.isNotBlank(categoryData.getThirdPartyMappingKey())) {
+            menuLoader.loadMenu(categoryData, context, isCacheDown);
+        }
+
+        final ThemeData themeData = themeInfoService.computeThemeData(lang, categoryData, site,
+                platform, theme, context, isCacheDown);
+
+        // set modules
+
+        final PlatformData platformData = platformDataMapper.convert(platform);
+        final MetaData meta = buildMetaData(siteData, categoryData, langData, platformData, themeData, siteProps);
+
+        // Module flags (PHP ModuleLoader/DataLoader): mandatory modules decide whether the
+        // content was found, the first SEO module with data drives the head/meta, and a
+        // module row with required_login=1 makes the page login-only.
+        final List<ModuleData> modules = ModuleFlags.modules(themeData);
+        final Map<String, Object> seoRow = ModuleFlags.seoRow(modules);
+        meta.setPage(ModuleFlags.pageInfo(seoRow));
+        final Html html = ModuleFlags.html(categoryData, siteData, seoRow);
+
+        ContentResponse response = ContentResponse.builder()
+                .html(html)
+                .metaData(meta)
+                .isContentFound(ModuleFlags.contentFound(modules))
+                .isLoginRequired(ModuleFlags.loginRequired(categoryData, modules))
+                .totalModules(modules.size())
+                .build();
+        // PHP parity: fire PageLoaded so host apps can observe/post-process the payload.
+        try {
+            eventPublisher.publishEvent(new org.hashtagcms.core.event.PageLoadedEvent(response));
+        } catch (Exception ignored) {
+            // A listener error must never break page loading.
+        }
+        return response;
+    }
+
+    /**
+     * Private Helper Method.
+     * Builds the metadata object containing site, category, language, platform and theme with hooks and modules.
+     *
+     * @param siteData The site data to include in the metadata
+     * @param categoryData The category data to include in the metadata
+     * @param langData The language data to include in the metadata
+     * @param platformData The platform data to include in the metadata
+     * @param themeData The theme data to include in the metadata
+     * @param sitePropList List of site properties to include in the metadata
+     * @return MetaData object containing all the provided information
+     */
+    private MetaData buildMetaData(final SiteData siteData, final CategoryData categoryData,
+                                 final LangData langData, final PlatformData platformData,
+                                 final ThemeData themeData, final List<SiteProp> sitePropList) {
+        List<KeyValuePair> props = sitePropList.stream().map(siteProp -> new KeyValuePair(siteProp.getName(), siteProp.getValue()))
+                .toList();
+
+        return MetaData.builder()
+                .site(siteData)
+                .category(categoryData)
+                .lang(langData)
+                .platform(platformData)
+                .theme(themeData)
+                .props(props)
+                .build();
+    }
+
+    /**
+     * Private Helper Method.
+     * Creates a module loader context with all necessary parameters for module loading.
+     * This context is used by modules to access request-specific information.
+     *
+     * @param lang The language information
+     * @param category The category data
+     * @param site The site information
+     * @param platform The platform information
+     * @param storeId The store identifier
+     * @param requestParams Map of request parameters
+     * @param headers List of HTTP headers
+     * @return ModuleLoaderContext containing all the provided information
+     * @throws IllegalArgumentException if any required parameters are null or blank
+     */
+    private ModuleLoaderContext createContext(final Lang lang, final CategoryData category,
+                                            final Site site, final Platform platform,
+                                            final String storeId,
+                                            final Map<String, Object> requestParams,
+                                            final List<Header> headers) {
+        if (StringUtils.isBlank(lang.getIsoCode()) || StringUtils.isBlank(platform.getName())
+        || StringUtils.isBlank(category.getLinkRewrite())) {
+            throw new IllegalArgumentException("Null Or Blank method arguments");
+        }
+
+        requestParams.put(Constants.LANG_ID, lang.getId());
+        requestParams.put(Constants.SITE_ID, site.getId());
+        requestParams.put(Constants.ISO_CODE, lang.getIsoCode());
+        requestParams.put(Constants.CATEGORY_ID, category.getId());
+        requestParams.put(Constants.PLATFORM_ID, platform.getId());
+        requestParams.put(Constants.PLATFORM_NAME, platform.getName());
+        requestParams.put(Constants.STORE_ID, storeId);
+
+        return ModuleLoaderContext.builder()
+                .langId(lang.getId())
+                .categoryId(category.getId())
+                .platformId(platform.getId())
+                .siteId(site.getId())
+                .headerList(headers)
+                .category(category.getLinkRewrite())
+                .lang(lang.getIsoCode())
+                .platform(platform.getName())
+                .queryParameters(requestParams)
+                .build();
+    }
+
+}

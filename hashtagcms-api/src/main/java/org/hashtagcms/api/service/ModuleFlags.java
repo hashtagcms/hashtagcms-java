@@ -1,0 +1,203 @@
+package org.hashtagcms.api.service;
+
+import org.hashtagcms.api.dto.*;
+
+import java.lang.reflect.Array;
+import java.util.*;
+
+/**
+ * Page-level results of a module's {@code is_mandatory}, {@code is_seo_module} and
+ * {@code required_login} flags, worked out the way PHP's {@code ModuleLoader} and
+ * {@code DataLoader::getHtmlMetaData} do:
+ * <ul>
+ *   <li><b>Mandatory:</b> a module flagged {@code is_mandatory} that returns an empty list
+ *       means the page's content was not found; the frontend answers 404.</li>
+ *   <li><b>SEO:</b> the first module flagged {@code is_seo_module} that returns data supplies
+ *       the page's meta title, description, keywords, robots and canonical URL (each falls
+ *       back to the category's own value), extra head/footer HTML, and the page info
+ *       ({@code id}, {@code name}, {@code link_rewrite}, {@code active_key}).</li>
+ *   <li><b>Login:</b> the page requires login when the category does, or when a module's
+ *       first row has {@code required_login = 1}.</li>
+ * </ul>
+ */
+public final class ModuleFlags {
+
+    /** PHP's default robots value when neither the SEO module nor the category sets one. */
+    static final String DEFAULT_ROBOTS = "index, follow";
+
+    private ModuleFlags() {
+    }
+
+    /** True unless the module is mandatory and returned an empty list (PHP: {@code is_array($data) && count($data) === 0}). */
+    public static boolean isContentFound(ModuleData module) {
+        return module == null || module.getIsMandatory() != 1 || !isEmptyList(module.getData());
+    }
+
+    /** Modules of the page in render order: hook by hook, each hook's modules by position. */
+    static List<ModuleData> modules(ThemeData theme) {
+        List<ModuleData> result = new ArrayList<>();
+        if (theme == null || theme.getHooks() == null) {
+            return result;
+        }
+        for (HookDataWithModule hook : theme.getHooks()) {
+            if (hook != null && hook.getModules() != null) {
+                hook.getModules().stream().filter(Objects::nonNull).forEach(result::add);
+            }
+        }
+        return result;
+    }
+
+    /** False when any mandatory module came back empty. */
+    static boolean contentFound(List<ModuleData> modules) {
+        return modules.stream().allMatch(ModuleFlags::isContentFound);
+    }
+
+    /** True when the category requires login, or a module's first row has {@code required_login = 1}. */
+    static boolean loginRequired(CategoryData category, List<ModuleData> modules) {
+        if (category != null && category.getRequiredLogin() == 1) {
+            return true;
+        }
+        for (ModuleData module : modules) {
+            Map<String, Object> row = firstRow(module.getData());
+            if (row != null && isOne(value(row, "required_login"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The first row of the first SEO module that returned data, or null. */
+    static Map<String, Object> seoRow(List<ModuleData> modules) {
+        for (ModuleData module : modules) {
+            if (module.getIsSeoModule() == 1) {
+                Map<String, Object> row = firstRow(module.getData());
+                if (row != null && !row.isEmpty()) {
+                    return row;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Page info from the SEO row (PHP {@code meta.page}); id -1 and blanks when there is none. */
+    static PageInfo pageInfo(Map<String, Object> seo) {
+        if (seo == null) {
+            return PageInfo.builder().id(-1L).linkRewrite("").activeKey("").name("").build();
+        }
+        Object id = value(seo, "id");
+        Long pageId = null;
+        if (id instanceof Number n) {
+            pageId = n.longValue();
+        } else if (id != null && !id.toString().isBlank()) {
+            try {
+                pageId = Long.valueOf(id.toString().trim());
+            } catch (NumberFormatException ignored) {
+                // leave null: not a numeric id
+            }
+        }
+        return PageInfo.builder()
+                .id(pageId)
+                .linkRewrite(text(seo, "link_rewrite", ""))
+                .activeKey(text(seo, "active_key", ""))
+                .name(text(seo, "name", ""))
+                .build();
+    }
+
+    /** The page's head and footer: SEO module values first, then the category's, then the site title. */
+    static Html html(CategoryData category, SiteData site, Map<String, Object> seo) {
+        String categoryTitle = category == null ? null
+                : (isBlank(category.getMetaTitle()) ? category.getTitle() : category.getMetaTitle());
+        String categoryRobots = category == null || isBlank(category.getMetaRobots()) ? DEFAULT_ROBOTS : category.getMetaRobots();
+
+        String title = pick(seo, "meta_title", categoryTitle);
+        if (isBlank(title) && site != null) {
+            title = site.getTitle();
+        }
+        CategoryMeta meta = CategoryMeta.builder()
+                .metaTitle(title)
+                .metaDescription(pick(seo, "meta_description", category == null ? null : category.getMetaDescription()))
+                .metaKeywords(pick(seo, "meta_keywords", category == null ? null : category.getMetaKeywords()))
+                .metaRobots(pick(seo, "meta_robots", categoryRobots))
+                .metaCanonical(pick(seo, "meta_canonical", category == null ? null : category.getMetaCanonical()))
+                .build();
+
+        Head head = Head.builder().title(title).meta(meta).build();
+        Body body = Body.builder().build();
+        String seoHeader = seo == null ? null : text(seo, "header_content", null);
+        String seoFooter = seo == null ? null : text(seo, "footer_content", null);
+        if (!isBlank(seoHeader)) {
+            head.setHeaderContent(List.of(HtmlContent.builder().order(1).html(seoHeader).build()));
+        }
+        if (!isBlank(seoFooter)) {
+            body.setBodyFooter(BodyFooter.builder()
+                    .footerContent(List.of(HtmlContent.builder().order(1).html(seoFooter).build())).build());
+        }
+        return Html.builder().head(head).body(body).build();
+    }
+
+    // Helpers ---------------------------------------------------------------------------
+
+    private static boolean isEmptyList(Object data) {
+        if (data instanceof Collection<?> c) {
+            return c.isEmpty();
+        }
+        if (data instanceof Map<?, ?> m) {
+            return m.isEmpty();
+        }
+        return data != null && data.getClass().isArray() && Array.getLength(data) == 0;
+    }
+
+    /** PHP: {@code $data[0]} when it is an array, else the data itself when it is a map. */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> firstRow(Object data) {
+        Object first = data;
+        if (data instanceof List<?> list) {
+            first = list.isEmpty() ? null : list.getFirst();
+        } else if (data != null && data.getClass().isArray()) {
+            first = Array.getLength(data) == 0 ? null : Array.get(data, 0);
+        }
+        return first instanceof Map<?, ?> map ? (Map<String, Object>) map : null;
+    }
+
+    /** Looks a key up as written ({@code meta_title}) or in camelCase ({@code metaTitle}). */
+    private static Object value(Map<String, Object> row, String snakeKey) {
+        if (row.containsKey(snakeKey)) {
+            return row.get(snakeKey);
+        }
+        StringBuilder camel = new StringBuilder();
+        boolean upper = false;
+        for (char c : snakeKey.toCharArray()) {
+            if (c == '_') {
+                upper = true;
+            } else {
+                camel.append(upper ? Character.toUpperCase(c) : c);
+                upper = false;
+            }
+        }
+        return row.get(camel.toString());
+    }
+
+    private static String text(Map<String, Object> row, String key, String fallback) {
+        Object v = value(row, key);
+        return v == null || v.toString().isBlank() ? fallback : v.toString();
+    }
+
+    /** The SEO row's value when present and not empty (PHP {@code !empty()}), else the fallback. */
+    private static String pick(Map<String, Object> seo, String key, String fallback) {
+        return seo == null ? fallback : text(seo, key, fallback);
+    }
+
+    private static boolean isOne(Object v) {
+        if (v instanceof Number n) {
+            return n.intValue() == 1;
+        }
+        if (v instanceof Boolean b) {
+            return b;
+        }
+        return v != null && "1".equals(v.toString().trim());
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}

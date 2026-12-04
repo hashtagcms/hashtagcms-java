@@ -44,6 +44,21 @@ These feed the admin UI's `adminConfig` object (assembled by `AdminUiConfig`).
 -   `htcms.admin.permissions.*`: Permission cache tuning (`module-cache-ttl`, `cache-key-prefix`, `cache-ttl`).
 -   `AdminProperties` also carries the listing action config (action column title, AJAX actions, action icon CSS, module types, link fields) — previously hardcoded, now editable.
 
+## URL layout: context path and prefixes
+Every URL is `<context path><prefix><route>`. All three parts are settings:
+
+| Setting | Env var | Default (bundle) | Example |
+|---|---|---|---|
+| `server.servlet.context-path` | `SERVER_SERVLET_CONTEXT_PATH` | `/hashtag-cms` | `/` to serve from the root |
+| `cms.admin.prefix` | `CMS_ADMIN_PREFIX` | `/admin` | `/cms-admin` |
+| `cms.api.prefix` | `CMS_API_PREFIX` | `/api` | `/api/v1` |
+
+For example, `SERVER_SERVLET_CONTEXT_PATH=/` and `CMS_API_PREFIX=/api/v1` give
+`http://localhost:8082/`, `http://localhost:8082/admin/dashboard` and
+`http://localhost:8082/api/v1/`. Links, redirects and asset URLs follow these values;
+a root context never produces `//` links. The library modules don't set a context
+path, so a consumer app keeps its own.
+
 ## `hashtagcmsapi.properties`
 API-specific settings (mirrors PHP `hashtagcmsapi.php`).
 -   `cms.api.prefix`: Spring MVC path prefix for API controllers (`/api`).

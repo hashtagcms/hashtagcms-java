@@ -1,0 +1,54 @@
+package org.hashtagcms.core.model;
+
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "module_prop_langs")
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+@Data
+public class ModulePropLang extends CrudTimeProp implements Serializable {
+
+    @EqualsAndHashCode
+    @Embeddable
+    @Data
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class ModulePropLangId implements Serializable {
+        @Column(name = "module_prop_id")
+        private Long modulePropId;
+
+        @Column(name = "lang_id")
+        private Long langId;
+    }
+
+    @EmbeddedId
+    @JsonUnwrapped
+    private ModulePropLangId modulePropLangId;
+
+    @Column(nullable = false, length = 500)
+    private String value;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @MapsId("modulePropId")
+    @JoinColumn(name = "module_prop_id")
+    @JsonBackReference
+    private ModuleProp moduleProp;
+
+    @Override
+    public ModulePropLangId getPrimaryKey() {
+        return modulePropLangId;
+    }
+
+    @Override
+    public boolean enableSoftDelete() {
+        return false;
+    }
+}

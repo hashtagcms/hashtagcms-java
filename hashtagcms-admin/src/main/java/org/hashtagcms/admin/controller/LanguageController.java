@@ -1,0 +1,199 @@
+package org.hashtagcms.admin.controller;
+
+import org.hashtagcms.admin.cmsmodel.LangWrapper;
+import org.hashtagcms.admin.util.HashtagCmsValidator;
+import org.hashtagcms.common.web.HashtagAdminController;
+import org.hashtagcms.admin.service.ViewRenderer;
+import org.hashtagcms.core.model.Lang;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.Map;
+
+/**
+ * Default {@code /language} admin controller.
+ * Registered as an overridable default bean in {@code AdminAutoConfiguration}.
+ */
+@HashtagAdminController
+@RequestMapping("/language")
+public class LanguageController extends BaseController<Lang, Long> {
+
+
+
+    @Autowired private HashtagCmsValidator validator;
+    @Autowired private org.hashtagcms.core.repo.jparepos.LangRepository langRepository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @Autowired private org.hashtagcms.admin.service.LangDataCopier langDataCopier;
+    @Autowired private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
+    /** Queue acknowledgement returned by PHP {@code Lang::copyLangData(..., isQueue=true)}. */
+    private static final java.util.List<Map<String, Object>> QUEUED = java.util.List.of(
+            Map.of("table", "Queue", "status", 1, "message", "Process has been added in the queue."));
+
+    public LanguageController(LangWrapper langWrapper) {
+        super(langWrapper);
+    }
+
+
+
+    protected void configure() {
+        dataFields("id", "name", "iso_code", "language_code", "created_at", "updated_at");
+        minResults(1);
+        actionFields("edit", "delete");
+        // Translator entry in the listing action bar (PHP: moreActionBarItems).
+        moreActionBarItems(java.util.List.of(
+                java.util.Map.of(
+                        "label", "Translator",
+                        "as", "icon",
+                        "icon_css", "fa fa-language",
+                        "action", "language/translator"
+                )
+        ));
+    }
+
+    /**
+     * PHP-parity: {@code LanguageController::translator} — renders the content-copier UI
+     * ({@code language/translator}) seeded with the languages and the copyable
+     * {@code *_langs} tables, so per-table content can be cloned from one language to
+     * another.
+     */
+    @org.springframework.web.bind.annotation.GetMapping({"/translator", "/translator/{id}"})
+    public String translator(@org.springframework.web.bind.annotation.PathVariable(required = false) Long id, Model model) {
+        java.util.List<Map<String, Object>> languages = new java.util.ArrayList<>();
+        for (Lang l : langRepository.findAll()) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", l.getId());
+            m.put("name", l.getName());
+            m.put("iso_code", l.getIsoCode());
+            languages.add(m);
+        }
+        Map<String, Object> viewData = new java.util.HashMap<>();
+        viewData.put("languages", languages);
+        viewData.put("langTables", getAllLangTables());
+        viewData.put("backURL", basePath2);
+        viewData.put("actionPerformed", "translation");
+        viewData.put("id", id != null ? id : 0);
+        viewData.put("moduleName", "Language");
+        viewData.put("controllerName", "language");
+        return viewRenderer.render(viewRenderer.view("language/translator"), viewData, model);
+    }
+
+    /**
+     * PHP-parity: {@code LanguageController::translateNow} — copies content rows of the
+     * selected {@code *_langs} tables from a source language to a target language (only
+     * when the target has no rows yet), returning a per-table status report.
+     *
+     * <p>Like PHP ({@code copyLangData(..., isQueue=true)}) the copy runs in the background:
+     * a {@link org.hashtagcms.core.event.lang.CopyLangDataEvent} is published and handled
+     * asynchronously by {@code CopyLangDataListener}; the response only acknowledges the
+     * queued job.</p>
+     */
+    @PostMapping("/translateNow")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<?> translateNow(@RequestParam Map<String, Object> request) {
+        var validation = validator.validate(request, Map.of(
+                "sourceLang", "required",
+                "targetLang", "required",
+                "tables", "required"
+        ));
+        if (validation.fails()) {
+            return org.springframework.http.ResponseEntity.badRequest().body(Map.of("errors", validation.getErrors()));
+        }
+
+        Long sourceLang = Long.valueOf(String.valueOf(request.get("sourceLang")).trim());
+        Long targetLang = Long.valueOf(String.valueOf(request.get("targetLang")).trim());
+
+        // tables may arrive as repeated params (Map keeps first) — read all raw values.
+        java.util.List<String> tables = new java.util.ArrayList<>();
+        try {
+            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sa) {
+                String[] vals = sa.getRequest().getParameterValues("tables");
+                if (vals != null) for (String v : vals) if (v != null && !v.isBlank()) tables.add(v.trim());
+            }
+        } catch (Exception ignored) {}
+        if (tables.isEmpty()) {
+            for (String v : String.valueOf(request.get("tables")).split(",")) {
+                if (!v.isBlank()) tables.add(v.trim());
+            }
+        }
+
+        eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(sourceLang, targetLang, tables));
+        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", 1, "message", QUEUED));
+    }
+
+    /**
+     * All {@code *_langs} tables that have a base table (PHP: {@code Lang::getAllLangTables}).
+     * Returned as {@code {name, baseTable}} maps for the copier's table picker.
+     */
+    private java.util.List<Map<String, Object>> getAllLangTables() {
+        java.util.List<Map<String, Object>> result = new java.util.ArrayList<>();
+        try {
+            java.util.List<String> tables = jdbcTemplate.query(
+                    org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).listTablesSql(true),
+                    (rs, rowNum) -> rs.getString(1), "%\\_langs");
+            for (String t : tables) {
+                Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("name", t);
+                m.put("baseTable", t.substring(0, t.length() - "_langs".length()));
+                result.add(m);
+            }
+        } catch (Exception ignored) {}
+        return result;
+    }
+
+    @PostMapping("/save")
+    public String store(@RequestParam Map<String, Object> request, Model model) {
+        var validation = validator.validate(request, Map.of(
+                "name", "required|max:100",
+                "iso_code", "required|max:10",
+                "language_code", "required|max:10"
+        ));
+        if (validation.fails()) return validationError(validation, request, model);
+
+        Map<String, Object> saveData = pick(request, "id", "name", "iso_code", "language_code", "date_format_lite", "date_format_full", "is_rtl");
+        Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
+        boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
+        if (isCreate) saveData.put("insert_by", userId);
+        saveData.put("update_by", userId);
+
+        String view = saveEntityData(request, saveData, model);
+        if (isCreate) {
+            afterCreate(String.valueOf(request.get("iso_code")).trim());
+        }
+        return view;
+    }
+
+    /**
+     * PHP-parity: after a language is created, queue a copy of every {@code *_langs}
+     * table from the first language into it, then refresh the active site's
+     * {@code lang_count}. Failures are logged and never undo the saved language.
+     */
+    private void afterCreate(String isoCode) {
+        try {
+            java.util.List<Long> newIds = jdbcTemplate.queryForList(
+                    "SELECT id FROM langs WHERE iso_code = ? ORDER BY id DESC LIMIT 1", Long.class, isoCode);
+            java.util.List<Long> firstIds = jdbcTemplate.queryForList(
+                    "SELECT id FROM langs ORDER BY id ASC LIMIT 1", Long.class);
+            if (!newIds.isEmpty() && !firstIds.isEmpty() && !newIds.get(0).equals(firstIds.get(0))) {
+                eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(
+                        firstIds.get(0), newIds.get(0), langDataCopier.langTables()));
+            }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(LanguageController.class)
+                    .error("Error adding language to queue: {}", e.getMessage());
+        }
+        try {
+            Long siteId = viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null;
+            if (siteId != null) {
+                jdbcTemplate.update("UPDATE sites SET lang_count = (SELECT COUNT(*) FROM lang_site WHERE site_id = ?) WHERE id = ?",
+                        siteId, siteId);
+            }
+        } catch (Exception ignored) {
+            // PHP swallows lang_count refresh failures too.
+        }
+    }
+}

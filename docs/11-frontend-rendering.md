@@ -12,7 +12,7 @@ the theme skeleton with each module's rendered view.
 ## 1. The request enters `HomeController`
 
 All public pages are served by
-[`HomeController`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/controller/HomeController.java):
+[`HomeController`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/controller/HomeController.java):
 
 | Route | Handler | Example |
 |---|---|---|
@@ -26,7 +26,7 @@ Both handlers delegate to the private `renderSegments(segments, …)`.
 A leading **language** (matched by ISO code) and **platform** (matched by link-rewrite)
 are **optional**, exactly like the PHP edition's `LanguageResolver` → `PlatformResolver`
 pipeline. A single servlet filter —
-[`LangPlatformResolveFilter`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/web/LangPlatformResolveFilter.java),
+[`LangPlatformResolveFilter`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/web/LangPlatformResolveFilter.java),
 registered **before** Spring Security — peels the `/[lang]/[platform]` prefix off every
 request, stashes what it found as request attributes, and presents the **stripped** path to
 Security and MVC via a request wrapper. That single point gives *every* endpoint
@@ -79,7 +79,7 @@ owns its own `/admin/**` routes. Static assets (`h.img` / `h.asset`) are never p
 
 **Server-issued redirects keep the prefix too.** So that a localized flow never drops back to
 the default language, the auth redirects reuse
-[`LangPlatformRedirects`](../hashtagcms-core/src/main/java/hashtag/cms/core/web/LangPlatformRedirects.java)
+[`LangPlatformRedirects`](../hashtagcms-core/src/main/java/org/hashtagcms/core/web/LangPlatformRedirects.java)
 (core, reading the filter's request attributes): Spring Security's login **success** (default
 home target — staff still go to the un-prefixed admin panel), login **failure**, and
 **logout** handlers; plus the controller redirects for register, password reset, the
@@ -115,11 +115,11 @@ authenticated (Laravel's `guest` middleware).
 ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, false);
 ```
 
-[`LoadDataProvider`](../hashtagcms-api/src/main/java/hashtag/cms/api/spi/LoadDataProvider.java)
+[`LoadDataProvider`](../hashtagcms-api/src/main/java/org/hashtagcms/api/spi/LoadDataProvider.java)
 is a pluggable seam with two shipped implementations:
 
 - **`LocalLoadDataProvider`** (default) — calls the in-process
-  [`LoadDataService`](../hashtagcms-api/src/main/java/hashtag/cms/api/service/LoadDataService.java)
+  [`LoadDataService`](../hashtagcms-api/src/main/java/org/hashtagcms/api/service/LoadDataService.java)
   directly (same JVM, same DB).
 - **Remote provider** — calls a headless HashtagCMS API over HTTP, so the frontend can
   run detached from the data tier.
@@ -152,7 +152,7 @@ the Laravel "auth" middleware equivalent. `/profile` is the canonical example.
 return pageRenderer.render(data, extras);
 ```
 
-[`PageRenderer`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/render/PageRenderer.java)
+[`PageRenderer`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/render/PageRenderer.java)
 assembles the document:
 
 1. **Skeleton** — start from `theme.skeleton`, the HTML shell containing hook
@@ -173,7 +173,7 @@ Per-category theming: view folder and assets follow the category theme's `direct
 ### Variables available to every module template
 Each module view is a Thymeleaf template rendered with:
 `data` (module payload), `moduleProps`, `module`, `site`, `lang`, `category`,
-`h` (a theme-aware [`FrontendHelper`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/render/FrontendHelper.java)
+`h` (a theme-aware [`FrontendHelper`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/render/FrontendHelper.java)
 for `h.img()`/`h.asset()`), `auth` (`{loggedIn, name, staff}`), plus any request `extras`
 (e.g. `errorMessage`, `redirect`).
 
@@ -185,7 +185,7 @@ PHP's per-module isolation.
 ## 6. Module types
 
 The module's `dataType` selects a loader
-([`ModuleLoaderService`](../hashtagcms-api/src/main/java/hashtag/cms/api/moduleloaders/ModuleLoaderService.java)
+([`ModuleLoaderService`](../hashtagcms-api/src/main/java/org/hashtagcms/api/moduleloaders/ModuleLoaderService.java)
 → a `ModuleLoader`), and its `viewName` selects the Thymeleaf template:
 
 | `dataType` | Source | Notes |

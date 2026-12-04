@@ -8,7 +8,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.0</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -60,8 +60,9 @@
 
     <properties>
         <java.version>21</java.version>
-        <lombok.version>1.18.38</lombok.version>
-        <mapstruct.version>1.5.5.Final</mapstruct.version>
+        <lombok.version>1.18.48</lombok.version>
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <resilience4j.version>2.4.0</resilience4j.version>
         <disruptor.version>3.4.4</disruptor.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Repository coordinates for `mvn -Prelease deploy`; override in settings.xml / CI. -->
@@ -104,6 +105,13 @@
                 <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-testkit</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <!-- Resilience4j (circuit breaker + retry) for Spring Boot 4 -->
+            <dependency>
+                <groupId>io.github.resilience4j</groupId>
+                <artifactId>resilience4j-spring-boot4</artifactId>
+                <version>${resilience4j.version}</version>
             </dependency>
 
             <!-- Lombok -->

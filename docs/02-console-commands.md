@@ -172,10 +172,10 @@ everything as options.
 | `cms_modules` row | left-nav entry |
 
 **Where files land** — when run inside the HashtagCMS monorepo, files are written
-straight into `hashtagcms-core` / `hashtagcms-admin` (packages `hashtag.cms.core.*`
-and `hashtag.cms.admin.*`); the migration version auto-increments (`V<max+1>__…`).
+straight into `hashtagcms-core` / `hashtagcms-admin` (packages `org.hashtagcms.core.*`
+and `org.hashtagcms.admin.*`); the migration version auto-increments (`V<max+1>__…`).
 Run **outside** the monorepo (e.g. in a consuming app) and everything is written
-under `--output` (default `generated/`) using `hashtag.cms.app.*` packages — move the
+under `--output` (default `generated/`) using `org.hashtagcms.app.*` packages — move the
 files into your source tree.
 
 **Auto-wiring** — the generated controller carries `@HashtagAdminController` and the
@@ -206,7 +206,7 @@ Create an admin controller extending `BaseController`.
 | Option | Default | Description |
 |---|---|---|
 | `--module` | *(lower-cased name)* | URL segment |
-| `--package` | `hashtag.cms.app.controller` | Java package |
+| `--package` | `org.hashtagcms.app.controller` | Java package |
 | `--output` | `generated` | Output directory |
 | `--force` | `false` | Overwrite if the file exists |
 
@@ -221,7 +221,7 @@ Create an `EloquentWrapper` model.
 ./htcms cms:model Product
 ```
 
-**Options**: `--package` (`hashtag.cms.app.cmsmodel`), `--output` (`generated`), `--force`.
+**Options**: `--package` (`org.hashtagcms.app.cmsmodel`), `--output` (`generated`), `--force`.
 
 ---
 
@@ -234,7 +234,7 @@ Scaffold a validator rules class (Laravel-style rules map, used with `HashtagCms
 ./htcms cms:validator Product
 ```
 
-**Options**: `--package` (`hashtag.cms.app.validation`), `--output` (`generated`), `--force`.
+**Options**: `--package` (`org.hashtagcms.app.validation`), `--output` (`generated`), `--force`.
 
 ---
 
@@ -247,7 +247,7 @@ Create a frontend auth controller stub.
 ./htcms cms:auth
 ```
 
-**Options**: `--package` (`hashtag.cms.app.controller`), `--output` (`generated`), `--force`.
+**Options**: `--package` (`org.hashtagcms.app.controller`), `--output` (`generated`), `--force`.
 
 > Generators write starter `.java` files under `--output` (default `generated/`);
 > move them into your source tree. Existing files aren't overwritten without `--force`.

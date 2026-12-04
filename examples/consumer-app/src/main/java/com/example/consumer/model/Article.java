@@ -1,6 +1,6 @@
 package com.example.consumer.model;
 
-import hashtag.cms.core.model.CrudTimeProp;
+import org.hashtagcms.core.model.CrudTimeProp;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;

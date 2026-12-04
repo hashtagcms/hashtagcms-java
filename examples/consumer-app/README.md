@@ -1,6 +1,6 @@
 # HashtagCMS — Example Consumer Application
 
-This example demonstrates how a downstream consumer builds a Spring Boot 3 / Java 21 application
+This example demonstrates how a downstream consumer builds a Spring Boot 4 / Java 21 application
 on top of the HashtagCMS libraries:
 
 1. **BOM & Dependency Alignment**: Imports `hashtagcms-bom` and pulls `hashtagcms-admin`, `hashtagcms-api`, and `hashtagcms-frontend` without per-dependency version numbers.

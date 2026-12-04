@@ -1,8 +1,10 @@
 # HashtagCMS Java: Modular Maven Central Release Plan
 
-Status: proposal, no code changed. Written 2026-12-04 against the uncommitted working tree on `main`.
+Status: in progress. Written 2026-12-04.
 
 Decided so far: public repo **`github.com/hashtagcms/hashtagcms-java`** (2026-12-04); 1.0.0 targets **Spring Boot 4.2** (2026-12-04).
+
+Progress (2026-12-04): licence removed (Apache 2.0), packages renamed to `org.hashtagcms.*`, upgraded to Spring Boot 4.2.0 (Jackson 3, Spring Shell 4, Resilience4j `resilience4j-spring-boot4`; Spring Cloud and `bootstrap.properties` dropped). Steps 1, 2, 4 and 5 are done, plus the bootstrap part of step 7. Next: step 3 (fold `common` into `core`), then step 6 onward.
 
 Goal: publish `hashtagcms-java` as fully open-source, modular artifacts on Maven Central under
 `org.hashtagcms`, so a Spring Boot app can add only the API, only the frontend, only the admin

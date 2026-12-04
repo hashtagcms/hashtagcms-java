@@ -131,7 +131,7 @@ HashtagCMS Java includes an artisan-style CLI tool (`./htcms` wrapper).
 ./htcms cms:version
 
 # Reset / update user password
-./htcms cms:user-password --email admin@example.com --password "new_password"
+./htcms cms:user-password admin@example.com "new_password"
 
 # Module creator wizard
 ./htcms cms:module

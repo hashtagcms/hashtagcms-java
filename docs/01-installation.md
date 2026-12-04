@@ -102,7 +102,7 @@ Import the BOM, then add the modules you need — no per-dependency versions:
 <dependencyManagement>
   <dependencies>
     <dependency>
-      <groupId>hashtag.cms</groupId>
+      <groupId>org.hashtagcms</groupId>
       <artifactId>hashtagcms-bom</artifactId>
       <version>${hashtagcms.version}</version>
       <type>pom</type>
@@ -112,8 +112,8 @@ Import the BOM, then add the modules you need — no per-dependency versions:
 </dependencyManagement>
 
 <dependencies>
-  <dependency><groupId>hashtag.cms</groupId><artifactId>hashtagcms-admin</artifactId></dependency>
-  <dependency><groupId>hashtag.cms</groupId><artifactId>hashtagcms-api</artifactId></dependency>
+  <dependency><groupId>org.hashtagcms</groupId><artifactId>hashtagcms-admin</artifactId></dependency>
+  <dependency><groupId>org.hashtagcms</groupId><artifactId>hashtagcms-api</artifactId></dependency>
 </dependencies>
 ```
 

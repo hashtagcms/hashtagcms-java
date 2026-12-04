@@ -1,0 +1,187 @@
+package org.hashtagcms.app.cli;
+
+import tools.jackson.databind.ObjectMapper;
+import org.hashtagcms.core.repo.jparepos.UserRepository;
+import org.flywaydb.core.Flyway;
+import org.hashtagcms.core.db.CmsMigrations;
+import org.springframework.core.io.Resource;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.hashtagcms.app.install.AdminAccountProvisioner;
+import org.hashtagcms.app.install.LanguageInstaller;
+import org.hashtagcms.app.install.SeedLoader;
+import org.springframework.shell.core.command.annotation.Argument;
+import org.springframework.shell.core.command.annotation.Command;
+import org.springframework.shell.core.command.annotation.Option;
+import org.springframework.stereotype.Component;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * {@code cms:install} — the Java counterpart of the PHP install command: it
+ * <b>creates the schema</b> (runs the bundled Flyway baseline migration) and
+ * <b>seeds</b> the database from the JSON snapshots bundled at
+ * {@code classpath:db/seed/*.json}.
+ *
+ * <p>Idempotent: the schema step uses {@code CREATE TABLE IF NOT EXISTS} + Flyway
+ * history, and seeding skips any table that already has rows (use {@code --force}
+ * to seed populated tables anyway). Point it at a fresh database by setting
+ * {@code SPRING_DATASOURCE_URL} (and credentials) in the environment.</p>
+ */
+@Component
+public class CmsInstallCommands {
+
+    private final DataSource dataSource;
+    private final ObjectMapper objectMapper;
+    private final UserRepository userRepository;
+
+    // BCrypt rounds mirror the PHP counterpart's BCRYPT_ROUNDS (default 12).
+    @org.springframework.beans.factory.annotation.Value("${htcms.security.bcrypt-rounds:${BCRYPT_ROUNDS:12}}")
+    private int bcryptRounds;
+
+    // Built on demand (not injected) so it works in CLI mode, matching the web
+    // security config and the PHP edition ($2y format + configured rounds).
+    private PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder(BCryptPasswordEncoder.BCryptVersion.$2Y, bcryptRounds);
+    }
+
+    public CmsInstallCommands(DataSource dataSource, ObjectMapper objectMapper, UserRepository userRepository) {
+        this.dataSource = dataSource;
+        this.objectMapper = objectMapper;
+        this.userRepository = userRepository;
+    }
+
+    @Command(name = "cms:install", description = "[#CMS]: Install Hashtag CMS — create schema and seed data", group = "HashtagCMS")
+    public String install(
+            @Option(longName = "langs", description = "Comma-separated ISO language codes to install (default en)", defaultValue = "en") String langs,
+            @Option(longName = "schema-only", description = "Skip the seed step (schema only)", defaultValue = "false") boolean schemaOnly,
+            @Option(longName = "force", description = "Seed even tables that already have rows", defaultValue = "false") boolean force,
+            @Option(longName = "admin-email", description = "Reset/create this admin after seeding") String adminEmail,
+            @Option(longName = "admin-password", description = "Password for --admin-email") String adminPassword) {
+
+        StringBuilder out = new StringBuilder();
+
+        // 1) Connection check
+        String db;
+        try (Connection c = dataSource.getConnection()) {
+            db = c.getCatalog();
+            out.append("Connected to database: ").append(db).append('\n');
+        } catch (Exception e) {
+            return "Cannot connect to the database: " + e.getMessage();
+        }
+
+        // 2) Schema (Flyway baseline)
+        try {
+            Flyway flyway = CmsMigrations.flyway(dataSource);
+            var result = flyway.migrate();
+            out.append("Schema: applied ").append(result.migrationsExecuted)
+               .append(" migration(s); schema is up to date.\n");
+        } catch (Exception e) {
+            return out + "Schema creation failed: " + e.getMessage();
+        }
+
+        if (schemaOnly) {
+            resetAdmin(out, adminEmail, adminPassword);
+            return out + "Done (schema only; seeding skipped).";
+        }
+
+        // 3) Seed from classpath:db/seed/*.json
+        Resource[] seeds;
+        try {
+            seeds = SeedLoader.bundledSeeds();
+        } catch (Exception e) {
+            return out + "Could not locate seed resources: " + e.getMessage();
+        }
+        if (seeds.length == 0) {
+            return out + "No seed files bundled (classpath:db/seed/*.json). Schema is ready; nothing seeded.";
+        }
+        List<SeedLoader.TableResult> results;
+        try {
+            results = new SeedLoader(dataSource, objectMapper).load(seeds, force);
+        } catch (Exception e) {
+            return out + "Seeding failed: " + e.getMessage();
+        }
+        for (SeedLoader.TableResult r : results) {
+            if (r.error() != null) {
+                out.append("  WARNING seeding ").append(r.table()).append(": ").append(r.error()).append('\n');
+            } else if (!r.skipped() && r.rows() > 0) {
+                out.append("  seeded ").append(r.table()).append(" (").append(r.rows()).append(" rows)\n");
+            }
+        }
+        Map<String, Integer> t = SeedLoader.totals(results);
+        out.append("Seed: ").append(t.get("seededTables")).append(" table(s) populated (")
+           .append(t.get("totalRows")).append(" rows), ").append(t.get("skippedTables"))
+           .append(" already-populated table(s) skipped.\n");
+        resetAdmin(out, adminEmail, adminPassword);
+        installLanguages(out, langs);
+        out.append("Install complete.");
+        return out.toString();
+    }
+
+    /** Email used for the first admin when {@code cms:install} is run without {@code --admin-email}. */
+    static final String DEFAULT_ADMIN_EMAIL = "admin@example.com";
+
+    /**
+     * Creates or resets the admin after seeding. The seed carries no user accounts, so:
+     * with {@code --admin-email} that account is created or reset (a random password is
+     * generated when {@code --admin-password} is missing); without it, and when no Staff user
+     * exists yet, {@value #DEFAULT_ADMIN_EMAIL} is created with a random password. A generated
+     * password is printed once and never stored in plain text.
+     */
+    private void resetAdmin(StringBuilder out, String email, String password) {
+        try {
+            if (email == null || email.isBlank()) {
+                if (staffUserExists()) {
+                    return;
+                }
+                email = DEFAULT_ADMIN_EMAIL;
+            }
+            AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
+                    userRepository, new JdbcTemplate(dataSource), passwordEncoder(), email, password);
+            out.append("Admin ").append(r.created() ? "account created" : "password reset")
+               .append(" for ").append(r.email()).append(".\n");
+            if (r.generatedPassword() != null) {
+                out.append("Generated admin password (shown once, change it after signing in): ")
+                   .append(r.generatedPassword()).append('\n');
+            }
+        } catch (Exception e) {
+            out.append("WARNING: admin reset failed: ").append(e.getMessage()).append('\n');
+        }
+    }
+
+    /**
+     * PHP: {@code cms:install --langs=en,hi}. The seed carries the default language; any
+     * other requested language is added to every seeded site with its {@code *_langs}
+     * content copied from the default language (see {@link LanguageInstaller}).
+     */
+    void installLanguages(StringBuilder out, String langs) {
+        List<String> isoCodes = LanguageInstaller.parse(langs);
+        if (isoCodes.isEmpty()) {
+            isoCodes = List.of("en");
+        }
+        try {
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            List<Long> siteIds = jdbc.queryForList("SELECT id FROM sites ORDER BY id", Long.class);
+            if (siteIds.isEmpty()) {
+                out.append("Languages: no site to link ").append(String.join(",", isoCodes)).append(" to.\n");
+                return;
+            }
+            LanguageInstaller installer = new LanguageInstaller(jdbc);
+            for (Long siteId : siteIds) {
+                out.append(installer.install(isoCodes, siteId)).append('\n');
+            }
+        } catch (Exception e) {
+            out.append("WARNING: language install failed: ").append(e.getMessage()).append('\n');
+        }
+    }
+
+    private boolean staffUserExists() {
+        Long n = new JdbcTemplate(dataSource).queryForObject(
+                "SELECT COUNT(*) FROM users WHERE user_type = 'Staff'", Long.class);
+        return n != null && n > 0;
+    }
+}
