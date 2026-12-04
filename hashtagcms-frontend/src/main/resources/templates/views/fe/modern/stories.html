@@ -1,0 +1,123 @@
+<section class="py-20 bg-slate-50/50" id="stories"
+         th:with="storiesList=${data instanceof T(java.util.Map) and data.containsKey('results') ? data.results : (data instanceof T(java.util.List) ? data : null)},
+                  hasData=${storiesList != null and !storiesList.isEmpty()},
+                  firstStory=${hasData ? storiesList[0] : null},
+                  restStories=${hasData and storiesList.size() > 1 ? storiesList.subList(1, storiesList.size()) : null}">
+    <div class="container mx-auto px-4 lg:px-8">
+        
+        <th:block th:if="${hasData}">
+            <!-- Featured First Story -->
+            <div class="mb-16" th:with="catLr=${firstStory['category_link_rewrite'] != null ? firstStory['category_link_rewrite'] : (firstStory['categoryLinkRewrite'] != null ? firstStory['categoryLinkRewrite'] : '')},
+                                         storyLr=${firstStory['link_rewrite'] != null ? firstStory['link_rewrite'] : (firstStory['linkRewrite'] != null ? firstStory['linkRewrite'] : '')},
+                                         storyPath=${catLr != '' ? catLr + '/' + storyLr : storyLr},
+                                         authorName=${firstStory['author'] != null ? firstStory['author'] : firstStory['user_name']}">
+                <article class="modern-card group hover:shadow-2xl transition-all duration-500 overflow-hidden relative border-t-4 border-t-blue-600 bg-white">
+                    <div class="p-10 lg:p-16 relative z-10">
+                        <div class="flex flex-wrap items-center justify-start mb-6 gap-4">
+                            <div class="flex items-center space-x-2 text-sm font-bold text-blue-600 bg-blue-50 px-4 py-1.5 rounded-full border border-blue-100 uppercase tracking-widest shadow-sm">
+                                <i class="fa fa-star"></i>
+                                <span th:text="${h.trans('hashtagcms::messages.featured_story', 'Featured Story')}">Featured Story</span>
+                            </div>
+                            <div class="flex items-center space-x-2 text-sm font-bold text-slate-700 bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-sm"
+                                 th:if="${firstStory['created_at'] != null}">
+                                <i class="fa fa-calendar-o text-blue-600"></i>
+                                <span th:text="${firstStory['created_at']}">Date</span>
+                            </div>
+                            <div class="flex items-center space-x-2 text-slate-600 text-sm font-bold bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-sm">
+                                <i class="fa fa-comment-o text-blue-600"></i>
+                                <span th:text="${(firstStory['comments_count'] != null ? firstStory['comments_count'] : (firstStory['commentsCount'] != null ? firstStory['commentsCount'] : 0)) + ' Comments'}">0 Comments</span>
+                            </div>
+                        </div>
+                        
+                        <h2 class="text-3xl lg:text-5xl font-black text-slate-900 mb-6 leading-tight tracking-tight group-hover:text-blue-600 transition-colors duration-300">
+                            <a th:href="${h.path(storyPath)}" th:text="${firstStory['title'] != null ? firstStory['title'] : firstStory['name']}">
+                                Story Title
+                            </a>
+                        </h2>
+                        
+                        <div class="prose prose-lg text-slate-600 mb-8 line-clamp-3"
+                             th:utext="${firstStory['description'] != null ? firstStory['description'] : firstStory['page_content']}">
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-center justify-between pt-8 border-t border-slate-100 gap-6">
+                            <div class="flex items-center space-x-4" th:if="${authorName != null and !#strings.isEmpty(authorName)}">
+                                <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-md">
+                                    <i class="fa fa-user text-lg"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-slate-400 uppercase font-bold tracking-widest mb-0.5"
+                                       th:text="${h.trans('hashtagcms::messages.written_by', 'Written By')}">Written By</p>
+                                    <p class="text-base font-bold text-slate-800" th:text="${authorName}">
+                                        Author
+                                    </p>
+                                </div>
+                            </div>
+                            <a th:href="${h.path(storyPath)}" class="modern-button shadow-lg">
+                                <span th:text="${h.trans('hashtagcms::messages.read_full_story', 'Read Full Story')}">Read Full Story</span>
+                                <i class="fa fa-arrow-right ml-2 group-hover:translate-x-1 transition-transform"></i>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <!-- Grid of Remaining Stories -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" th:if="${restStories != null and !restStories.isEmpty()}">
+                <article th:each="story : ${restStories}"
+                         th:with="sCatLr=${story['category_link_rewrite'] != null ? story['category_link_rewrite'] : (story['categoryLinkRewrite'] != null ? story['categoryLinkRewrite'] : '')},
+                                  sStoryLr=${story['link_rewrite'] != null ? story['link_rewrite'] : (story['linkRewrite'] != null ? story['linkRewrite'] : '')},
+                                  sStoryPath=${sCatLr != '' ? sCatLr + '/' + sStoryLr : sStoryLr},
+                                  sAuthor=${story['author'] != null ? story['author'] : story['user_name']}"
+                         class="modern-card group hover:shadow-xl transition-all duration-500 flex flex-col h-full bg-white relative">
+                    <div class="p-8 flex-1 flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center space-x-2 text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded border border-slate-200"
+                                 th:if="${story['created_at'] != null}">
+                                <i class="fa fa-calendar-o text-blue-600"></i>
+                                <span th:text="${story['created_at']}">Date</span>
+                            </div>
+                            <div class="flex items-center space-x-1 text-slate-500 text-xs font-bold"
+                                 th:if="${story['comments_count'] != null and story['comments_count'] > 0}">
+                                <i class="fa fa-comment"></i>
+                                <span th:text="${story['comments_count']}">0</span>
+                            </div>
+                        </div>
+                        
+                        <h3 class="text-xl font-black text-slate-900 mb-3 group-hover:text-blue-600 transition-colors leading-tight line-clamp-2">
+                            <a th:href="${h.path(sStoryPath)}" th:text="${story['title'] != null ? story['title'] : story['name']}">
+                                Story Title
+                            </a>
+                        </h3>
+                        
+                        <div class="prose prose-sm text-slate-500 mb-6 line-clamp-3 flex-1 font-light"
+                             th:utext="${story['description'] != null ? story['description'] : story['page_content']}">
+                        </div>
+
+                        <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-auto">
+                            <div class="flex items-center space-x-2" th:if="${sAuthor != null and !#strings.isEmpty(sAuthor)}">
+                                <span class="text-xs font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-2.5 py-1 rounded"
+                                      th:text="'By ' + ${sAuthor}">
+                                    By Author
+                                </span>
+                            </div>
+                            <a th:href="${h.path(sStoryPath)}" class="text-blue-600 font-bold hover:text-blue-800 flex items-center text-sm transition-colors group/link px-2">
+                                <span th:text="${h.trans('hashtagcms::messages.read', 'Read')}">Read</span>
+                                <i class="fa fa-angle-right ml-1 group-hover/link:translate-x-1 transition-transform"></i>
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </th:block>
+
+        <div th:unless="${hasData}" class="modern-card p-16 text-center max-w-2xl mx-auto shadow-sm bg-white">
+            <div class="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-400">
+                <i class="fa fa-newspaper-o text-3xl"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2 tracking-tight"
+                th:text="${h.trans('hashtagcms::messages.no_stories_found', 'No stories found')}">No stories found</h3>
+            <p class="text-slate-500"
+               th:text="${h.trans('hashtagcms::messages.check_back_later', 'Check back later for new insights.')}">Check back later for new insights.</p>
+        </div>
+    </div>
+</section>

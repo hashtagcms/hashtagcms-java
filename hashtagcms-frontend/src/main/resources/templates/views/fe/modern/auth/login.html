@@ -1,0 +1,47 @@
+<div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-modern-bg min-h-[90vh] flex items-center">
+    <div class="container mx-auto px-4 lg:px-8">
+        <div class="max-w-md mx-auto mb-6" th:if="${errorMessage != null}">
+            <div class="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center space-x-3">
+                <i class="fa fa-exclamation-circle text-xl"></i>
+                <span th:text="${errorMessage}">error</span>
+            </div>
+        </div>
+        <div class="max-w-md mx-auto">
+            <div class="modern-card">
+                <div class="bg-modern-card-header p-8 text-white text-center">
+                    <div class="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fa fa-sign-in text-2xl"></i></div>
+                    <h1 class="text-3xl font-bold tracking-tight" th:text="${h.trans('hashtagcms::auth.Login','Login')}">Login</h1>
+                    <p class="text-white/80 mt-2 font-medium" th:text="${h.trans('hashtagcms::auth.welcome_back','Welcome back! Please sign in to continue')}">Welcome back</p>
+                </div>
+                <div class="p-8 lg:p-10 bg-white">
+                    <form method="POST" th:action="${h.path('login')}" class="space-y-6">
+                        <input type="hidden" name="redirect" th:if="${redirect != null}" th:value="${redirect}">
+                        <div class="space-y-2">
+                            <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Email Address','Email Id')}">Email Address</label>
+                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="password" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Password','Password')}">Password</label>
+                            <input id="password" type="password" class="modern-input" name="password" required th:placeholder="${h.trans('hashtagcms::auth.enter_password','Enter your password')}" placeholder="Enter your password">
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" name="remember" id="remember" class="w-4 h-4 text-modern-blue rounded focus:ring-modern-blue/20">
+                            <label for="remember" class="ml-2 text-sm text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Remember Me','Remember Me')}">Remember Me</label>
+                        </div>
+                        <div class="space-y-4 pt-2">
+                            <button type="submit" class="modern-button w-full" th:text="${h.trans('hashtagcms::auth.Login','Login')}">Login</button>
+                            <div class="text-center">
+                                <a class="text-modern-blue hover:text-modern-navy font-semibold text-sm transition-colors" th:href="${h.path('password')}" th:text="${h.trans('hashtagcms::auth.Forgot Your Password?','Forgot Your Password?')}">Forgot Your Password?</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="px-8 pb-8 bg-white text-center border-t border-slate-100">
+                    <p class="text-sm text-slate-500 mt-6"><span th:text="${h.trans('hashtagcms::auth.dont_have_account','Don''t have an account?')}">Don't have an account?</span>
+                        <a th:href="${h.path('register')}" class="text-modern-blue hover:text-modern-navy font-bold transition-colors" th:text="${h.trans('hashtagcms::auth.register_here','Register here')}">Register here</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

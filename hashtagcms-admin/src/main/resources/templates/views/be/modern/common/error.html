@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Error</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false"></title-bar>
+
+    <div class="card">
+        <div class="card-header" th:text="${title != null ? title : 'Whoops!'}">Whoops!</div>
+        <div class="card-body">
+            <p class="card-title text-danger" th:text="${message != null ? message : 'An error occurred.'}">An error occurred.</p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

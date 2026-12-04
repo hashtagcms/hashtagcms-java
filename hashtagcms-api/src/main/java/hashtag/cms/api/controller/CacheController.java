@@ -1,0 +1,240 @@
+package hashtag.cms.api.controller;
+
+import hashtag.cms.core.CacheConstant;
+import hashtag.cms.core.config.UserType;
+import hashtag.cms.core.security.CustomUserDetails;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.web.bind.annotation.*;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Cache-management API — Java counterpart of the PHP {@code Api/CacheController}.
+ * Exposes listing and clearing of the CMS cache. The Java cache abstraction is
+ * backed by Redis (see {@code spring.data.redis.*}); listing and pattern-clearing use
+ * the Redis keyspace when available, while clearing falls back to the portable Spring
+ * {@link CacheManager} so it still works under any cache provider.
+ *
+ * <p>PHP guards these behind {@code auth:sanctum} on the {@code /private} group. The
+ * Java security chain only protects {@code /admin/**}, so these endpoints self-guard:
+ * a Staff principal is required ({@code 401} unauthenticated, {@code 403} authenticated
+ * but not Staff — e.g. a frontend Visitor account).</p>
+ *
+ * <p>Mounted at {@code <cms.api.prefix>/cache} (default {@code /api/cache}).</p>
+ */
+@RestController
+@RequestMapping({"/cache", "/private/cache"})
+public class CacheController {
+
+    private final CacheManager cacheManager;
+    private final ObjectProvider<RedisConnectionFactory> redisConnectionFactory;
+
+    public CacheController(CacheManager cacheManager,
+                          ObjectProvider<RedisConnectionFactory> redisConnectionFactory) {
+        this.cacheManager = cacheManager;
+        this.redisConnectionFactory = redisConnectionFactory;
+    }
+
+    /** PHP: {@code CacheController::index} — list cache keys matching a glob pattern. */
+    @GetMapping({"/keys", "/v1/keys"})
+    public ResponseEntity<?> index(@RequestParam(value = "pattern", defaultValue = "*") String pattern) {
+        ResponseEntity<?> denied = requireAuth();
+        if (denied != null) return denied;
+
+        List<String> keys = scanKeys(pattern);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("success", true);
+        body.put("count", keys.size());
+        body.put("data", keys);
+        return ResponseEntity.ok(body);
+    }
+
+    /** PHP: {@code CacheController::clearAll} — flush every cache. */
+    @GetMapping({"/clear-all", "/v1/clear-all"})
+    public ResponseEntity<?> clearAll() {
+        ResponseEntity<?> denied = requireAuth();
+        if (denied != null) return denied;
+        try {
+            for (String name : cacheManager.getCacheNames()) {
+                Cache cache = cacheManager.getCache(name);
+                if (cache != null) cache.clear();
+            }
+            return ResponseEntity.ok(Map.of("message", "Cache cleared successfully", "status", 200));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", e.getMessage(), "status", 500));
+        }
+    }
+
+    /**
+     * PHP: {@code CacheController::clearKey} — evict a single entry. Pass {@code key},
+     * and optionally {@code cache} (the cache name); without {@code cache} the raw Redis
+     * key is deleted directly.
+     */
+    @GetMapping({"/clear-key", "/v1/clear-key"})
+    public ResponseEntity<?> clearKey(@RequestParam(value = "key", required = false) String key,
+                                      @RequestParam(value = "cache", required = false) String cacheName) {
+        ResponseEntity<?> denied = requireAuth();
+        if (denied != null) return denied;
+        if (key == null || key.isBlank()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", "Key is required", "status", 400));
+        }
+        try {
+            if (cacheName != null && !cacheName.isBlank()) {
+                Cache cache = cacheManager.getCache(cacheName);
+                if (cache != null) cache.evict(key);
+            } else {
+                deleteRedisKeys(List.of(key));
+            }
+            return ResponseEntity.ok(Map.of("message", "Cache key '" + key + "' cleared successfully", "status", 200));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", e.getMessage(), "status", 500));
+        }
+    }
+
+    /** PHP: {@code CacheController::clearSiteConfig} — clear the site-config cache. */
+    @GetMapping({"/clear-site-config", "/v1/clear-site-config"})
+    public ResponseEntity<?> clearSiteConfig(@RequestParam(value = "site", required = false) String site,
+                                             @RequestHeader(value = "x-site", required = false) String siteHeader) {
+        ResponseEntity<?> denied = requireAuth();
+        if (denied != null) return denied;
+        String context = (site != null && !site.isBlank()) ? site : siteHeader;
+        return clearNamedCaches("site config", context, CacheConstant.SITE_CONFIG_CACHE);
+    }
+
+    /** PHP: {@code CacheController::clearLoadData} — clear the load-data caches. */
+    @GetMapping({"/clear-load-data", "/v1/clear-load-data"})
+    public ResponseEntity<?> clearLoadData(@RequestParam(value = "site", required = false) String site,
+                                           @RequestHeader(value = "x-site", required = false) String siteHeader) {
+        ResponseEntity<?> denied = requireAuth();
+        if (denied != null) return denied;
+        String context = (site != null && !site.isBlank()) ? site : siteHeader;
+        return clearNamedCaches("load data", context, CacheConstant.LOAD_DATA_CACHE, CacheConstant.LOAD_DATA_MODULE_CACHE);
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Clears the given named caches. When Redis is the backend and a {@code context} is
+     * given, only that site's keys are removed by matching the exact site prefix
+     * ({@code <cacheName>::site=<context>|*}); site-scoped keys carry this prefix via
+     * {@link CacheConstant#sitePrefix}. Without a context (or Redis), the whole named
+     * cache is cleared.
+     *
+     * <p>Note: {@code SITE_CONFIG} and {@code LOAD_DATA} are keyed by the site
+     * <b>context</b> string, while {@code LOAD_DATA_MODULE_CACHE} is keyed by the numeric
+     * site <b>id</b>. Pass the context to prune the former precisely; pass the numeric id
+     * to also prune the module cache.</p>
+     */
+    private ResponseEntity<?> clearNamedCaches(String label, String context, String... cacheNames) {
+        try {
+            long cleared = 0;
+            RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+            if (factory != null && context != null && !context.isBlank()) {
+                for (String name : cacheNames) {
+                    // Leading '*' tolerates any configured global Redis key prefix.
+                    cleared += clearRedisByPattern("*" + name + "::" + CacheConstant.sitePrefix(context) + "*");
+                }
+            } else {
+                for (String name : cacheNames) {
+                    Cache cache = cacheManager.getCache(name);
+                    if (cache != null) {
+                        cache.clear();
+                        cleared++;
+                    }
+                }
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("success", true);
+            body.put("message", "Cleared " + label + " cache" + (context != null ? " for site '" + context + "'" : ""));
+            body.put("keys_cleared", cleared);
+            return ResponseEntity.ok(body);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", e.getMessage(), "status", 500));
+        }
+    }
+
+    private List<String> scanKeys(String pattern) {
+        List<String> keys = new ArrayList<>();
+        RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+        if (factory == null) {
+            // No Redis keyspace to scan — report the configured cache names instead.
+            keys.addAll(cacheManager.getCacheNames());
+            return keys;
+        }
+        try (RedisConnection conn = factory.getConnection();
+             Cursor<byte[]> cursor = conn.keyCommands().scan(
+                     ScanOptions.scanOptions().match(pattern == null || pattern.isBlank() ? "*" : pattern).count(1000).build())) {
+            while (cursor.hasNext()) {
+                keys.add(new String(cursor.next(), StandardCharsets.UTF_8));
+            }
+        }
+        return keys;
+    }
+
+    private long clearRedisByPattern(String pattern) {
+        RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+        if (factory == null) return 0;
+        List<byte[]> toDelete = new ArrayList<>();
+        try (RedisConnection conn = factory.getConnection();
+             Cursor<byte[]> cursor = conn.keyCommands().scan(
+                     ScanOptions.scanOptions().match(pattern).count(1000).build())) {
+            while (cursor.hasNext()) {
+                toDelete.add(cursor.next());
+            }
+            if (!toDelete.isEmpty()) {
+                Long n = conn.keyCommands().del(toDelete.toArray(new byte[0][]));
+                return n != null ? n : 0;
+            }
+        }
+        return 0;
+    }
+
+    private void deleteRedisKeys(List<String> keys) {
+        RedisConnectionFactory factory = redisConnectionFactory.getIfAvailable();
+        if (factory == null || keys.isEmpty()) return;
+        try (RedisConnection conn = factory.getConnection()) {
+            byte[][] raw = keys.stream().map(k -> k.getBytes(StandardCharsets.UTF_8)).toArray(byte[][]::new);
+            conn.keyCommands().del(raw);
+        }
+    }
+
+    /**
+     * Require a Staff principal (the admin-equivalent role — see {@link UserType}); return
+     * 401/403 otherwise. Previously this only checked "authenticated, non-anonymous", so any
+     * logged-in frontend Visitor account could list, flush, or clear the cache.
+     */
+    private ResponseEntity<?> requireAuth() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean authenticated = auth != null && auth.isAuthenticated()
+                && !(auth instanceof AnonymousAuthenticationToken);
+        if (!authenticated) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Unauthenticated", "status", 401));
+        }
+        if (!(auth.getPrincipal() instanceof CustomUserDetails cud)
+                || cud.getUser() == null
+                || cud.getUser().getUserType() != UserType.Staff) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Staff access required", "status", 403));
+        }
+        return null;
+    }
+}

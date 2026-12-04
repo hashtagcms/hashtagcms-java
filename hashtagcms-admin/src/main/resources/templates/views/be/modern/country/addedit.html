@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Country Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+                                         inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Country Configuration</h3>
+        </div>
+
+        <form th:action="@{/admin/country/save}" method="post" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id"              th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL"         th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+                <input type="hidden" name="lang_id"         th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}"/>
+
+                <!-- Section 1: Primary Info -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-globe text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Primary Info</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+
+                        <!-- Country Name (lang) -->
+                        <div>
+                            <label for="lang_name" th:class="${labelCls}">Country Name</label>
+                            <input type="text" id="lang_name" name="lang_name" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.name : ''}"
+                                   required placeholder="Enter Name"/>
+                        </div>
+
+                        <!-- ISO Code -->
+                        <div>
+                            <label for="iso_code" th:class="${labelCls}">ISO Code</label>
+                            <input type="text" id="iso_code" name="iso_code" th:class="${inputCls}"
+                                   th:value="${data != null ? data.isoCode : ''}"
+                                   required placeholder="e.g. US"/>
+                        </div>
+
+                        <!-- Call Prefix -->
+                        <div>
+                            <label for="call_prefix" th:class="${labelCls}">Call Prefix</label>
+                            <input type="text" id="call_prefix" name="call_prefix" th:class="${inputCls}"
+                                   th:value="${data != null ? data.callPrefix : ''}"
+                                   required placeholder="e.g. +1"/>
+                        </div>
+
+                        <!-- Zone -->
+                        <div>
+                            <label for="zone_id" th:class="${labelCls}">Zone</label>
+                            <select id="zone_id" name="zone_id" th:class="${inputCls}">
+                                <option value="0">Select Zone</option>
+                                <option th:each="z : ${zones}"
+                                        th:value="${z.id}"
+                                        th:text="${z.name}"
+                                        th:selected="${data != null and data.zoneId != null and data.zoneId == z.id}"></option>
+                            </select>
+                        </div>
+
+                        <!-- Currency -->
+                        <div>
+                            <label for="currency_id" th:class="${labelCls}">Default Currency</label>
+                            <select id="currency_id" name="currency_id" th:class="${inputCls}">
+                                <option value="0">Select Currency</option>
+                                <option th:each="c : ${currencies}"
+                                        th:value="${c.id}"
+                                        th:text="${c.name}"
+                                        th:selected="${data != null and data.currencyId != null and data.currencyId == c.id}"></option>
+                            </select>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Section 2: Regional Requirements -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-map-marker text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Regional Requirements</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+
+                        <!-- Zip Code sub-section -->
+                        <div class="space-y-4 bg-slate-50/50 p-6 rounded-2xl border border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="need_zip_code" value="0"/>
+                                <input type="checkbox" id="need_zip_code" name="need_zip_code" value="1"
+                                       class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                       th:checked="${data != null and data.needZipCode != null and data.needZipCode == 1}"/>
+                                <label for="need_zip_code" class="text-sm font-medium text-slate-700">Requires Zip Code</label>
+                            </div>
+                            <div class="space-y-2 pl-8">
+                                <label for="zip_code_format" class="text-xs font-medium text-slate-500 block">Zip Code Format (e.g. LNNNNLL)</label>
+                                <input type="text" id="zip_code_format" name="zip_code_format" th:class="${inputCls}"
+                                       th:value="${data != null ? data.zipCodeFormat : ''}"
+                                       placeholder="Enter Zip Code Format"/>
+                            </div>
+                        </div>
+
+                        <!-- Contains States -->
+                        <div class="flex items-center gap-3">
+                            <input type="hidden" name="contains_states" value="0"/>
+                            <input type="checkbox" id="contains_states" name="contains_states" value="1"
+                                   class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                   th:checked="${data != null and data.containsStates != null and data.containsStates == 1}"/>
+                            <label for="contains_states" class="text-sm font-medium text-slate-700">This country contains states/provinces</label>
+                        </div>
+
+                        <!-- Need Identification Number -->
+                        <div class="flex items-center gap-3">
+                            <input type="hidden" name="need_identification_number" value="0"/>
+                            <input type="checkbox" id="need_identification_number" name="need_identification_number" value="1"
+                                   class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                   th:checked="${data != null and data.needIdentificationNumber != null and data.needIdentificationNumber == 1}"/>
+                            <label for="need_identification_number" class="text-sm font-medium text-slate-700">Requires National Identification Number</label>
+                        </div>
+
+                        <!-- Display Tax Label -->
+                        <div class="flex items-center gap-3">
+                            <input type="hidden" name="display_tax_label" value="0"/>
+                            <input type="checkbox" id="display_tax_label" name="display_tax_label" value="1"
+                                   class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                   th:checked="${data != null and data.displayTaxLabel != null and data.displayTaxLabel == 1}"/>
+                            <label for="display_tax_label" class="text-sm font-medium text-slate-700">Display Tax Label for this country</label>
+                        </div>
+
+                    </div>
+                </section>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

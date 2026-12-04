@@ -1,0 +1,48 @@
+package hashtag.cms.frontend.config;
+
+import lombok.Data;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * Typed frontend/core configuration — the Java counterpart of the PHP
+ * {@code config/hashtagcms.php} ({@code info} block). Bound from {@code htcms.fe.*}
+ * (see {@code config/hashtagcms.properties}).
+ *
+ * <p>Existing {@code @Value("${htcms.fe.*}")} lookups keep working; this class gives
+ * the same keys a typed home and adds the values from the PHP {@code info} block
+ * (site name, media path, records-per-page, blog-per-page) as editable properties.
+ */
+@Data
+@ConfigurationProperties(prefix = "htcms.fe")
+public class HashtagCmsProperties {
+
+    /** Public site name (PHP: info.site_name). */
+    private String siteName = "Hashtag CMS";
+
+    /** Active frontend theme id (e.g. {@code modern}). */
+    private String theme = "modern";
+
+    /** Frontend theme asset base (PHP: info.assets_path). */
+    private String themeAssets = "assets/fe/modern";
+
+    /** Default site context (site UUID) used when the host maps to no site. */
+    private String site = "";
+
+    /** Default platform (PHP platform context), e.g. {@code web}. */
+    private String platform = "web";
+
+    /** Default language iso code. */
+    private String lang = "en";
+
+    /** Default store id. */
+    private String storeId = "1";
+
+    /** Media base path (PHP: info.media_path). */
+    private String mediaPath = "/storage/media";
+
+    /** Listing/page size for frontend collections (PHP: info.records_per_page). */
+    private long recordsPerPage = 20;
+
+    /** Blog listing page size (PHP: blog_per_page). */
+    private long blogPerPage = 10;
+}

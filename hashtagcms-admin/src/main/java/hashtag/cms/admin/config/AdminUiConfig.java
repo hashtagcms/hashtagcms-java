@@ -1,0 +1,71 @@
+package hashtag.cms.admin.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import lombok.Getter;
+
+/**
+ * Assembles the {@code adminConfig} object exposed to the admin UI (JS). Values now
+ * come from {@link AdminProperties} (bound from {@code htcms.admin.*}) rather than
+ * being hardcoded, so the whole PHP {@code hashtagcmsadmin.php cmsInfo} block is
+ * editable as properties. Infra-level keys (context path, prefixes, pagination) are
+ * bound here directly as they live under different, app-wide property namespaces.
+ */
+@Component
+@Getter
+public class AdminUiConfig {
+
+    @Value("${pagination.items-per-page:20}") private long limit;
+    @Value("${pagination.prev-sign}")          private String prevSign;
+    @Value("${pagination.next-sign}")          private String nextSign;
+    @Value("${server.servlet.context-path}")   private String contextPath;
+    @Value("${cms.admin.prefix}")              private String adminPrefix;
+    @Value("${cms.api.prefix:}")               private String apiPrefix;
+
+    private final AdminProperties admin;
+
+    public AdminUiConfig(AdminProperties admin) {
+        this.admin = admin;
+    }
+
+    // --- Backward-compatible getters delegating to AdminProperties -------------
+    public String getSiteLabel()        { return admin.getSiteLabel(); }
+    public String getVersion()          { return admin.getVersion(); }
+    public String getTheme()            { return admin.getTheme(); }
+    public String getThemeAssets()      { return admin.getThemeAssets(); }
+    public String getResourceDir()      { return admin.getResourceDir(); }
+    public String getMediaPath()        { return admin.getMediaPath(); }
+    public boolean isShowDeletePopup()  { return admin.isShowDeletePopup(); }
+    public boolean isShowDownloadButton() { return admin.isShowDownloadButton(); }
+    public String getCommonViewPath()   { return admin.getCommonViewPath(); }
+
+    public Map<String, Object> getFullAdminConfig() {
+        Map<String, Object> cfg = new LinkedHashMap<>();
+        cfg.put("app_url",              admin.getAppUrl());
+        cfg.put("defaultPage",          admin.getDefaultPage());
+        cfg.put("site_label",           admin.getSiteLabel());
+        cfg.put("base_path",            contextPath + adminPrefix);
+        cfg.put("version",              admin.getVersion());
+        cfg.put("theme",                admin.getTheme());
+        cfg.put("theme_assets",         admin.getThemeAssets());
+        String mediaPath = admin.getMediaPath();
+        if (contextPath != null && !contextPath.isBlank() && !contextPath.equals("/")) {
+            if (mediaPath != null && !mediaPath.startsWith("http://") && !mediaPath.startsWith("https://") && !mediaPath.startsWith("//")) {
+                String cp = contextPath.endsWith("/") ? contextPath.substring(0, contextPath.length() - 1) : contextPath;
+                String mp = mediaPath.startsWith("/") ? mediaPath : "/" + mediaPath;
+                mediaPath = cp + mp;
+            }
+        }
+        cfg.put("media_path",           mediaPath);
+        cfg.put("show_download_button", admin.isShowDownloadButton());
+        cfg.put("records_per_page",     admin.getRecordsPerPage());
+        cfg.put("action_field_title",   admin.getActionFieldTitle());
+        cfg.put("action_as_ajax",       admin.getActionAsAjax());
+        cfg.put("action_icon_css",      admin.getActionIconCss());
+        cfg.put("module_types",         admin.getModuleTypes());
+        cfg.put("make_field_as_link",   admin.getMakeFieldAsLink());
+        return cfg;
+    }
+}

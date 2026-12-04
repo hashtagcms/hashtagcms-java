@@ -1,0 +1,161 @@
+/*
+ * admin-forms.css — styling shim for the add/edit ("addedit") templates.
+ *
+ * Those templates were ported from the legacy Bootstrap admin markup
+ * (.admin-form / .form-group.row / .col-sm-* / .form-control / .btn), but the
+ * "modern" theme ships Tailwind v4, which does not define those classes — so the
+ * forms rendered unstyled ("distorted"). This scopes a clean, theme-matching card
+ * style to everything under .admin-form. All selectors are scoped so listing /
+ * dashboard markup (which also uses .row) is unaffected.
+ */
+
+.admin-form {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #f1f5f9;                 /* slate-100 */
+    border-radius: 1rem;
+    box-shadow: 0 20px 40px -20px rgba(15, 23, 42, 0.15);
+    padding: 2rem 2.25rem 2.5rem;
+    overflow: hidden;
+}
+
+.admin-form form { display: block; }
+
+/* Each field: label stacked above its control (matches the modern PHP theme). */
+.admin-form .form-group.row,
+.admin-form .form-group {
+    display: block;
+    margin-bottom: 1.35rem;
+}
+.admin-form .form-group.row > .col-sm-2,
+.admin-form .form-group.row > .col-sm-10,
+.admin-form .form-group .col-sm-2,
+.admin-form .form-group .col-sm-10 {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+    padding: 0;
+}
+
+.admin-form label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #334155;                            /* slate-700 */
+}
+
+/* Text inputs / selects / textareas */
+.admin-form .form-control,
+.admin-form input[type="text"],
+.admin-form input[type="email"],
+.admin-form input[type="password"],
+.admin-form input[type="number"],
+.admin-form input[type="url"],
+.admin-form input[type="date"],
+.admin-form textarea,
+.admin-form select {
+    display: block;
+    width: 100%;
+    background: #fff;
+    border: 1px solid #d1d5db;                 /* gray-300 */
+    border-radius: 0.75rem;
+    padding: 0.7rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #111827;                            /* gray-900 */
+    line-height: 1.4;
+    transition: border-color .2s, box-shadow .2s;
+    outline: none;
+}
+.admin-form .form-control:hover,
+.admin-form select:hover,
+.admin-form textarea:hover { border-color: #9ca3af; }
+.admin-form .form-control:focus,
+.admin-form input:focus,
+.admin-form select:focus,
+.admin-form textarea:focus {
+    border-color: #3b82f6;                     /* blue-500 */
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+}
+.admin-form select[multiple] { min-height: 8rem; }
+.admin-form textarea { min-height: 8rem; resize: vertical; }
+
+/* Checkbox / radio groups (roles, sites, …) */
+.admin-form input[type="checkbox"],
+.admin-form input[type="radio"] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: #2563eb;                     /* blue-600 */
+    vertical-align: middle;
+}
+.admin-form .col-sm-10 > label,
+.admin-form .form-group label > input[type="checkbox"] ~ span {
+    font-weight: 500;
+    color: #334155;
+}
+/* inline checkbox labels keep their inline layout */
+.admin-form label[style*="inline"] { margin-bottom: 0; }
+
+/* Action row (Save / Cancel) */
+.admin-form .row > .form-group,
+.admin-form .center-align {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+    margin-bottom: 0;
+    padding-top: 1.5rem;
+    border-top: 1px solid #f1f5f9;
+    flex-wrap: wrap;
+}
+
+.admin-form .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.8rem 2rem;
+    border-radius: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color .2s, border-color .2s, transform .05s;
+}
+.admin-form .btn:active { transform: scale(0.97); }
+
+.admin-form .btn-success,
+.admin-form .btn-primary,
+.admin-form .btn-from-submit,
+.admin-form input[type="submit"].btn {
+    background: #2563eb;                        /* blue-600 */
+    color: #fff;
+    box-shadow: 0 12px 24px -12px rgba(37, 99, 235, 0.5);
+}
+.admin-form .btn-success:hover,
+.admin-form .btn-primary:hover,
+.admin-form .btn-from-submit:hover,
+.admin-form input[type="submit"].btn:hover { background: #1d4ed8; }
+
+.admin-form .btn-outline-secondary,
+.admin-form a.btn:not(.btn-success):not(.btn-primary) {
+    background: #fff;
+    color: #475569;                            /* slate-600 */
+    border-color: #e2e8f0;                     /* slate-200 */
+}
+.admin-form .btn-outline-secondary:hover,
+.admin-form a.btn:not(.btn-success):not(.btn-primary):hover { background: #f8fafc; }
+
+@media (max-width: 640px) {
+    .admin-form { padding: 1.5rem 1.25rem 1.75rem; }
+    .admin-form .center-align,
+    .admin-form .row > .form-group { flex-direction: column-reverse; align-items: stretch; }
+    .admin-form .btn { width: 100%; }
+}

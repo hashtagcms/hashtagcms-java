@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.hashtagcms</groupId>
+        <artifactId>hashtagcms-java</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <groupId>com.example.consumer</groupId>
+    <artifactId>consumer-app</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>HashtagCMS Example Consumer App</name>
+    <description>Example consumer project demonstrating controller override, Eloquent model extension, and LoadDataProvider SPI swap.</description>
+
+    <properties>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Do not deploy example consumer app to artifact repository -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <!-- HashtagCMS Product Modules -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-admin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-frontend</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-contract</artifactId>
+        </dependency>
+
+        <!-- Spring Boot starters -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+
+        <!-- In-memory database for standalone execution & integration testing -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- SPI TestKit for consumer integration tests -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-testkit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+</project>

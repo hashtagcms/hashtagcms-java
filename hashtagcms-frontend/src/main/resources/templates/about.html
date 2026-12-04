@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: layout('About Us', ~{::section})}">
+
+<body>
+    <section>
+        <div style="text-align: center; margin-bottom: 3rem;">
+            <h1>About <span class="text-gradient">HashtagCMS</span></h1>
+            <p style="color: var(--text-muted); max-width: 700px; margin: 0 auto; font-size: 1.1rem;">
+                We are passionate about building tools that developers love. HashtagCMS is the result of years of
+                experience in enterprise content management.
+            </p>
+        </div>
+
+        <div class="card" style="margin-bottom: 2rem;">
+            <h2>Our Mission</h2>
+            <p style="color: var(--text-muted);">
+                Can user-friendly and developer-friendly coexist? We believe so. Our mission is to bridge the gap
+                between content creators and developers, providing a platform that is easy to manage but limitless in
+                capability.
+            </p>
+        </div>
+
+        <div class="grid-2">
+            <div class="card">
+                <h3>Our Team</h3>
+                <p style="color: var(--text-muted);">A diverse group of engineers, designers, and content strategists
+                    working together.</p>
+            </div>
+            <div class="card">
+                <h3>Our Tech</h3>
+                <p style="color: var(--text-muted);">Java 17+, Spring Boot 3, and a modular architecture ensuring
+                    long-term stability.</p>
+            </div>
+        </div>
+    </section>
+</body>
+
+</html>

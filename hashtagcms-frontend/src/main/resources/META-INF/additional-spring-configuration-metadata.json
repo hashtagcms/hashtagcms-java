@@ -1,0 +1,31 @@
+{
+  "properties": [
+    {
+      "name": "cms.frontend.data.mode",
+      "type": "java.lang.String",
+      "description": "Load data provider mode for the frontend module: 'local' (direct database access via JPA) or 'remote' (HTTP calls to a remote HashtagCMS API service).",
+      "defaultValue": "local"
+    },
+    {
+      "name": "cms.frontend.data.api-base-url",
+      "type": "java.lang.String",
+      "description": "Base URL of the remote HashtagCMS API when cms.frontend.data.mode is configured to 'remote'.",
+      "defaultValue": "http://localhost:8080/api"
+    }
+  ],
+  "hints": [
+    {
+      "name": "cms.frontend.data.mode",
+      "values": [
+        {
+          "value": "local",
+          "description": "Direct database access via local JPA repositories."
+        },
+        {
+          "value": "remote",
+          "description": "HTTP client calls to a remote HashtagCMS API service."
+        }
+      ]
+    }
+  ]
+}

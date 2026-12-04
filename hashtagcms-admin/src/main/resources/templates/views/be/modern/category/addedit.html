@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Category Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+                                         inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Category Configuration</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Primary Identity</span>
+        </div>
+
+        <form th:action="@{/admin/category/save}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+                <input type="hidden" name="site_id" th:value="${currentUserSite != null ? currentUserSite : 1}"/>
+                <input type="hidden" name="lang_id" th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}"/>
+
+                <!-- Section 1: Core Identity -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-tag text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Core Identity</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <div>
+                            <label for="lang_name" th:classappend="${labelCls}" class="">Name</label>
+                            <input type="text" id="lang_name" name="lang_name" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.name : ''}" required placeholder="Electronics, Shoes..."/>
+                        </div>
+                        <div>
+                            <label for="lang_title" th:class="${labelCls}">Title</label>
+                            <input type="text" id="lang_title" name="lang_title" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.title : ''}" placeholder="Full Descriptive Title"/>
+                        </div>
+                        <div>
+                            <label for="lang_active_key" th:class="${labelCls}">Active Key</label>
+                            <input type="text" id="lang_active_key" name="lang_active_key" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.activeKey : ''}" required placeholder="unique-slug"/>
+                        </div>
+                        <div>
+                            <label for="link_rewrite" th:class="${labelCls}">Link Rewrite (category url)</label>
+                            <input type="text" id="link_rewrite" name="link_rewrite" th:class="${inputCls}"
+                                   th:value="${data != null ? data.linkRewrite : ''}" required placeholder="custom-url"/>
+                        </div>
+                        <div>
+                            <label for="link_rewrite_pattern" th:class="${labelCls}">Dynamic Pattern</label>
+                            <input type="text" id="link_rewrite_pattern" name="link_rewrite_pattern" th:class="${inputCls}"
+                                   th:value="${data != null ? data.linkRewritePattern : ''}"
+                                   placeholder="e.g. {link_rewrite} or {link_rewrite?} for optional"/>
+                        </div>
+                        <div>
+                            <label for="parent_id" th:class="${labelCls}">Parent Category</label>
+                            <select id="parent_id" name="parent_id" th:class="${inputCls}">
+                                <option value="0">Root Category</option>
+                                <option th:each="cat : ${categories}" th:value="${cat.id}"
+                                        th:text="${cat.linkRewrite}"
+                                        th:selected="${data != null and data.parentId != null and data.parentId == cat.id}"></option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="link_navigation" th:class="${labelCls}">Link Navigation</label>
+                            <input type="text" id="link_navigation" name="link_navigation" th:class="${inputCls}"
+                                   th:value="${data != null ? data.linkNavigation : ''}" placeholder="custom navigation url"/>
+                        </div>
+                        <div>
+                            <label for="controller_name" th:class="${labelCls}">Controller Name</label>
+                            <input type="text" id="controller_name" name="controller_name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.controllerName : ''}" placeholder="Optional controller name"/>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Rich Description -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-align-left text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Rich Description</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <div>
+                            <label for="lang_excerpt" th:class="${labelCls}">Short Synopsis</label>
+                            <textarea id="lang_excerpt" name="lang_excerpt" rows="3" th:class="${inputCls}"
+                                      th:text="${lang != null ? lang.excerpt : ''}"></textarea>
+                        </div>
+                        <div>
+                            <label for="lang_content" th:class="${labelCls}">Full Body Content</label>
+                            <textarea id="lang_content" name="lang_content" rows="16" th:class="${inputCls}"
+                                      th:text="${lang != null ? lang.content : ''}"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: SEO & Specialized -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-violet-100 text-violet-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-search text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">SEO &amp; Specialized</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <div>
+                            <label for="lang_meta_title" th:class="${labelCls}">Meta Title</label>
+                            <input type="text" id="lang_meta_title" name="lang_meta_title" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.metaTitle : ''}" placeholder="Enter Meta Title"/>
+                        </div>
+                        <div>
+                            <label for="lang_meta_keywords" th:class="${labelCls}">Meta Keywords</label>
+                            <textarea id="lang_meta_keywords" name="lang_meta_keywords" rows="2" th:class="${inputCls}"
+                                      th:text="${lang != null ? lang.metaKeywords : ''}"></textarea>
+                        </div>
+                        <div>
+                            <label for="lang_meta_description" th:class="${labelCls}">Meta Description</label>
+                            <textarea id="lang_meta_description" name="lang_meta_description" rows="3" th:class="${inputCls}"
+                                      th:text="${lang != null ? lang.metaDescription : ''}"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="lang_meta_robots" th:class="${labelCls}">Meta Robots</label>
+                                <input type="text" id="lang_meta_robots" name="lang_meta_robots" th:class="${inputCls}"
+                                       th:value="${lang != null ? lang.metaRobots : ''}" placeholder="index, follow"/>
+                            </div>
+                            <div>
+                                <label for="lang_meta_canonical" th:class="${labelCls}">Meta Canonical</label>
+                                <input type="text" id="lang_meta_canonical" name="lang_meta_canonical" th:class="${inputCls}"
+                                       th:value="${lang != null ? lang.metaCanonical : ''}" placeholder="https://…"/>
+                            </div>
+                        </div>
+                        <div class="pt-4 border-t border-slate-100 space-y-6">
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="has_wap" value="0"/>
+                                <input type="checkbox" id="has_wap" name="has_wap" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.hasWap == 1}"/>
+                                <label for="has_wap" class="text-sm font-medium text-slate-700">Enable WAP Support</label>
+                            </div>
+                            <div>
+                                <label for="wap_url" th:class="${labelCls}">Alternate WAP URL</label>
+                                <input type="text" id="wap_url" name="wap_url" th:class="${inputCls}"
+                                       th:value="${data != null ? data.wapUrl : ''}" placeholder="Enter WAP Url"/>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="has_some_special_module" value="0"/>
+                                <input type="checkbox" id="has_some_special_module" name="has_some_special_module" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.hasSomeSpecialModule == 1}"/>
+                                <label for="has_some_special_module" class="text-sm font-medium text-slate-700">Has Special Module?</label>
+                            </div>
+                            <div>
+                                <label for="special_module_alias" th:class="${labelCls}">Special Module Alias</label>
+                                <hc-auto-suggest name="special_module_alias" placeholder="MODULE_ALIAS"
+                                                 th:value="${data != null ? data.specialModuleAlias : ''}"
+                                                 th:endpoint="@{/admin/module/getModuleAlias}"
+                                                 display-field="alias" min-chars="2"></hc-auto-suggest>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 4: Governance & Publishing -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-sliders text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Governance &amp; Publishing</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="lang_target" th:class="${labelCls}">Hyperlink Target</label>
+                                <select id="lang_target" name="lang_target" th:class="${inputCls}">
+                                    <option value=""></option>
+                                    <option th:each="t : ${target_types}" th:value="${t}" th:text="${t}"
+                                            th:selected="${lang != null and lang.target == t}"></option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="lang_link_relation" th:class="${labelCls}">Link Relation (Rel)</label>
+                                <select id="lang_link_relation" name="lang_link_relation" th:class="${inputCls}">
+                                    <option value=""></option>
+                                    <option th:each="r : ${relation_types}" th:value="${r}" th:text="${r}"
+                                            th:selected="${lang != null and lang.linkRelation == r}"></option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="is_root_category" value="0"/>
+                                <input type="checkbox" id="is_root_category" name="is_root_category" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.isRootCategory == 1}"/>
+                                <label for="is_root_category" class="text-sm font-medium text-slate-700">Root Node</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="is_new" value="0"/>
+                                <input type="checkbox" id="is_new" name="is_new" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.isNew == 1}"/>
+                                <label for="is_new" class="text-sm font-medium text-slate-700">Mark as New</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="required_login" value="0"/>
+                                <input type="checkbox" id="required_login" name="required_login" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.requiredLogin == 1}"/>
+                                <label for="required_login" class="text-sm font-medium text-slate-700">Restrict Access (Login Required)</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="lang_is_external" value="0"/>
+                                <input type="checkbox" id="lang_is_external" name="lang_is_external" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${lang != null and lang.isExternal != null and lang.isExternal == 1}"/>
+                                <label for="lang_is_external" class="text-sm font-medium text-slate-700">Mark as External Link</label>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="lang_third_party_mapping_key" th:class="${labelCls}">External System ID</label>
+                            <input type="text" id="lang_third_party_mapping_key" name="lang_third_party_mapping_key" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.thirdPartyMappingKey : ''}" placeholder="Hubspot, Salesforce ID etc."/>
+                        </div>
+                        <div>
+                            <label for="publish_status" th:class="${labelCls}">Launch Status</label>
+                            <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                <input type="hidden" name="publish_status" value="0"/>
+                                <input type="checkbox" id="publish_status" name="publish_status" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.publishStatus == 1}"/>
+                                <span class="text-xs font-black uppercase text-slate-600">Published</span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed pt-2 border-t border-slate-100">
+                            Platform-specific settings (theme, header/footer injection, icon, cache, listing visibility)
+                            are managed per platform in
+                            <a th:href="@{/admin/category/settings}" class="text-blue-600 font-semibold">Category&nbsp;Settings</a>.
+                        </p>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script th:src="@{/assets/be/modern/js/vendors/tinymce/tinymce.min.js}"></script>
+    <script th:src="@{/assets/be/modern/js/editor.js}"></script>
+    <script th:inline="javascript">
+        window.addEventListener("load", function () {
+            try {
+                EditorHelper.makeRichEditor("#lang_content");
+                EditorHelper.makeRichEditor("#lang_excerpt", { height: 300 });
+                // Auto title / active-key / link-rewrite from Name — handled by the kit.
+                PageManager.init(/*[[${actionPerformed}]]*/ '', "", /*[[${data != null ? data.id : 0}]]*/ 0, {
+                    dependencies: [
+                        {
+                            onChangeId: "lang_name",
+                            shouldUpdate: [
+                                { element: "lang_title", formatter: 'capitalize' },
+                                { element: "lang_active_key", formatter: 'lowercase_clean' },
+                                { element: "link_rewrite", formatter: 'lowercase_clean' }
+                            ]
+                        }
+                    ]
+                });
+            } catch (e) {
+                console.error(e.message, e.lineNumber);
+            }
+        });
+    </script>
+</th:block>
+</body>
+</html>

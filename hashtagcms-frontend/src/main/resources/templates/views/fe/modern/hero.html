@@ -1,0 +1,47 @@
+<section xmlns:th="http://www.thymeleaf.org"
+         class="relative overflow-hidden bg-white py-24 lg:py-32" id="hero">
+    <div class="absolute inset-0 z-0 pointer-events-none opacity-[0.03]"
+         style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 40px 40px;"></div>
+    <div class="js-parallax absolute top-0 right-0 -translate-y-1/2 translate-x-1/4 w-[600px] h-[600px] bg-blue-50 rounded-full blur-[120px] opacity-70" data-parallax-speed="0.05"></div>
+    <div class="js-parallax absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/4 w-[400px] h-[400px] bg-slate-100 rounded-full blur-[100px] opacity-50" data-parallax-speed="0.08"></div>
+
+    <div class="container mx-auto px-4 lg:px-12 relative z-10">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
+            <div class="lg:col-span-6 pt-10 lg:pt-0">
+                <div class="inline-flex items-center gap-2 px-4 py-1.5 mb-8 text-[11px] font-bold tracking-widest uppercase bg-slate-100 rounded-full border border-slate-200 text-slate-600 animate-fade-in-up">
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> <span th:text="${h.trans('hashtagcms::messages.premium_template','Premium Template')}">Premium Template</span>
+                </div>
+                <h1 class="text-5xl lg:text-7xl font-bold leading-[1.1] mb-8 tracking-tight text-slate-900"
+                    th:utext="${#strings.replace(h.trans('hashtagcms::messages.hero_title','Design your :perfect project.'),':perfect','<span class=&quot;text-blue-600&quot;>perfect</span>')}">
+                    Design your <span class="text-blue-600">perfect</span> project.
+                </h1>
+                <p class="text-lg lg:text-xl text-slate-500 leading-relaxed mb-10 max-w-xl"
+                   th:text="${h.trans('hashtagcms::messages.hero_description','A headless, multi-site CMS for building elegant, high-performance web experiences.')}">
+                    A headless, multi-site CMS for building elegant, high-performance web experiences.
+                </p>
+                <div class="flex flex-wrap gap-4">
+                    <a href="#features" class="modern-button" th:text="${h.trans('hashtagcms::messages.get_started','Get Started')}">Get Started</a>
+                    <a href="#" class="modern-button-outline" th:text="${h.trans('hashtagcms::messages.view_demo','View Demo')}">View Demo</a>
+                </div>
+                <div class="mt-12 flex items-center gap-6 text-slate-400 text-sm">
+                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.no_setup_required','No setup required')}">No setup required</span></div>
+                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.high_performance','High performance')}">High performance</span></div>
+                </div>
+            </div>
+            <div class="lg:col-span-6 relative mt-10 lg:mt-0 hidden md:block">
+                <div class="relative w-full max-w-2xl mx-auto">
+                    <div class="absolute inset-0 bg-blue-100/50 blur-[80px] rounded-full transform scale-90 translate-y-10"></div>
+                    <div class="js-parallax relative z-10 bg-white rounded-xl border border-slate-200 shadow-2xl p-1.5" data-parallax-speed="0.12">
+                        <div class="w-full bg-slate-50 rounded-t-lg border-b border-slate-100 p-3 flex items-center gap-1.5">
+                            <div class="w-2.5 h-2.5 rounded-full bg-slate-200"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-slate-200"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-slate-200"></div>
+                            <div class="flex-1 text-center bg-white border border-slate-100 mx-6 rounded text-[10px] text-slate-400 py-1" th:text="${h.trans('hashtagcms::messages.preview_url','yoursite.com')}">yoursite.com</div>
+                        </div>
+                        <img th:src="${h.img('dashboard.png')}" th:alt="${h.trans('hashtagcms::messages.preview','Preview')}" alt="Preview" class="w-full h-auto rounded-b-lg border border-slate-100/50" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Module Type Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-3xl mx-auto">
+
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Moduletype Configuration</h3>
+        </div>
+
+        <form th:action="@{/admin/moduletype/save}" method="post" id="addEditForm">
+            <div class="p-8 lg:p-10 space-y-6">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
+                <input type="hidden" name="backURL" th:value="${backURL}" />
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
+
+                <div class="space-y-6">
+                    <!-- Type Name -->
+                    <div class="space-y-2">
+                        <label for="name" class="text-sm font-medium text-slate-700 block">Type Name</label>
+                        <input type="text" id="name" name="name"
+                               th:value="${data != null ? data.name : ''}"
+                               class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900"
+                               placeholder="e.g. MenuService" required="required" />
+                    </div>
+
+                    <!-- Display Label -->
+                    <div class="space-y-2">
+                        <label for="label" class="text-sm font-medium text-slate-700 block">Display Label</label>
+                        <input type="text" id="label" name="label"
+                               th:value="${data != null ? data.label : ''}"
+                               class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900"
+                               placeholder="e.g. Menu Service" />
+                    </div>
+
+                    <!-- Icon Class -->
+                    <div class="space-y-2">
+                        <label for="icon" class="text-sm font-medium text-slate-700 block">Icon Class</label>
+                        <input type="text" id="icon" name="icon"
+                               th:value="${data != null ? data.icon : ''}"
+                               class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900"
+                               placeholder="fa fa-bars" />
+                    </div>
+
+                    <!-- Description -->
+                    <div class="space-y-2">
+                        <label for="description" class="text-sm font-medium text-slate-700 block">Description</label>
+                        <textarea id="description" name="description"
+                                  th:text="${data != null ? data.description : ''}"
+                                  class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900 min-h-[80px]"
+                                  placeholder="Describe the purpose of this data type"></textarea>
+                    </div>
+
+                    <!-- Field Hint -->
+                    <div class="space-y-2">
+                        <label for="field_hint" class="text-sm font-medium text-slate-700 block">Field Hint (In UI)</label>
+                        <input type="text" id="field_hint" name="field_hint"
+                               th:value="${data != null ? data.fieldHint : ''}"
+                               class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900"
+                               placeholder="e.g. Data Handler → Service URL" />
+                    </div>
+
+                    <!-- Placeholder -->
+                    <div class="space-y-2">
+                        <label for="placeholder" class="text-sm font-medium text-slate-700 block">Input Placeholder</label>
+                        <input type="text" id="placeholder" name="placeholder"
+                               th:value="${data != null ? data.placeholder : ''}"
+                               class="form-control w-full bg-white border transition-all duration-300 outline-none font-bold text-xs tracking-tight py-3.5 rounded-xl px-4 pl-3 hover:border-gray-300 border-gray-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 text-gray-900"
+                               placeholder="e.g. https://api.example.com/..." />
+                    </div>
+
+                    <!-- Publish Status -->
+                    <div class="space-y-2">
+                        <label class="text-sm font-medium text-slate-700 block">Launch Status</label>
+                        <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                            <input type="hidden" name="publish_status" value="0" />
+                            <input type="checkbox" id="publish_status" name="publish_status" value="1"
+                                   th:checked="${data != null and data.publishStatus != null and data.publishStatus == 1}" />
+                            <span class="text-xs font-black uppercase text-slate-600">Published</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">
+                    Cancel
+                </a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i>
+                    Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,55 @@
+{
+  "properties": [
+    {
+      "name": "cache.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable or disable Redis/local caching for CMS entities and query results.",
+      "defaultValue": true
+    },
+    {
+      "name": "executor.service.thread.size",
+      "type": "java.lang.Integer",
+      "description": "Thread pool size for parallel multi-threading executor service.",
+      "defaultValue": 8
+    },
+    {
+      "name": "htcms.storage.driver",
+      "type": "java.lang.String",
+      "description": "Active storage driver for uploads and media (local, s3, minio, gcs).",
+      "defaultValue": "local"
+    },
+    {
+      "name": "htcms.storage.local.upload-dir",
+      "type": "java.lang.String",
+      "description": "Local filesystem directory where uploaded files are stored.",
+      "defaultValue": "uploads"
+    },
+    {
+      "name": "htcms.storage.local.base-url",
+      "type": "java.lang.String",
+      "description": "Public web URL prefix for local uploaded files.",
+      "defaultValue": "/uploads"
+    },
+    {
+      "name": "htcms.storage.s3.bucket",
+      "type": "java.lang.String",
+      "description": "Amazon S3 or MinIO bucket name."
+    },
+    {
+      "name": "htcms.storage.s3.region",
+      "type": "java.lang.String",
+      "description": "AWS region for S3 bucket.",
+      "defaultValue": "us-east-1"
+    },
+    {
+      "name": "htcms.storage.s3.endpoint",
+      "type": "java.lang.String",
+      "description": "Custom S3 endpoint URL (e.g. for MinIO http://localhost:9000 or Cloudflare R2)."
+    },
+    {
+      "name": "htcms.storage.gcs.bucket",
+      "type": "java.lang.String",
+      "description": "Google Cloud Storage bucket name."
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Currency Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-3xl mx-auto">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Currency Configuration</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Finance Settings</span>
+        </div>
+
+        <form th:action="@{/admin/currency/save}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+
+                <!-- Section 1: Identity -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-dollar-sign text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Identity &amp; Code</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="name" th:class="${labelCls}">Currency Name <span class="text-red-500">*</span></label>
+                            <input type="text" id="name" name="name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.name : ''}" required placeholder="e.g. US Dollar"/>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="iso_code" th:class="${labelCls}">ISO Code (Alpha) <span class="text-red-500">*</span></label>
+                                <input type="text" id="iso_code" name="iso_code" th:class="${inputCls}"
+                                       th:value="${data != null ? data.isoCode : ''}" required placeholder="e.g. USD"/>
+                            </div>
+                            <div>
+                                <label for="iso_code_num" th:class="${labelCls}">ISO Code (Numeric) <span class="text-red-500">*</span></label>
+                                <input type="text" id="iso_code_num" name="iso_code_num" th:class="${inputCls}"
+                                       th:value="${data != null ? data.isoCodeNum : ''}" required placeholder="e.g. 840"/>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Display Format -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-eye text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Display &amp; Format</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="sign" th:class="${labelCls}">Currency Sign <span class="text-red-500">*</span></label>
+                                <input type="text" id="sign" name="sign" th:class="${inputCls}"
+                                       th:value="${data != null ? data.sign : ''}" required placeholder="e.g. $"/>
+                            </div>
+                            <div>
+                                <label for="format" th:class="${labelCls}">Display Format</label>
+                                <input type="text" id="format" name="format" th:class="${inputCls}"
+                                       th:value="${data != null ? data.format : ''}" placeholder="e.g. {sign}{amount}"/>
+                            </div>
+                        </div>
+                        <div class="space-y-4 pt-2">
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="blank" value="0"/>
+                                <input type="checkbox" id="blank" name="blank" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.blank == 1}"/>
+                                <label for="blank" class="text-sm font-medium text-slate-700">Leave space blank between sign and value</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="decimals" value="0"/>
+                                <input type="checkbox" id="decimals" name="decimals" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.decimals == 1}"/>
+                                <label for="decimals" class="text-sm font-medium text-slate-700">Show decimal places</label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: Conversion -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-violet-100 text-violet-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-exchange-alt text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Conversion Rate</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="conversion_rate" th:class="${labelCls}">Conversion Rate</label>
+                            <input type="text" id="conversion_rate" name="conversion_rate" th:class="${inputCls}"
+                                   th:value="${data != null ? data.conversionRate : ''}" placeholder="e.g. 1.0000"/>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

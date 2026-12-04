@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Gallery Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content"
+     th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+              labelCls='block text-sm font-medium text-slate-700 mb-1.5'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Media Asset Management</h3>
+        </div>
+
+        <form th:action="@{/admin/gallery/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
+                <input type="hidden" name="site_id" th:value="${data != null && data.siteId != null ? data.siteId : (currentUserSite != null ? currentUserSite : 1)}" />
+                <input type="hidden" name="backURL" th:value="${backURL}" />
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
+
+                <!-- Media Type Selection -->
+                <div class="p-6 bg-slate-50/50 rounded-2xl border border-slate-100 space-y-4">
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-400">Classification</h4>
+                    
+                    <div class="space-y-4">
+                        <div class="space-y-2">
+                            <label for="media_type" th:class="${labelCls}">Media Type (Category)</label>
+                            <hc-auto-suggest name="media_type" placeholder="e.g. image, video, document, audio"
+                                             th:value="${data != null ? data.mediaType : 'image'}"
+                                             th:endpoint="@{/admin/gallery/getGalleryType}"
+                                             display-field="media_type" min-chars="0"></hc-auto-suggest>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grouping Selection -->
+                <div class="p-6 bg-slate-50/50 rounded-2xl border border-slate-100 space-y-4">
+                    <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-400">Organization</h4>
+
+                    <div class="space-y-4">
+                        <div class="space-y-2">
+                            <label for="group_name" th:class="${labelCls}">Group Name</label>
+                            <hc-auto-suggest name="group_name" placeholder="Enter Group Name (e.g. banners, icons, products)"
+                                             th:value="${data != null ? data.groupName : ''}"
+                                             th:endpoint="@{/admin/gallery/getGalleryGroup}"
+                                             display-field="group_name" min-chars="0"></hc-auto-suggest>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Metadata info -->
+                <div class="space-y-6">
+                    <div class="space-y-2">
+                        <label for="tags" th:class="${labelCls}">Search Tags (Comma separated)</label>
+                        <input type="text" id="tags" name="tags"
+                               th:value="${tags != null ? tags : ''}"
+                               th:class="${inputCls}" placeholder="e.g. flowers, decoration, spring" />
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="media_key" th:class="${labelCls}">Internal Identification Key (Optional)</label>
+                        <input type="text" id="media_key" name="media_key"
+                               th:value="${data != null ? data.mediaKey : ''}"
+                               th:class="${inputCls}" placeholder="Any key for the media? (optional)" />
+                    </div>
+
+                    <div class="space-y-2 pt-2">
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="image" th:class="${labelCls}">Select File Assets</label>
+                            <span th:if="${data == null || data.id == 0}" class="text-[10px] text-blue-500 font-medium bg-blue-50 px-2 py-0.5 rounded">Bulk upload supported</span>
+                        </div>
+                        <div class="p-4 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-400 transition-colors">
+                            <input type="file" id="image" name="image"
+                                   class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full"
+                                   th:attr="multiple=${data == null || data.id == 0 ? 'multiple' : null}" />
+                        </div>
+                        <div th:if="${data != null && data.path != null && !data.path.isEmpty()}" class="mt-2 flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+                            <div th:if="${data.mediaType == 'image' || data.mediaType == null}">
+                                <img th:src="${data.path.startsWith('http://') || data.path.startsWith('https://')} ? ${data.path} : (data.path.startsWith('/') ? @{${data.path}} : @{|/storage/media/${data.path}|})" alt="Preview" class="h-16 w-16 rounded-lg object-cover border border-slate-200" />
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-xs font-bold text-slate-700" th:text="${data.path}"></span>
+                                <span class="text-[10px] text-slate-400">Current file path</span>
+                            </div>
+                        </div>
+                        <p th:if="${data == null || data.id == 0}" class="text-[10px] text-slate-400 italic mt-1">Each selected file will be created as a unique record.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}" class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit" class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i>
+                    Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

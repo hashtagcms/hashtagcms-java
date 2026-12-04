@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Author Permissions</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleInfo != null ? moduleInfo.name : moduleName},data-back-url=${backURL}"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <module-permission
+                th:attr="data-back-url=${backURL},
+                         data-cms-modules=${json != null ? json.encode(allModules != null ? allModules : adminModules) : '[]'},
+                         data-user-modules=${json != null ? json.encode(userModules) : '[]'},
+                         data-controller-name=${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)},
+                         data-is-super-admin=${isSuperAdmin != null ? isSuperAdmin : false}">
+        </module-permission>
+    </div>
+</div>
+</body>
+</html>

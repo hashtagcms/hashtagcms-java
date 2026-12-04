@@ -1,0 +1,44 @@
+<footer xmlns:th="http://www.thymeleaf.org"
+        class="bg-white text-slate-600 pt-20 pb-10 border-t border-slate-100 relative overflow-hidden">
+    <div class="container mx-auto px-4 lg:px-12 relative z-10">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
+            <div class="md:col-span-2">
+                <a class="text-2xl font-bold text-slate-900 mb-6 inline-flex items-center gap-2.5 group tracking-tight"
+                   th:href="${h.path('/')}">
+                    <div class="w-9 h-9 bg-white rounded-lg flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
+                        <img th:src="${h.img('logo.png')}" alt="" class="w-full h-full object-cover">
+                    </div>
+                    <span th:text="${site != null ? site.name : 'HashtagCMS'}">HashtagCMS</span>
+                </a>
+                <p class="text-slate-500 max-w-sm text-base leading-relaxed mt-4"
+                   th:text="${h.trans('hashtagcms::messages.theme_description','A premium UI template for modern web applications. Built with elegance and designed for extreme performance and aesthetics.')}">
+                    A premium UI template for modern web applications. Built with elegance and designed for extreme performance and aesthetics.
+                </p>
+            </div>
+            <div>
+                <h5 class="text-xs font-bold mb-6 text-slate-900 uppercase tracking-widest" th:text="${h.trans('hashtagcms::links.resources','Resources')}">Resources</h5>
+                <ul class="space-y-3">
+                    <li><a class="text-slate-500 hover:text-slate-900 transition-colors text-sm" href="#" th:text="${h.trans('hashtagcms::links.documentation','Documentation')}">Documentation</a></li>
+                    <li><a class="text-slate-500 hover:text-slate-900 transition-colors text-sm" href="#" th:text="${h.trans('hashtagcms::links.components','Components')}">Components</a></li>
+                    <li><a class="text-slate-500 hover:text-slate-900 transition-colors text-sm" href="#" th:text="${h.trans('hashtagcms::links.theme_setup','Theme Setup')}">Theme Setup</a></li>
+                </ul>
+            </div>
+            <div>
+                <h5 class="text-xs font-bold mb-6 text-slate-900 uppercase tracking-widest" th:text="${h.trans('hashtagcms::links.connect','Connect')}">Connect</h5>
+                <div class="flex space-x-3">
+                    <a href="#" class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-300"><i class="fa fa-facebook text-sm"></i></a>
+                    <a href="#" class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-300"><i class="fa fa-twitter text-sm"></i></a>
+                    <a href="#" class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all duration-300"><i class="fa fa-github text-sm"></i></a>
+                </div>
+            </div>
+        </div>
+        <div class="pt-8 border-t border-slate-100 flex flex-col md:flex-row items-center justify-between gap-6">
+            <p class="text-slate-400 text-xs">&copy; <span th:text="${#dates.format(#dates.createNow(),'yyyy')}">2026</span> <span th:text="${h.trans('hashtagcms::links.all_rights_reserved','All rights reserved')}">All rights reserved</span>.</p>
+            <div class="flex items-center space-x-6 text-xs text-slate-400 font-medium">
+                <a th:href="${h.path('support/privacy-policy')}" class="hover:text-slate-900 transition-colors" th:text="${h.trans('hashtagcms::links.privacy_policy','Privacy Policy')}">Privacy Policy</a>
+                <span class="text-slate-200">•</span>
+                <a th:href="${h.path('support/tnc')}" class="hover:text-slate-900 transition-colors" th:text="${h.trans('hashtagcms::links.terms_of_service','Terms of Service')}">Terms of Service</a>
+            </div>
+        </div>
+    </div>
+</footer>

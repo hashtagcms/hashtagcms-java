@@ -1,0 +1,60 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+
+/public/node_modules
+/public/.vscode
+/public/package-lock.json
+/public/dist
+/.vite
+/public/node
+/public/.vite
+/hashtagcms-web/src/main/resources/static
+
+/summaries
+.idea
+.idea/
+### Node ###
+node_modules/
+**/node_modules/
+**/node/
+
+### Runtime files & logs ###
+*.log
+hashtagcms-app.log
+.cms.pid

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>OAuth</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName != null ? moduleName : 'OAuth'}"
+               data-show-copy="false"
+               data-show-paste="false"
+               data-show-back="false"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-3xl mx-auto">
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">OAuth Settings</h3>
+        </div>
+        <div class="p-8 space-y-4">
+            <p class="text-sm text-slate-600 font-medium">
+                OAuth provider configuration lives in your application configuration
+                (Spring Security / provider client registrations). This page mirrors the
+                PHP counterpart's placeholder screen.
+            </p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,56 @@
+@import "@hashtagcms/admin-ui-kit/themes/modern/styles/app.scss";
+
+/* Integration-level scanning for Tailwind v4 (Java / Thymeleaf + Admin UI Kit Vue components) */
+@source "../../../**/*.js";
+@source "../../../../templates/views/be/modern/**/*.html";
+@source "../../../../../node_modules/@hashtagcms/admin-ui-kit/themes/modern/components/**/*.vue";
+@source "../../../../../node_modules/@hashtagcms/admin-ui-kit/themes/modern/**/*.js";
+@source "../../../../../node_modules/@hashtagcms/admin-ui-kit/helpers/**/*.js";
+
+/* Sidebar scrollability & flex containment */
+.js_left_panel {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+}
+
+.js_left_panel admin-modules,
+.js_left_panel .sidebar {
+    height: 100% !important;
+    max-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+
+.js_left_menu,
+.js_left_menu nav {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+}
+
+.js_left_menu::-webkit-scrollbar {
+    width: 5px;
+}
+
+.js_left_menu::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.js_left_menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 9999px;
+}
+
+.js_left_menu::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.4);
+}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Gallery Sorting</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false"></title-bar>
+
+    <div class="row mb-3">
+        <div class="col d-flex gap-2">
+            <select id="typeGroups" class="form-select select-sm" style="max-width: 250px;">
+                <option value="">Select a media type</option>
+                <option th:each="tg : ${typeGroups}" th:value="${tg}" th:text="${tg}"
+                        th:selected="${tg == mediaType}"></option>
+            </select>
+            <select id="groups" class="form-select select-sm" style="max-width: 250px;">
+                <option value="">Select a media group</option>
+                <option th:each="ig : ${imageGroups}" th:value="${ig}" th:text="${ig}"
+                        th:selected="${ig == groupName}"></option>
+            </select>
+            <input type="button" class="btn btn-outline-secondary btn-sm" value="Go" onclick="navigateToSort()" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <menu-sorter
+                    th:attr="data-all-data=${json != null ? json.encode(data) : '[]'},data-fields=${json != null ? json.encode(fields) : '{}'},data-controller-name=${moduleName}"
+                    data-show-groups="false">
+            </menu-sorter>
+        </div>
+    </div>
+
+    <div class="row" th:if="${data == null || #lists.isEmpty(data)}">
+        <div class="col-md-8 mt-4">
+            <div class="alert alert-info">
+                <p>There is no data to sort.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script>
+        function navigateToSort() {
+            let typeGroups = document.getElementById('typeGroups').value;
+            let groups = document.getElementById('groups').value;
+            if (typeGroups.length === 0 || groups.length === 0) {
+                alert("Please select a media type and a media group");
+                return false;
+            }
+            window.location.href = (typeof AdminConfig !== 'undefined' && AdminConfig.admin_path)
+                ? AdminConfig.admin_path(`gallery/sort/${typeGroups}/${groups}`)
+                : `/hashtag-cms/admin/gallery/sort/${typeGroups}/${groups}`;
+        }
+    </script>
+</th:block>
+
+</body>
+</html>

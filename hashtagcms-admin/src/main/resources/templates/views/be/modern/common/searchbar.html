@@ -1,0 +1,12 @@
+<div th:fragment="searchbar">
+    <search-bar
+            th:data-controller-name="${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)}"
+            th:data-selected-params="${json.encode(searchParams != null ? searchParams : {})}"
+            th:data-fields="${json.encode(fieldsName)}"
+            th:data-action-fields="${json.encode(actionFields)}"
+            th:controller-name="${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)}"
+            th:selected-params="${json.encode(searchParams != null ? searchParams : {})}"
+            th:fields="${json.encode(fieldsName)}"
+            th:action-fields="${json.encode(actionFields)}"
+    ></search-bar>
+</div>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Page Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName != null ? moduleName : 'Page Manager'}"
+               data-show-copy="false"
+               data-show-paste="false"
+               data-show-back="false"></title-bar>
+
+    <page-manager
+            th:attr="data-site-id=${siteId != null ? siteId : (siteInfo != null ? siteInfo.id : 1)},
+                     data-microsite-id=${micrositeId != null ? micrositeId : 0},
+                     data-platform-id=${platformId != null ? platformId : 1},
+                     data-category-id=${categoryId != null ? categoryId : (siteInfo != null && siteInfo.categoryId != null ? siteInfo.categoryId : 1)},
+                     data-categories=${categories != null ? json.encode(categories) : '[]'},
+                     data-microsites=${microsites != null ? json.encode(microsites) : '[]'},
+                     data-platforms=${platforms != null ? json.encode(platforms) : '[]'},
+                     data-site-info=${siteInfo != null ? json.encode(siteInfo) : '{}'},
+                     data-hook-info=${hookInfo != null ? json.encode(hookInfo) : '[]'},
+                     data-all-modules=${allModules != null ? json.encode(allModules) : '[]'},
+                     data-category-modules=${categoryModules != null ? json.encode(categoryModules) : '[]'},
+                     data-category-info=${categoryInfo != null ? json.encode(categoryInfo) : '{}'},
+                     data-theme-info=${themeInfo != null ? json.encode(themeInfo) : '{}'},
+                     data-user-rights=${userRights != null ? json.encode(userRights) : (user_rights != null ? json.encode(user_rights) : '[]')},
+                     data-is-module-readonly=${isModuleReadonly != null ? isModuleReadonly : false},
+                     data-all-sites=${allSites != null ? json.encode(allSites) : '[]'}">
+    </page-manager>
+</div>
+</body>
+</html>

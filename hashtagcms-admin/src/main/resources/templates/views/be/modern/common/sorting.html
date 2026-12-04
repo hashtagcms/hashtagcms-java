@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Sorting'">Sorting</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false"></title-bar>
+
+    <div class="row">
+        <div class="col-md-4">
+            <menu-sorter
+                    th:attr="data-all-data=${json != null ? json.encode(data) : '[]'},data-fields=${json != null ? json.encode(fields) : '{}'},data-controller-name=${moduleName}"
+                    data-show-groups="false">
+            </menu-sorter>
+        </div>
+    </div>
+</div>
+</body>
+</html>

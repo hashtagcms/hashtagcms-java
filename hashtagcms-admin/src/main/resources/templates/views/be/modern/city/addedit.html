@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">City Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+                                         inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">City Details</h3>
+        </div>
+
+        <form th:action="@{/admin/city/save}" method="post" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id"              th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL"         th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+
+                <!-- Section 1: Main Info -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-city text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Main Info</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+
+                        <!-- City Name -->
+                        <div>
+                            <label for="name" th:class="${labelCls}">City Name</label>
+                            <input type="text" id="name" name="name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.name : ''}"
+                                   required placeholder="Enter City Name"/>
+                        </div>
+
+                        <!-- Country -->
+                        <div>
+                            <label for="country_id" th:class="${labelCls}">Country</label>
+                            <select id="country_id" name="country_id" th:class="${inputCls}" required>
+                                <option value="">Select Country</option>
+                                <option th:each="c : ${countries}"
+                                        th:value="${c.id}"
+                                        th:text="${c.name}"
+                                        th:selected="${data != null and data.countryId != null and data.countryId == c.id}"></option>
+                            </select>
+                        </div>
+
+                        <!-- Zone -->
+                        <div>
+                            <label for="zone_id" th:class="${labelCls}">Zone</label>
+                            <select id="zone_id" name="zone_id" th:class="${inputCls}">
+                                <option value="">Select Zone</option>
+                                <option th:each="z : ${zones}"
+                                        th:value="${z.id}"
+                                        th:text="${z.name}"
+                                        th:selected="${data != null and data.zoneId != null and data.zoneId == z.id}"></option>
+                            </select>
+                        </div>
+
+                        <!-- ISO Code -->
+                        <div>
+                            <label for="iso_code" th:class="${labelCls}">ISO Code</label>
+                            <input type="text" id="iso_code" name="iso_code" th:class="${inputCls}"
+                                   th:value="${data != null ? data.isoCode : ''}"
+                                   placeholder="e.g. NYC"/>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Section 2: Airport Information -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-plane text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Airport Information</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+
+                        <!-- Airport Code -->
+                        <div>
+                            <label for="airport_code" th:class="${labelCls}">Airport Code</label>
+                            <input type="text" id="airport_code" name="airport_code" th:class="${inputCls}"
+                                   th:value="${data != null ? data.airportCode : ''}"
+                                   placeholder="e.g. JFK"/>
+                        </div>
+
+                        <!-- Airport Name -->
+                        <div>
+                            <label for="airport_name" th:class="${labelCls}">Airport Name</label>
+                            <input type="text" id="airport_name" name="airport_name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.airportName : ''}"
+                                   placeholder="e.g. John F. Kennedy International"/>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Section 3: Geographic Coordinates -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-violet-100 text-violet-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-map-pin text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Geographic Coordinates</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+
+                        <!-- Latitude -->
+                        <div>
+                            <label for="latitude" th:class="${labelCls}">Latitude</label>
+                            <input type="text" id="latitude" name="latitude" th:class="${inputCls}"
+                                   th:value="${data != null ? data.latitude : ''}"
+                                   placeholder="Enter Latitude"/>
+                        </div>
+
+                        <!-- Longitude -->
+                        <div>
+                            <label for="longitude" th:class="${labelCls}">Longitude</label>
+                            <input type="text" id="longitude" name="longitude" th:class="${inputCls}"
+                                   th:value="${data != null ? data.longitude : ''}"
+                                   placeholder="Enter Longitude"/>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- Tax Behavior -->
+                <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100 italic">
+                    <input type="hidden" name="tax_behavior" value="0"/>
+                    <input type="checkbox" id="tax_behavior" name="tax_behavior" value="1"
+                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                           th:checked="${data != null and data.taxBehavior != null and data.taxBehavior == 1}"/>
+                    <label for="tax_behavior" class="text-sm font-medium text-slate-600">Apply specific Tax Behavior for this city</label>
+                </div>
+
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50/50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>

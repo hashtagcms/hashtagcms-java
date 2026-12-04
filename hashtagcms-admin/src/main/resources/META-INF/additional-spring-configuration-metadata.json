@@ -1,0 +1,70 @@
+{
+  "properties": [
+    {
+      "name": "cms.admin.prefix",
+      "type": "java.lang.String",
+      "description": "URL path prefix for the HashtagCMS Admin UI (e.g. '/admin').",
+      "defaultValue": "/admin"
+    },
+    {
+      "name": "pagination.items-per-page",
+      "type": "java.lang.Long",
+      "description": "Default number of records per page in admin listing views.",
+      "defaultValue": 20
+    },
+    {
+      "name": "pagination.prev-sign",
+      "type": "java.lang.String",
+      "description": "Symbol or HTML character used for previous page link in pagination.",
+      "defaultValue": "<"
+    },
+    {
+      "name": "pagination.next-sign",
+      "type": "java.lang.String",
+      "description": "Symbol or HTML character used for next page link in pagination.",
+      "defaultValue": ">"
+    },
+    {
+      "name": "htcms.admin.site_label",
+      "type": "java.lang.String",
+      "description": "Brand label or title displayed on the admin backend panel header.",
+      "defaultValue": "HashtagCMS - Admin"
+    },
+    {
+      "name": "htcms.admin.theme",
+      "type": "java.lang.String",
+      "description": "Theme folder name for the admin backend UI templates.",
+      "defaultValue": "be/modern"
+    },
+    {
+      "name": "htcms.admin.theme_assets",
+      "type": "java.lang.String",
+      "description": "Static assets URL path for admin theme styles and scripts.",
+      "defaultValue": "assets/be/modern"
+    },
+    {
+      "name": "htcms.admin.media_path",
+      "type": "java.lang.String",
+      "description": "Base filesystem or URL path for uploaded media files in admin.",
+      "defaultValue": "/storage/media"
+    },
+    {
+      "name": "htcms.admin.show_delete_popup",
+      "type": "java.lang.Boolean",
+      "description": "Whether to prompt confirmation dialog before deleting an entity in admin listing.",
+      "defaultValue": false
+    },
+    {
+      "name": "htcms.admin.show_download_button",
+      "type": "java.lang.Boolean",
+      "description": "Whether to display download/export buttons on admin listing pages.",
+      "defaultValue": true
+    },
+    {
+      "name": "htcms.admin.common_view_path",
+      "type": "java.lang.String",
+      "description": "Thymeleaf template path for common shared admin components.",
+      "defaultValue": "views/be/modern/common"
+    }
+  ]
+}

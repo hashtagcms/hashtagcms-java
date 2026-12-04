@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: layout('Home', ~{::section})}">
+
+<body>
+    <section>
+        <div class="hero" style="text-align: center; padding: 4rem 0;">
+            <h1 style="font-size: 4rem; margin-bottom: 1rem;">
+                The <span class="text-gradient">Ultimate</span> CMS<br>For Modern Apps
+            </h1>
+            <p
+                style="font-size: 1.2rem; color: var(--text-muted); margin-bottom: 2rem; max-width: 600px; margin-left: auto; margin-right: auto;">
+                HashtagCMS empowers developers to build headless, dynamic, and scalable content platforms with Java and
+                Spring Boot.
+            </p>
+            <div style="display: flex; gap: 1rem; justify-content: center;">
+                <a href="/register" class="btn btn-primary" style="padding: 1rem 2rem; font-size: 1.1rem;">Start
+                    Building</a>
+                <a href="/about" class="btn btn-outline" style="padding: 1rem 2rem; font-size: 1.1rem;">Learn More</a>
+            </div>
+        </div>
+
+        <div class="grid-3" style="margin-top: 4rem;">
+            <div class="card">
+                <h3>🚀 High Performance</h3>
+                <p style="color: var(--text-muted);">Built on Spring Boot for blazing fast API responses and scalable
+                    architecture.</p>
+            </div>
+            <div class="card">
+                <h3>🎨 Headless & Decoupled</h3>
+                <p style="color: var(--text-muted);">Use any frontend you love. React, Vue, or native Thymeleaf support
+                    included.</p>
+            </div>
+            <div class="card">
+                <h3>🔒 Enterprise Security</h3>
+                <p style="color: var(--text-muted);">Role-based access control, secure authentication, and data
+                    protection out of the box.</p>
+            </div>
+        </div>
+    </section>
+</body>
+
+</html>

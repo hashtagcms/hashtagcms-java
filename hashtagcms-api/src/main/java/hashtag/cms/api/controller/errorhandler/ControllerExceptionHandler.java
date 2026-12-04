@@ -1,0 +1,159 @@
+package hashtag.cms.api.controller.errorhandler;
+
+import hashtag.cms.api.dto.ErrorDetail;
+import hashtag.cms.api.dto.ErrorResponse;
+import hashtag.cms.common.web.HashtagApiController;
+import hashtag.cms.core.exceptions.ErrorCode;
+import hashtag.cms.core.exceptions.ResourceNotFoundException;
+import hashtag.cms.core.model.BaseException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+/**
+ * Controller advice for exception handling.
+ *
+ * <p>Scoped to <b>API routes only</b> — controllers in the {@code hashtag.cms.api}
+ * module package or annotated with {@link HashtagApiController} (consumer overrides
+ * in their own packages). This keeps the JSON {@link ErrorResponse} envelope off the
+ * HTML frontend/admin, whose errors fall through to Spring's default handling (e.g. a
+ * missing frontend page yields a proper 404 page instead of a 500 JSON body).</p>
+ */
+@ControllerAdvice(basePackages = "hashtag.cms.api", annotations = HashtagApiController.class)
+@Slf4j
+public final class ControllerExceptionHandler {
+
+    private static final String EXCEPTION = "Exception : ";
+
+    /**
+     * Catches all the exceptions from javax.validation.Valid and converts it to ErrorResponse.
+     *
+     * @param exception
+     * @return ResponseEntity<ErrorResponse>
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> validation(final MethodArgumentNotValidException exception) {
+        log.error("Javax validation exception : ", exception);
+        var errorMessage = exception.getAllErrors().stream().map(DefaultMessageSourceResolvable::getDefaultMessage)
+                .filter(x -> !x.isEmpty()).collect(Collectors.joining(", "));
+        return createResponse(errorMessage, HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+    }
+
+    /**
+     * Catches all the exception from HttpMessageNotReadableException.
+     *
+     * @param exception
+     * @return ResponseEntity
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleDataBindException(final HttpMessageNotReadableException exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception.getMessage(), HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+    }
+
+
+    /**
+     * Catches all the exceptions from {@link BaseException} and converts it to {@link ErrorResponse}.
+     *
+     * @param exception {@link BaseException}
+     * @return ResponseEntity<ErrorResponse> {@link ResponseEntity}
+     */
+    @ExceptionHandler(BaseException.class)
+    public ResponseEntity<ErrorResponse> handleBaseException(final BaseException exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception, exception.getCode());
+    }
+
+
+    /**
+     * A request that matched no API handler and no static resource — return a proper
+     * 404 (not the generic 500 the catch-all {@link Exception} handler would give).
+     *
+     * @param exception {@link NoResourceFoundException}
+     * @return ResponseEntity<ErrorResponse> {@link ResponseEntity}
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(final NoResourceFoundException exception) {
+        return createResponse(exception.getMessage(), HttpStatus.NOT_FOUND, ErrorCode.INVALID_REQUEST);
+    }
+
+    /**
+     * Catches all the {@link Exception} and converts it to ErrorResponse.
+     *
+     * @param exception {@link Exception}
+     * @return ResponseEntity<ErrorResponse> {@link ResponseEntity}
+     */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleException(final Exception exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception, ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+
+    /**
+     * Catches exception from handleResourceNotFoundException.
+     *
+     * @param exception
+     * @return ResponseEntity
+     */
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleResourceNotFoundException(final ResourceNotFoundException exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception.getMessage(), HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+    }
+
+    /**
+     * Catches exception from handleResourceNotFoundException.
+     *
+     * @param exception
+     * @return ResponseEntity
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParamException(final MissingServletRequestParameterException exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception.getMessage(), HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+    }
+
+    /**
+     * method to create error response for exceptions.
+     *
+     * @param exception
+     * @param code
+     * @return ResponseEntity
+     */
+    private ResponseEntity<ErrorResponse> createResponse(final Exception exception, final ErrorCode code) {
+        log.error(EXCEPTION, exception);
+        ResponseStatus responseStatus = exception.getClass().getAnnotation(ResponseStatus.class);
+        return createResponse(exception.getMessage(),
+                Optional.ofNullable(responseStatus).map(ResponseStatus::code).orElse(HttpStatus.INTERNAL_SERVER_ERROR),
+                code);
+
+    }
+
+    /**
+     * method to create response for exception.
+     *
+     * @param errorMessage
+     * @param status
+     * @param code
+     * @return ResponseEntity
+     */
+    private ResponseEntity<ErrorResponse> createResponse(final String errorMessage, final HttpStatus status, final ErrorCode code) {
+        var error = new ErrorDetail(code, errorMessage);
+        var er = new ErrorResponse(List.of(error));
+        return new ResponseEntity<>(er, Optional.ofNullable(status).orElse(HttpStatus.BAD_REQUEST));
+    }
+
+}

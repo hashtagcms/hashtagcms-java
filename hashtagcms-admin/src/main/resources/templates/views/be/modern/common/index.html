@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName}">Settings</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleInfo != null ? moduleInfo.name : moduleName}" data-show-copy="false" data-show-paste="false" data-show-back="false"></title-bar>
+    <div class="max-w-full">
+        <div class="flex flex-wrap gap-6 mb-12">
+            <info-boxes
+                    th:attr="data-modules=${json != null and moduleInfo != null ? json.encode(moduleInfo) : '{}'},
+                             data-modules-allowed=${json != null ? json.encode(allModules != null ? allModules : adminModules) : '[]'},
+                             data-is-admin=${isAdmin != null and isAdmin ? 1 : 0}">
+            </info-boxes>
+        </div>
+    </div>
+</div>
+</body>
+</html>

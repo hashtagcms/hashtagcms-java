@@ -1,0 +1,40 @@
+<section xmlns:th="http://www.thymeleaf.org" class="py-12 bg-white" id="comments">
+    <div class="container mx-auto px-4">
+        <th:block th:if="${data != null and !data.isEmpty()}">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex items-center justify-between mb-12 pb-6 border-b border-slate-100">
+                    <h3 class="text-3xl font-bold text-slate-900 flex items-center space-x-3">
+                        <i class="fa fa-comments text-blue-600"></i><span th:text="${h.trans('hashtagcms::messages.all_reflections','Reflections')}">Reflections</span>
+                    </h3>
+                    <span class="bg-slate-900 text-white px-5 py-1.5 rounded-full text-lg font-bold"
+                          th:text="${data.size()}">0</span>
+                </div>
+                <div class="space-y-12">
+                    <div class="flex flex-col sm:flex-row gap-8 items-start group" th:each="comment : ${data}">
+                        <div class="sm:w-48 flex-shrink-0 text-center sm:text-left space-y-4">
+                            <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto sm:mx-0 rounded-2xl overflow-hidden shadow-xl">
+                                <img th:src="${h.gravatar(comment['email'], 150)}" th:alt="${comment['name']}" class="w-full h-full object-cover" />
+                            </div>
+                            <div>
+                                <h4 class="font-extrabold text-slate-900 text-lg leading-tight" th:text="${comment['name']}">Name</h4>
+                                <div class="flex items-center justify-center sm:justify-start space-x-2 text-slate-400 text-xs font-bold uppercase tracking-wider mt-1">
+                                    <i class="fa fa-calendar-o"></i><span th:text="${comment['created_at']}">date</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-grow">
+                            <div class="modern-card bg-slate-50 p-8 group-hover:bg-white transition-colors duration-500">
+                                <div class="text-lg text-slate-700 leading-relaxed italic" th:text="'&quot;' + ${comment['comment']} + '&quot;'">"comment"</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </th:block>
+        <div th:unless="${data != null and !data.isEmpty()}"
+             class="max-w-4xl mx-auto py-20 text-center border-2 border-dashed border-slate-200 rounded-3xl">
+            <div class="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300"><i class="fa fa-pencil text-3xl"></i></div>
+            <p class="text-xl font-bold text-slate-300 uppercase tracking-widest" th:text="${h.trans('hashtagcms::messages.silence_desc','Be the first to comment')}">Be the first to comment</p>
+        </div>
+    </div>
+</section>

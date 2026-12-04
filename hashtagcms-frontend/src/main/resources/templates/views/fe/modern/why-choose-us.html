@@ -1,0 +1,101 @@
+<section class="py-24 bg-white relative overflow-hidden" id="about"
+         th:with="whyTitle=${h.trans('hashtagcms::messages.why_choose_us_title', 'Designed for :performance.').replace(':performance', '<span class=&quot;text-blue-600&quot;>performance</span>')}">
+    <div class="container mx-auto px-4 lg:px-12 relative z-10">
+        <!-- Section Header -->
+        <div class="text-center max-w-2xl mx-auto mb-16">
+            <div>
+                <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-4"
+                   th:text="${h.trans('hashtagcms::messages.why_choose_us', 'Why Choose Us')}">Why Choose Us</p>
+                <h2 class="text-3xl lg:text-5xl font-bold text-slate-900 tracking-tight max-w-2xl leading-tight"
+                    th:utext="${whyTitle}">
+                    Designed for <span class="text-blue-600">performance</span>.
+                </h2>
+            </div>
+            <p class="text-lg text-slate-500 font-normal leading-relaxed max-w-md mx-auto mt-4"
+               th:text="${h.trans('hashtagcms::messages.why_choose_us_description', 'We focus on small details that make a huge difference in the end-user experience and developer productivity.')}">
+                We focus on small details that make a huge difference.
+            </p>
+        </div>
+
+        <!-- Features Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <!-- Feature 1 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-bolt text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.innovation_first', 'Innovation First')}">Innovation First</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.innovation_first_desc', 'Always staying ahead with modern paradigms and future-proof technologies.')}">
+                    Always staying ahead with modern paradigms.
+                </p>
+            </div>
+
+            <!-- Feature 2 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white lg:translate-y-6">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-layer-group text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.comp_driven', 'Component Driven')}">Component Driven</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.comp_driven_desc', 'Flexible modular layout structure to assemble pages quickly without touching core logic.')}">
+                    Flexible modular layout structure.
+                </p>
+            </div>
+
+            <!-- Feature 3 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-code-fork text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.framework_agnostic', 'Framework Agnostic')}">Framework Agnostic</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.framework_agnostic_desc', 'Native headless REST endpoints with full JSON support, ready for Next.js, Nuxt, React, or mobile.')}">
+                    Native headless REST endpoints.
+                </p>
+            </div>
+
+            <!-- Feature 4 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-shield text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.trust_builders', 'Enterprise Security')}">Enterprise Security</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.trust_builders_desc', 'Role-based access controls, session hardening, and clean CSRF/token strategies out of the box.')}">
+                    Role-based access controls and session hardening.
+                </p>
+            </div>
+
+            <!-- Feature 5 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white lg:translate-y-6">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-cubes text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.modular_utility', 'Modular Utility')}">Modular Utility</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.modular_utility_desc', 'Easily inject new features, override views seamlessly, and keep your core codebase perfectly intact and clean.')}">
+                    Easily inject new features and override views.
+                </p>
+            </div>
+
+            <!-- Feature 6 -->
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-rocket text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.rapid_deployment', 'Rapid Deployment')}">Rapid Deployment</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.rapid_deployment_desc', 'Ship new campaigns, landing pages, and interactive microsites in minutes without recompiling.')}">
+                    Ship new campaigns and landing pages in minutes.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>

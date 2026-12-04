@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Log4j2 configuration for HashtagCMS.
+
+  Logging is ASYNCHRONOUS: <AsyncRoot> hands every log event to a background
+  thread via the LMAX Disruptor (com.lmax:disruptor), so application/request
+  threads never block on log I/O. Add <AsyncLogger name="..."> entries for
+  per-package levels — they stay async too.
+
+  For a file appender, add a <RollingFile> under <Appenders> and reference it
+  from <AsyncRoot>. Levels can be overridden per environment with the
+  `logging.level.*` Spring properties.
+-->
+<Configuration status="WARN">
+    <Properties>
+        <Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%t] %c{1.} - %m%n%ex</Property>
+    </Properties>
+
+    <Appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+        </Console>
+    </Appenders>
+
+    <Loggers>
+        <!-- Quieten noisy frameworks; these remain asynchronous. -->
+        <AsyncLogger name="org.springframework" level="info"/>
+        <AsyncLogger name="org.hibernate" level="warn"/>
+        <AsyncLogger name="hashtag.cms" level="info"/>
+
+        <AsyncRoot level="info">
+            <AppenderRef ref="Console"/>
+        </AsyncRoot>
+    </Loggers>
+</Configuration>

@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>org.hashtagcms</groupId>
+    <artifactId>hashtagcms-java</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+
+    <name>HashtagCMS Java</name>
+    <description>Headless, multi-site CMS for Spring Boot — distributable, overridable and extendable API, Admin and Frontend modules.</description>
+    <url>https://hashtagcms.org</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>marghoobsuleman</id>
+            <name>Marghoob Suleman</name>
+            <email>marghoobsuleman@gmail.com</email>
+            <url>https://github.com/marghoobsuleman</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/hashtagcms/hashtagcms-java.git</connection>
+        <developerConnection>scm:git:git@github.com:hashtagcms/hashtagcms-java.git</developerConnection>
+        <url>https://github.com/hashtagcms/hashtagcms-java</url>
+        <tag>HEAD</tag>
+    </scm>
+
+    <modules>
+        <module>hashtagcms-bom</module>
+        <module>hashtagcms-common</module>
+        <module>hashtagcms-core</module>
+        <module>hashtagcms-contract</module>
+        <module>hashtagcms-api</module>
+        <module>hashtagcms-admin</module>
+        <module>hashtagcms-frontend</module>
+        <module>hashtagcms-testkit</module>
+        <module>hashtagcms-app</module>
+        <module>examples/consumer-app</module>
+    </modules>
+
+    <properties>
+        <java.version>21</java.version>
+        <lombok.version>1.18.38</lombok.version>
+        <mapstruct.version>1.5.5.Final</mapstruct.version>
+        <disruptor.version>3.4.4</disruptor.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Repository coordinates for `mvn -Prelease deploy`; override in settings.xml / CI. -->
+        <hashtagcms.releases.id>hashtagcms-releases</hashtagcms.releases.id>
+        <hashtagcms.releases.url>https://maven.pkg.github.com/hashtagcms/hashtagcms-java</hashtagcms.releases.url>
+        <hashtagcms.snapshots.id>hashtagcms-snapshots</hashtagcms.snapshots.id>
+        <hashtagcms.snapshots.url>https://maven.pkg.github.com/hashtagcms/hashtagcms-java</hashtagcms.snapshots.url>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+
+            <!-- HashtagCMS modules (aligned to the reactor version) -->
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-admin</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-frontend</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-testkit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Lombok -->
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+                <scope>provided</scope>
+            </dependency>
+
+            <!-- MapStruct -->
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-contract</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- LMAX Disruptor for Log4j2 async loggers (not managed by the Boot BOM). -->
+            <dependency>
+                <groupId>com.lmax</groupId>
+                <artifactId>disruptor</artifactId>
+                <version>${disruptor.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+
+                <!-- COMPILER (Java 21 + annotation processors) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.13.0</version>
+                    <configuration>
+                        <source>${java.version}</source>
+                        <target>${java.version}</target>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok-mapstruct-binding</artifactId>
+                                <version>0.2.0</version>
+                            </path>
+                            <path>
+                                <groupId>org.mapstruct</groupId>
+                                <artifactId>mapstruct-processor</artifactId>
+                                <version>${mapstruct.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-configuration-processor</artifactId>
+                                <!-- Version inherited from spring-boot-starter-parent's
+                                     dependencyManagement — keep in lockstep with the
+                                     parent instead of drifting behind it. -->
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+
+                <!-- Spring Boot plugin for child modules (version inherited from
+                     spring-boot-starter-parent's pluginManagement) -->
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                </plugin>
+
+                <!-- Sources jar (attached for every published library) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>3.3.1</version>
+                </plugin>
+
+                <!-- Javadoc jar (attached for every published library) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>3.6.3</version>
+                    <configuration>
+                        <doclint>none</doclint>
+                        <quiet>true</quiet>
+                        <failOnError>false</failOnError>
+                    </configuration>
+                </plugin>
+
+                <!-- GPG signing (release profile only) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>3.2.4</version>
+                </plugin>
+
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <distributionManagement>
+        <repository>
+            <id>${hashtagcms.releases.id}</id>
+            <url>${hashtagcms.releases.url}</url>
+        </repository>
+        <snapshotRepository>
+            <id>${hashtagcms.snapshots.id}</id>
+            <url>${hashtagcms.snapshots.url}</url>
+        </snapshotRepository>
+    </distributionManagement>
+
+    <profiles>
+        <!--
+          Release engineering. Activate with `mvn -Prelease deploy`.
+          Produces -sources and -javadoc jars and GPG-signs all artifacts.
+          Credentials come from ~/.m2/settings.xml (server ids matching the
+          distributionManagement / repository ids) or CI secrets — never the repo.
+        -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.6.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+</project>

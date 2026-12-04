@@ -1,0 +1,59 @@
+<section xmlns:th="http://www.thymeleaf.org" class="py-24 bg-slate-50 min-h-[80vh]">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-16">
+                <div class="lg:col-span-4 space-y-10">
+                    <div>
+                        <p class="uppercase tracking-[0.1em] text-blue-600 text-[11px] font-bold mb-4" th:text="${h.trans('hashtagcms::links.contact_us','Contact us')}">Contact us</p>
+                        <h1 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.get_in_touch','Get in touch')}">Get in touch</h1>
+                        <p class="text-lg text-slate-500 leading-relaxed font-normal mb-8"
+                           th:text="${h.trans('hashtagcms::messages.contact_description','Have a question or a project in mind? Send us a message and we''ll get back to you.')}">
+                            Have a question or a project in mind? Send us a message and we'll get back to you.
+                        </p>
+                    </div>
+                    <div class="space-y-8">
+                        <div class="flex items-start space-x-5">
+                            <div class="w-10 h-10 bg-white rounded-lg shadow-sm flex items-center justify-center text-blue-600 border border-slate-100 flex-shrink-0"><i class="fa fa-map-marker text-lg"></i></div>
+                            <div><h4 class="font-bold text-slate-900 text-sm" th:text="${h.trans('hashtagcms::messages.our_studio','Our Studio')}">Our Studio</h4><p class="text-slate-500 text-sm mt-1" th:text="${h.trans('hashtagcms::messages.studio_address','Remote-first, worldwide')}">Remote-first, worldwide</p></div>
+                        </div>
+                        <div class="flex items-start space-x-5">
+                            <div class="w-10 h-10 bg-white rounded-lg shadow-sm flex items-center justify-center text-blue-600 border border-slate-100 flex-shrink-0"><i class="fa fa-envelope text-lg"></i></div>
+                            <div><h4 class="font-bold text-slate-900 text-sm" th:text="${h.trans('hashtagcms::messages.email_us','Email us')}">Email us</h4><p class="text-slate-500 text-sm mt-1">hello@hashtagcms.org</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="lg:col-span-8">
+                    <div class="modern-card bg-white border-slate-100 shadow-xl shadow-slate-200/50 p-8 lg:p-12">
+                        <form data-form="contact-form" th:action="${h.path('common/contact')}" method="post" class="space-y-6">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div class="space-y-2">
+                                    <label for="name" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::modules.Name','Name')}">Name</label>
+                                    <input type="text" required th:placeholder="${h.trans('hashtagcms::modules.Please enter your full name','Please enter your full name')}" placeholder="Please enter your full name" id="name" name="name" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm">
+                                </div>
+                                <div class="space-y-2">
+                                    <label for="email" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::modules.Email','Email')}">Email</label>
+                                    <input type="email" required th:placeholder="${h.trans('hashtagcms::modules.Please enter your email','Please enter your email')}" placeholder="Please enter your email" id="email" name="email" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm">
+                                </div>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="phone" class="block text-xs font-bold text-slate-700 tracking-wide uppercase"><span th:text="${h.trans('hashtagcms::modules.Phone','Phone')}">Phone</span> (<span th:text="${h.trans('hashtagcms::messages.optional','optional')}">optional</span>)</label>
+                                <input type="text" th:placeholder="${h.trans('hashtagcms::modules.Please enter your phone number','Please enter your phone number')}" placeholder="Please enter your phone number" id="phone" name="phone" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm">
+                            </div>
+                            <div class="space-y-2">
+                                <label for="comment" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::modules.Comment','Comment')}">Comment</label>
+                                <textarea required th:placeholder="${h.trans('hashtagcms::modules.Please tell us your query','Please tell us your query')}" placeholder="Please tell us your query" id="comment" name="comment" rows="5" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all resize-none text-sm"></textarea>
+                            </div>
+                            <div class="pt-2"><button type="submit" class="modern-button w-full sm:w-auto" th:text="${h.trans('hashtagcms::modules.Submit','Submit')}">Submit</button></div>
+                            <div class="mt-8" data-message-holder="contact-message-holder" style="display: none;">
+                                <div class="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-lg text-slate-900 text-sm">
+                                    <span class="message font-medium" data-class="contact-message"></span>
+                                    <span data-class="contact-close" th:title="${h.trans('hashtagcms::messages.close','Close')}" title="Close" class="w-8 h-8 flex items-center justify-center bg-white hover:bg-slate-100 rounded-full cursor-pointer transition-colors border border-slate-100 shadow-sm"><i class="fa fa-times text-[10px]"></i></span>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

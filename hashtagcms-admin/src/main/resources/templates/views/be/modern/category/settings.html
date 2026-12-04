@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Category Settings</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=(${moduleInfo != null ? moduleInfo.name : 'Category'} + ' - Settings'),
+                       data-back-url=@{/admin/category}"
+               data-show-copy="false" data-show-paste="false"></title-bar>
+
+    <category-settings
+            th:attr="data-site-id=${currentUserSite != null ? currentUserSite : 1},
+                     data-platform-id=${platform_id != null ? platform_id : 1},
+                     data-microsite-id=${microsite_id != null ? microsite_id : 0},
+                     data-site-microsites=${json.encode(siteMicrosites != null ? siteMicrosites : {})},
+                     data-site-categories=${json.encode(siteCategories != null ? siteCategories : {})},
+                     data-site-themes=${json.encode(siteThemes != null ? siteThemes : {})},
+                     data-site-platforms=${json.encode(sitePlatforms != null ? sitePlatforms : {})},
+                     data-categories=${json.encode(categories != null ? categories : {})},
+                     data-user-rights=${json.encode(userRights != null ? userRights : (user_rights != null ? user_rights : '[]'))}">
+    </category-settings>
+</div>
+</body>
+</html>

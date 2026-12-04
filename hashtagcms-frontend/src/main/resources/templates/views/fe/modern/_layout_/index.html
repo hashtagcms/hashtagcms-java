@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang != null ? lang.isoCode : 'en'}">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title th:text="${title != null ? title : (site != null ? site.name : 'HashtagCMS')}">HashtagCMS</title>
+    <th:block th:if="${seoHead != null}" th:utext="${seoHead}"></th:block>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body th:class="${theme != null ? theme.bodyClass : ''}">
+    <th:block th:replace="~{views/fe/modern/_layout_/lottie}"></th:block>
+    <div id="content" th:utext="${bodyContent != null ? bodyContent : ''}"></div>
+    <form id="logout-form" th:action="${h != null ? h.path('/logout') : '/logout'}" method="POST" style="display: none;">
+        <input type="submit" value="Logout">
+    </form>
+    <div class="small" style="padding:10px; text-align: center;">
+        <a title="#CMS" href="https://www.hashtagcms.org/" th:text="${h != null ? h.trans('hashtagcms::links.powered_by', 'Powered by') + ' HashtagCMS' : 'Powered by HashtagCMS'}">Powered by HashtagCMS</a>
+    </div>
+    <th:block th:if="${seoFooter != null}" th:utext="${seoFooter}"></th:block>
+</body>
+</html>

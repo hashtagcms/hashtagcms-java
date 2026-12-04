@@ -1,0 +1,12 @@
+<div th:fragment="pagination">
+    <pagination-view style="padding-left:15px"
+                     th:data-paginator="${json.encode(paginator)}"
+                     th:data-first-item="${paginator.from}"
+                     th:data-last-item="${paginator.to}"
+                     th:data-total="${paginator.total}"
+                     th:data-controller-name="${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)}"
+                     data-next-label="<span aria-hidden='true'>&raquo;</span>"
+                     data-previous-label="<span aria-hidden='true'>&laquo;</span>"
+                     th:data-show-download="${showDownloadButton != null ? (showDownloadButton ? 'true' : 'false') : 'true'}"
+    ></pagination-view>
+</div>

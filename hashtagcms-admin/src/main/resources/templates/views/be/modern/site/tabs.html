@@ -1,0 +1,6 @@
+<div th:fragment="tabs" class="overflow-auto" xmlns:th="http://www.thymeleaf.org">
+    <tab-view
+            th:attr="data-tabs=${json.encode(tabData)},
+                     data-active-tab=${activeTab}">
+    </tab-view>
+</div>

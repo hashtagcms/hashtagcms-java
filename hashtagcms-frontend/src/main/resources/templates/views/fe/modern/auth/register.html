@@ -1,0 +1,45 @@
+<div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-modern-bg min-h-[90vh] flex items-center">
+    <div class="container mx-auto px-4 lg:px-8">
+        <div class="max-w-md mx-auto mb-6" th:if="${errorMessage != null}">
+            <div class="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center space-x-3">
+                <i class="fa fa-exclamation-circle text-xl"></i>
+                <span th:text="${errorMessage}">error</span>
+            </div>
+        </div>
+        <div class="max-w-md mx-auto">
+            <div class="modern-card">
+                <div class="bg-modern-card-header p-8 text-white text-center">
+                    <div class="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fa fa-user-plus text-2xl"></i></div>
+                    <h1 class="text-3xl font-bold tracking-tight" th:text="${h.trans('hashtagcms::auth.Register','Register')}">Register</h1>
+                    <p class="text-white/80 mt-2 font-medium" th:text="${h.trans('hashtagcms::auth.one_last_step','One last step to secure your account')}">One last step</p>
+                </div>
+                <div class="p-8 lg:p-10 bg-white">
+                    <form method="POST" th:action="${h.path('register')}" class="space-y-6">
+                        <div class="space-y-2">
+                            <label for="name" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Name','Name')}">Name</label>
+                            <input id="name" type="text" class="modern-input" name="name" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_full_name','Your full name')}" placeholder="Your full name">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.E-Mail Address','Email Address')}">E-Mail Address</label>
+                            <input id="email" type="email" class="modern-input" name="email" required th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="password" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Password','Password')}">Password</label>
+                            <input id="password" type="password" class="modern-input" name="password" required th:placeholder="${h.trans('hashtagcms::auth.choose_password','Choose a strong password')}" placeholder="Choose a password">
+                        </div>
+                        <div class="space-y-2">
+                            <label for="password-confirm" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Confirm Password','Confirm Password')}">Confirm Password</label>
+                            <input id="password-confirm" type="password" class="modern-input" name="password_confirmation" required th:placeholder="${h.trans('hashtagcms::auth.confirm_password','Confirm your password')}" placeholder="Confirm your password">
+                        </div>
+                        <div class="pt-2"><button type="submit" class="modern-button w-full" th:text="${h.trans('hashtagcms::auth.Register','Register')}">Register</button></div>
+                    </form>
+                </div>
+                <div class="px-8 pb-8 bg-white text-center border-t border-slate-100">
+                    <p class="text-sm text-slate-500 mt-6"><span th:text="${h.trans('hashtagcms::auth.already_have_account','Already have an account?')}">Already have an account?</span>
+                        <a th:href="${h.path('login')}" class="text-modern-blue hover:text-modern-navy font-bold transition-colors" th:text="${h.trans('hashtagcms::auth.login_here','Login here')}">Login here</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

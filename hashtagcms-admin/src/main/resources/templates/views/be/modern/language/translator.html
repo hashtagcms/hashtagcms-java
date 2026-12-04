@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Content Copier</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=(${moduleInfo != null ? moduleInfo.name : moduleName} + ' - Content Copier'),data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false"></title-bar>
+
+    <div class="flex flex-wrap -mx-4">
+        <div class="w-full max-w-5xl mx-auto bg-white rounded-md p-12 shadow-lg border border-gray-100">
+            <language-copier
+                    th:attr="data-languages=${json != null ? json.encode(languages) : '[]'},
+                             data-language-tables=${json != null ? json.encode(langTables) : '[]'}">
+            </language-copier>
+        </div>
+    </div>
+</div>
+</body>
+</html>

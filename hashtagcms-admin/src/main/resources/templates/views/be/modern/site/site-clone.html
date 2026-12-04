@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Site Copier</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${title != null ? title : ((moduleName != null ? moduleName : 'Sites') + ' Copier')},
+                       data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false">
+    </title-bar>
+
+    <div class="mt-8">
+        <site-cloner
+                th:attr="data-all-sites=${json != null ? json.encode(siteInfo) : '[]'}">
+        </site-cloner>
+    </div>
+</div>
+</body>
+</html>

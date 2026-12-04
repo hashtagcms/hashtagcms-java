@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Module Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <title-bar th:attr="data-title=${moduleInfo != null ? moduleInfo.name : moduleName},data-back-url=${backURL}"
+               data-show-copy="true" data-show-paste="false" data-copy-paste-auto-init="false"></title-bar>
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Frontend Module Configuration</h3>
+        </div>
+        <front-module-creator
+                th:attr="data-form-action=@{/admin/module/save},
+                         data-results=${json.encode(data != null ? data : (results != null ? results : {}))},
+                         data-site=${json.encode(sites != null ? sites : {})},
+                         data-controller-name=${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)},
+                         data-back-url=${backURL},
+                         data-action-performed=${actionPerformed},
+                         data-module-types=${json.encode(moduleTypes != null ? moduleTypes : (adminConfig != null ? adminConfig['module_types'] : {}))},
+                         data-method-types=${json.encode(methodTypes != null ? methodTypes : {})},
+                         data-site-id=${currentUserSite != null ? currentUserSite : 1}">
+        </front-module-creator>
+    </div>
+</div>
+</body>
+</html>

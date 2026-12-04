@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+<head>
+    <title>Listing</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <action-bar
+            th:data-controller-title="${moduleInfo != null ? moduleInfo.name : moduleName}"
+            th:data-controller-name="${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)}"
+            th:data-selected-params="${json.encode(searchParams != null ? searchParams : {})}"
+            th:data-fields="${json.encode(fieldsName)}"
+            th:data-action-fields="${json.encode(actionFields)}"
+            th:data-languages="${json.encode(supportedLangs)}"
+            th:data-selected-language="${session != null and session.lang_id != null ? session.lang_id : 1}"
+            th:data-more-actions="${json.encode(moreActionBarItems != null ? moreActionBarItems : {})}"
+            th:data-has-lang-method="${hasLangMethod}"
+            th:data-cms-modules="${json.encode(moduleInfo)}"
+            th:data-show-add="${showAddButton != null and !showAddButton ? 'false' : 'true'}"
+            th:data-show-search="${showSearch != null and !showSearch ? 'false' : 'true'}"
+            th:data-user-rights="${json.encode(userRights)}"
+            th:data-layout-type="${layout != null ? layout : (session != null and session.layout != null ? session.layout : 'table')}">
+    </action-bar>
+
+    <div th:if="${paginator != null}">
+        <table-view
+                th:data-list="${json.encode(paginator.data)}"
+                th:data-headers="${json.encode(fieldsName)}"
+                th:data-action-fields="${json.encode(actionFields)}"
+                th:data-controller-name="${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)}"
+                th:data-action-as-ajax="${json.encode(actionAsAjax)}"
+                th:data-action-css="${json.encode(actionIconCss)}"
+                th:data-more-action-fields="${json.encode(moreActionFields != null ? moreActionFields : {})}"
+                th:data-user-rights="${json.encode(userRights)}"
+                th:data-make-field-as-link="${json.encode(makeFieldAsLink)}"
+                th:data-show-delete-popup="${showDeletePopup != null and showDeletePopup ? 'true' : 'false'}"
+                th:data-min-results-needed="${minResults != null ? minResults : -1}"
+                th:data-layout-type="${layout != null ? layout : (session != null and session.layout != null ? session.layout : 'table')}"
+                data-no-results-found-text="No results found!">
+        </table-view>
+        <div th:replace="~{views/be/modern/common/pagination :: pagination}"></div>
+    </div>
+
+    <div th:if="${paginator == null}">
+        <div class="bg-white rounded-2xl shadow-xl shadow-red-500/5 border border-red-100 overflow-hidden" role="alert">
+            <div class="px-6 py-4 bg-red-50 border-b border-red-100">
+                <h3 class="text-sm font-black uppercase tracking-widest text-red-800">Error!</h3>
+            </div>
+            <div class="p-8">
+                <p class="text-red-600 font-medium">Data source may be missing. Please verify your configuration.</p>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

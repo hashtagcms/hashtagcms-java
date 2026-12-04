@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Site Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content"
+     th:with="lang=${data != null ? data.lang : null},
+              inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+              labelCls='block text-sm font-medium text-slate-700 mb-1.5'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Site Environment Setting</h3>
+        </div>
+
+        <form th:action="@{/admin/site/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+            <div class="p-8 lg:p-10 space-y-10">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
+                <input type="hidden" name="backURL" th:value="${backURL}" />
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
+
+                <!-- Domain & Identity Section -->
+                <section class="space-y-6">
+                    <div class="flex items-center gap-3">
+                        <i class="fa fa-globe text-blue-500"></i>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-800">Domain &amp; Identity</h4>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="space-y-2">
+                            <label for="lang_title" th:class="${labelCls}">Site Title (Header / Brand Display)</label>
+                            <input type="text" id="lang_title" name="lang_title"
+                                   th:value="${lang != null ? lang.title : (data != null ? data.name : '')}"
+                                   th:class="${inputCls}" required="required" placeholder="Site Header Title" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="name" th:class="${labelCls}">Site Name (Internal Identifier)</label>
+                            <input type="text" id="name" name="name"
+                                   th:value="${data != null ? data.name : ''}"
+                                   th:class="${inputCls}" required="required" placeholder="e.g. My Awesome Site" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="domain" th:class="${labelCls}">Primary Domain</label>
+                            <input type="text" id="domain" name="domain"
+                                   th:value="${data != null ? data.domain : ''}"
+                                   th:class="${inputCls}" required="required" placeholder="localhost or example.com" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="context" th:class="${labelCls}">Routing Context</label>
+                            <input type="text" id="context" name="context"
+                                   th:value="${data != null ? data.context : ''}"
+                                   th:class="${inputCls}" required="required" placeholder="e.g. hashtag-cms or subpath" />
+                            <div class="p-4 bg-blue-50/60 rounded-xl border border-blue-100 text-xs text-blue-700 space-y-2">
+                                <div class="flex items-center gap-2 font-bold text-blue-800">
+                                    <i class="fa fa-info-circle"></i>
+                                    <span>Context Matching Guide</span>
+                                </div>
+                                <p class="text-[11px] leading-relaxed">
+                                    When routing incoming requests, the application resolves which Site definition to use based on the domain and context path.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="favicon" th:class="${labelCls}">Site Favicon (Icon)</label>
+                            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                                <input type="file" id="favicon" name="favicon" accept="image/*"
+                                       class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full" />
+                                <div th:if="${data != null && data.favicon != null && !data.favicon.isEmpty()}" class="flex items-center gap-3">
+                                    <img th:src="@{${data.favicon}}" alt="Favicon" class="h-8 w-8 object-contain border border-slate-200 rounded p-1 bg-white" />
+                                    <span class="text-xs text-slate-500 font-mono" th:text="${data.favicon}"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="under_maintenance" th:class="${labelCls}">Operational Status</label>
+                            <div class="flex items-center gap-4 bg-red-50/50 p-5 rounded-xl border border-red-100">
+                                <input type="hidden" name="under_maintenance" value="0" />
+                                <input type="checkbox" id="under_maintenance" name="under_maintenance" value="1"
+                                       th:checked="${data != null && data.underMaintenance == 1}"
+                                       class="w-6 h-6 rounded border-red-300 text-red-600 focus:ring-red-500" />
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-bold text-red-700">Under Maintenance Mode</span>
+                                    <span class="text-[10px] text-red-600/70 font-medium tracking-tight">Public access will be restricted to a maintenance message</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Default Settings Section (Only when editing existing site) -->
+                <section th:if="${data != null && data.id != null && data.id > 0}" class="pt-10 border-t border-slate-100 space-y-8">
+                    <div class="flex items-center gap-3">
+                        <i class="fa fa-sliders text-emerald-500"></i>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-800">Localization &amp; Defaults</h4>
+                    </div>
+
+                    <div class="space-y-6">
+                        <div class="space-y-2">
+                            <label for="theme_id" th:class="${labelCls}">Default Visual Theme</label>
+                            <select id="theme_id" name="theme_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Theme --</option>
+                                <option th:each="t : ${themes != null ? themes : #lists.emptyList()}"
+                                        th:value="${t.id}"
+                                        th:text="${t.name}"
+                                        th:selected="${data != null && data.themeId != null && data.themeId == t.id}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="category_id" th:class="${labelCls}">Default Home Category</label>
+                            <select id="category_id" name="category_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Category --</option>
+                                <option th:each="c : ${categories != null ? categories : #lists.emptyList()}"
+                                        th:value="${c.id}"
+                                        th:text="${c.linkRewrite != null ? c.linkRewrite : (c.name != null ? c.name : 'Category ' + c.id)}"
+                                        th:selected="${data != null && data.categoryId != null && data.categoryId == c.id}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="platform_id" th:class="${labelCls}">Primary Platform</label>
+                            <select id="platform_id" name="platform_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Platform --</option>
+                                <option th:each="p : ${platforms != null ? platforms : #lists.emptyList()}"
+                                        th:value="${p.id}"
+                                        th:text="${p.name}"
+                                        th:selected="${data != null && data.platformId != null && data.platformId == p.id}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="lang_id" th:class="${labelCls}">System Language</label>
+                            <select id="lang_id" name="lang_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Language --</option>
+                                <option th:each="l : ${languages != null ? languages : #lists.emptyList()}"
+                                        th:value="${l.id}"
+                                        th:text="${l.name}"
+                                        th:selected="${data != null && data.langId != null && data.langId == l.id}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="country_id" th:class="${labelCls}">Regional Country</label>
+                            <select id="country_id" name="country_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Country --</option>
+                                <option th:each="co : ${countries != null ? countries : #lists.emptyList()}"
+                                        th:value="${co.id}"
+                                        th:text="${co.name}"
+                                        th:selected="${data != null && data.countryId != null && data.countryId == co.id}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="currency_id" th:class="${labelCls}">Default Currency</label>
+                            <select id="currency_id" name="currency_id"
+                                    class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                <option value="0">-- Select Currency --</option>
+                                <option th:each="cu : ${currencies != null ? currencies : #lists.emptyList()}"
+                                        th:value="${cu.id}"
+                                        th:text="${cu.name != null ? cu.name + ' (' + cu.sign + ')' : cu.id}"
+                                        th:selected="${data != null && data.currencyId != null && data.currencyId == cu.id}">
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}" class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit" class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i>
+                    Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Page Content Management</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+                                         inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-5xl mx-auto">
+        <!-- Card Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Page Content Management</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
+                  th:text="${data != null and data.contentType != null ? data.contentType : 'page'} + ' Page'">page Page</span>
+        </div>
+
+        <form th:action="@{/admin/page/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+            <div class="p-8 lg:p-12 space-y-16">
+                <!-- Hidden fields -->
+                <input type="hidden" name="id"              th:value="${data != null ? data.id : 0}" />
+                <input type="hidden" name="backURL"         th:value="${backURL}" />
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
+                <input type="hidden" name="site_id"         th:value="${currentUserSite != null ? currentUserSite : 1}" />
+                <input type="hidden" name="lang_id"         th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}" />
+                <input type="hidden" name="content_type"    th:value="${data != null and data.contentType != null ? data.contentType : 'page'}" />
+                <input type="hidden" name="alias"           th:value="${data != null ? data.alias : ''}" />
+                <input type="hidden" name="lang_active_key" th:value="${lang != null ? lang.activeKey : ''}" />
+                <input type="hidden" name="link_navigation" th:value="${data != null ? data.linkNavigation : ''}" />
+
+                <!-- Section 1: Core Identity -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-tag text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Core Identity</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <!-- Name -->
+                        <div>
+                            <label for="lang_name" th:class="${labelCls}">Name</label>
+                            <input type="text" id="lang_name" name="lang_name" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.name : ''}"
+                                   required placeholder="Enter Name" />
+                        </div>
+                        <!-- Title -->
+                        <div>
+                            <label for="lang_title" th:class="${labelCls}">Title</label>
+                            <input type="text" id="lang_title" name="lang_title" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.title : ''}"
+                                   required placeholder="Enter Title" />
+                        </div>
+                        <!-- Link Rewrite -->
+                        <div>
+                            <label for="link_rewrite" th:class="${labelCls}">Link Rewrite (page url)</label>
+                            <input type="text" id="link_rewrite" name="link_rewrite" th:class="${inputCls}"
+                                   th:value="${data != null ? data.linkRewrite : ''}"
+                                   required placeholder="Enter Rewrite" />
+                        </div>
+                        <!-- Content Category -->
+                        <div>
+                            <label for="category_id" th:class="${labelCls}">Content Category</label>
+                            <select id="category_id" name="category_id" th:class="${inputCls}" required>
+                                <option value="">Select Category</option>
+                                <option th:each="cat : ${contentCategories != null ? contentCategories : #lists.emptyList()}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.linkRewrite}"
+                                        th:selected="${data != null and data.categoryId != null and data.categoryId == cat.id}"></option>
+                            </select>
+                            <p class="text-[10px] text-slate-500 mt-2 leading-relaxed">
+                                <i class="fa fa-info-circle mr-1 text-blue-400"></i>
+                                Only categories with <code class="font-mono bg-slate-100 text-pink-500 px-1.5 py-0.5 rounded text-[9px]">{link_rewrite}</code>
+                                or <code class="font-mono bg-slate-100 text-pink-500 px-1.5 py-0.5 rounded text-[9px]">{link_rewrite?}</code>
+                                patterns are available here. Your page URL will be structured as:
+                                <code class="font-mono bg-slate-100 text-blue-500 px-1.5 py-0.5 rounded text-[9px]">{category_link_rewrite}/{this_page_link_rewrite}</code>.
+                            </p>
+                        </div>
+                        <!-- Parent Page/Category -->
+                        <div id="parent_div" class="space-y-2" style="display: none">
+                            <label for="parent_id" th:class="${labelCls}">Parent Page/Category</label>
+                            <select id="parent_id" name="parent_id" th:class="${inputCls}">
+                                <option value="">Select</option>
+                                <option th:each="cat : ${contentCategories != null ? contentCategories : #lists.emptyList()}"
+                                        th:value="${cat.id}"
+                                        th:text="${cat.linkRewrite}"
+                                        th:selected="${data != null and data.parentId != null and data.parentId == cat.id}"></option>
+                            </select>
+                        </div>
+                        <!-- Target Platform -->
+                        <div>
+                            <label for="platform_id" th:class="${labelCls}">Target Platform</label>
+                            <select id="platform_id" name="platform_id" th:class="${inputCls}">
+                                <option value="">Select Platform</option>
+                                <option th:each="plat : ${platforms != null ? platforms : #lists.emptyList()}"
+                                        th:value="${plat.id}"
+                                        th:text="${plat.name}"
+                                        th:selected="${data != null and data.platformId != null and data.platformId == plat.id}"></option>
+                            </select>
+                        </div>
+                        <!-- Menu Group Assignment -->
+                        <div>
+                            <label for="menu_placement" th:class="${labelCls}">Menu Group Assignment</label>
+                            <select id="menu_placement" name="menu_placement" th:class="${inputCls}">
+                                <option value="">Select</option>
+                                <option th:each="mp : ${menuPlacements != null ? menuPlacements : #lists.emptyList()}"
+                                        th:value="${mp}"
+                                        th:text="${mp}"
+                                        th:selected="${data != null and data.menuPlacement == mp}"></option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Rich Content & Media -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-file-text text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Rich Content &amp; Media</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-8" data-collapsible-body>
+                        <!-- Teaser / Abstract -->
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="lang_description" th:class="${labelCls}">Teaser / Abstract (Short Summary)</label>
+                                <label for="raw_source_toggle_desc" class="flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer select-none">
+                                    <input type="checkbox" id="raw_source_toggle_desc" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500/20" />
+                                    <span>Edit as raw source (disable rich text editor)</span>
+                                </label>
+                            </div>
+                            <p id="raw_source_notice_desc" class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2 hidden">
+                                <i class="fa fa-code"></i> Editing raw source &mdash; the rich text editor is disabled so template tokens are not corrupted on save.
+                            </p>
+                            <div class="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                                <textarea id="lang_description" name="lang_description" rows="10" th:class="${inputCls}"
+                                          th:text="${lang != null ? lang.description : ''}"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Full Page Body Content -->
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-3">
+                                <label for="lang_page_content" th:class="${labelCls}">Full Page Body Content</label>
+                                <label for="raw_source_toggle" class="flex items-center gap-2 text-xs font-semibold text-slate-500 cursor-pointer select-none">
+                                    <input type="checkbox" id="raw_source_toggle" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500/20" />
+                                    <span>Edit as raw source (disable rich text editor)</span>
+                                </label>
+                            </div>
+                            <p id="raw_source_notice" class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2 hidden">
+                                <i class="fa fa-code"></i> Editing raw source &mdash; the rich text editor is disabled so template tokens are not corrupted on save.
+                            </p>
+                            <div class="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
+                                <textarea id="lang_page_content" name="lang_page_content" rows="20" th:class="${inputCls}"
+                                          th:text="${lang != null ? lang.pageContent : ''}"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Media Assets -->
+                        <div class="pt-6 border-t border-slate-100 space-y-6">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Media Assets</span>
+                            <div class="space-y-6">
+                                <!-- Attachment -->
+                                <div class="space-y-4">
+                                    <label for="attachment" th:class="${labelCls}">Main Download Attachment</label>
+                                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
+                                        <input type="file" id="attachment" name="attachment" accept="*" class="text-sm text-slate-600" />
+                                        <span th:if="${data != null and data.attachment != null and !#strings.isEmpty(data.attachment)}"
+                                              class="block mt-2 text-xs text-slate-500"
+                                              th:text="'Current: ' + ${data.attachment}"></span>
+                                    </div>
+                                </div>
+                                <!-- Feature Hero Image -->
+                                <div class="space-y-4">
+                                    <label for="img" th:class="${labelCls}">Feature Hero Image</label>
+                                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4 overflow-hidden">
+                                        <input type="file" id="img" name="img" accept="image/*" class="text-sm text-slate-600" />
+                                        <span th:if="${data != null and data.img != null and !#strings.isEmpty(data.img)}"
+                                              class="block mt-2 text-xs text-slate-500"
+                                              th:text="'Current: ' + ${data.img}"></span>
+                                        <div class="relative py-2 text-center text-[10px] text-slate-400 uppercase font-black tracking-[0.2em]">-- OR RELATIVE PATH --</div>
+                                        <input type="text" name="image_path" th:class="${inputCls}" placeholder="Enter Image Path" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: SEO & Configuration -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-google text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">SEO &amp; Configuration</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <!-- Hyperlink Target -->
+                        <div>
+                            <label for="lang_target" th:class="${labelCls}">Hyperlink Target</label>
+                            <select id="lang_target" name="lang_target" th:class="${inputCls}">
+                                <option value=""></option>
+                                <option th:each="tgt : ${targetTypes != null ? targetTypes : #lists.emptyList()}"
+                                        th:value="${tgt}" th:text="${tgt}"
+                                        th:selected="${lang != null and lang.target == tgt}"></option>
+                            </select>
+                        </div>
+                        <!-- Link Relation -->
+                        <div>
+                            <label for="lang_link_relation" th:class="${labelCls}">Link Relationship (Rel)</label>
+                            <select id="lang_link_relation" name="lang_link_relation" th:class="${inputCls}">
+                                <option value=""></option>
+                                <option th:each="rel : ${relationTypes != null ? relationTypes : #lists.emptyList()}"
+                                        th:value="${rel}" th:text="${rel}"
+                                        th:selected="${lang != null and lang.linkRelation == rel}"></option>
+                            </select>
+                        </div>
+                        <!-- Meta Title -->
+                        <div>
+                            <label for="lang_meta_title" th:class="${labelCls}">Meta Title</label>
+                            <input type="text" id="lang_meta_title" name="lang_meta_title" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.metaTitle : ''}" placeholder="Enter Meta Title" />
+                        </div>
+                        <!-- Meta Keywords -->
+                        <div>
+                            <label for="lang_meta_keywords" th:class="${labelCls}">Meta Keywords</label>
+                            <input type="text" id="lang_meta_keywords" name="lang_meta_keywords" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.metaKeywords : ''}" placeholder="Enter Meta Keywords" />
+                        </div>
+                        <!-- Meta Description -->
+                        <div>
+                            <label for="lang_meta_description" th:class="${labelCls}">Meta Description</label>
+                            <textarea id="lang_meta_description" name="lang_meta_description" rows="3" th:class="${inputCls}"
+                                      th:text="${lang != null ? lang.metaDescription : ''}"></textarea>
+                        </div>
+                        <!-- Meta Robots -->
+                        <div>
+                            <label for="lang_meta_robots" th:class="${labelCls}">Meta Robots</label>
+                            <input type="text" id="lang_meta_robots" name="lang_meta_robots" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.metaRobots : ''}" placeholder="Enter Meta Robots" />
+                        </div>
+                        <!-- Canonical URL -->
+                        <div>
+                            <label for="lang_meta_canonical" th:class="${labelCls}">Canonical URL</label>
+                            <input type="text" id="lang_meta_canonical" name="lang_meta_canonical" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.metaCanonical : ''}" placeholder="Enter Meta Canonical" />
+                        </div>
+                        <!-- Code Injections -->
+                        <div class="pt-6 border-t border-slate-100 space-y-6">
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 block">Code Injections</span>
+                            <div class="space-y-6">
+                                <div>
+                                    <label for="header_content" th:class="${labelCls}">Custom Header (scripts/tags)</label>
+                                    <textarea id="header_content" name="header_content" rows="4" th:class="${inputCls}"
+                                              th:text="${data != null ? data.headerContent : ''}"></textarea>
+                                </div>
+                                <div>
+                                    <label for="footer_content" th:class="${labelCls}">Custom Footer (scripts/tags)</label>
+                                    <textarea id="footer_content" name="footer_content" rows="4" th:class="${inputCls}"
+                                              th:text="${data != null ? data.footerContent : ''}"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 4: Governance & Publishing -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-sliders text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Governance &amp; Publishing</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <!-- Author -->
+                        <div>
+                            <label for="author" th:class="${labelCls}">Attributed Author</label>
+                            <input type="text" id="author" name="author" th:class="${inputCls}"
+                                   th:value="${data != null ? data.author : ''}" placeholder="Enter Author" />
+                        </div>
+                        <!-- Content Source -->
+                        <div>
+                            <label for="content_source" th:class="${labelCls}">Information Source / URL</label>
+                            <input type="text" id="content_source" name="content_source" th:class="${inputCls}"
+                                   th:value="${data != null ? data.contentSource : ''}" placeholder="Enter Content Source" />
+                        </div>
+                        <!-- Publish At -->
+                        <div>
+                            <label for="publish_at" th:class="${labelCls}">Scheduled Launch Time</label>
+                            <input type="datetime-local" id="publish_at" name="publish_at" th:class="${inputCls}"
+                                   th:value="${data != null ? data.publishAt : ''}" />
+                        </div>
+                        <!-- Expire At -->
+                        <div>
+                            <label for="expire_at" th:class="${labelCls}">Scheduled Expiration Time</label>
+                            <input type="datetime-local" id="expire_at" name="expire_at" th:class="${inputCls}"
+                                   th:value="${data != null ? data.expireAt : ''}" />
+                        </div>
+                        <!-- Checkboxes -->
+                        <div class="space-y-4 pt-4">
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="enable_comments" value="0" />
+                                <input type="checkbox" id="enable_comments" name="enable_comments" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.enableComments == 1}" />
+                                <label for="enable_comments" class="text-sm font-medium text-slate-700">Enable Engagement (Comments)</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="required_login" value="0" />
+                                <input type="checkbox" id="required_login" name="required_login" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.requiredLogin == 1}" />
+                                <label for="required_login" class="text-sm font-medium text-slate-700">Restrict Accessibility (Requires Login)</label>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <input type="hidden" name="exclude_in_listing" value="0" />
+                                <input type="checkbox" id="exclude_in_listing" name="exclude_in_listing" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.excludeInListing == 1}" />
+                                <label for="exclude_in_listing" class="text-sm font-medium text-slate-700">Hide from Link Listings/Archives</label>
+                            </div>
+                        </div>
+                        <!-- Launch Status -->
+                        <div>
+                            <label for="publish_status" th:class="${labelCls}">Launch Status</label>
+                            <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                <input type="hidden" name="publish_status" value="0" />
+                                <input type="checkbox" id="publish_status" name="publish_status" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data != null and data.publishStatus == 1}" />
+                                <span class="text-xs font-black uppercase text-slate-600">Published</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script th:src="@{/assets/be/modern/js/vendors/tinymce/tinymce.min.js}"></script>
+    <script th:src="@{/assets/be/modern/js/editor.js}"></script>
+    <script>
+        window.addEventListener("load", function () {
+            try {
+                if (typeof EditorHelper !== 'undefined') {
+                    EditorHelper.makeRichEditor("#lang_page_content", { height: 450 });
+                    EditorHelper.makeRichEditor("#lang_description", { height: 300 });
+                }
+
+                function setupRawSourceToggle(toggleId, textareaId, noticeId, editorOpts) {
+                    var toggle = document.getElementById(toggleId);
+                    var textarea = document.getElementById(textareaId);
+                    var notice = document.getElementById(noticeId);
+                    if (!toggle || !textarea) return;
+
+                    toggle.addEventListener("change", function (e) {
+                        if (e.target.checked) {
+                            if (window.tinymce) {
+                                var ed = tinymce.get(textareaId);
+                                if (ed) ed.remove();
+                            }
+                            textarea.style.fontFamily = "ui-monospace, SFMono-Regular, Menlo, monospace";
+                            textarea.style.whiteSpace = "pre";
+                            if (notice) notice.classList.remove("hidden");
+                        } else {
+                            textarea.style.fontFamily = "";
+                            textarea.style.whiteSpace = "";
+                            if (notice) notice.classList.add("hidden");
+                            if (typeof EditorHelper !== 'undefined') {
+                                EditorHelper.makeRichEditor("#" + textareaId, editorOpts || {});
+                            }
+                        }
+                    });
+                }
+
+                setupRawSourceToggle("raw_source_toggle",      "lang_page_content", "raw_source_notice",      { height: 450 });
+                setupRawSourceToggle("raw_source_toggle_desc", "lang_description",  "raw_source_notice_desc", { height: 300 });
+
+                // Auto title / active-key / link-rewrite from Name — handled by the kit.
+                PageManager.init(/*[[${actionPerformed}]]*/ '', /*[[${data != null and data.contentType != null ? data.contentType : 'page'}]]*/ 'page', /*[[${data != null ? data.id : 0}]]*/ 0, {
+                    dependencies: [
+                        {
+                            onChangeId: "lang_name",
+                            shouldUpdate: [
+                                { element: "lang_title", formatter: 'capitalize' },
+                                { element: "lang_active_key", formatter: 'lowercase_clean' },
+                                { element: "link_rewrite", formatter: 'lowercase_clean' }
+                            ]
+                        }
+                    ]
+                });
+            } catch (e) {
+                console.error("Editor error:", e);
+            }
+        });
+    </script>
+</th:block>
+</body>
+</html>

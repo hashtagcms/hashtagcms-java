@@ -1,0 +1,253 @@
+# Frontend Rendering — How a Page Is Built
+
+This document explains, step by step, how the HashtagCMS Java frontend turns a browser
+URL into a fully rendered HTML page. It mirrors the PHP edition's LayoutManager flow:
+resolve the site + category, load the page data (theme → hooks → modules), then compose
+the theme skeleton with each module's rendered view.
+
+> TL;DR: `URL → HomeController → LoadDataProvider (load-data) → ContentResponse → PageRenderer → HTML`
+
+---
+
+## 1. The request enters `HomeController`
+
+All public pages are served by
+[`HomeController`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/controller/HomeController.java):
+
+| Route | Handler | Example |
+|---|---|---|
+| `GET /` | `home()` | the site's home category (`/`) |
+| `GET /{p1}/{*rest}` | `path()` | `/example`, `/en/web/example`, `/hi/web/example`, `/en/web/blog/2026/01/my-post` |
+| `GET /health` | `health()` | liveness check |
+
+Both handlers delegate to the private `renderSegments(segments, …)`.
+
+### URL grammar: `/[lang]/[platform]/<category…>`
+A leading **language** (matched by ISO code) and **platform** (matched by link-rewrite)
+are **optional**, exactly like the PHP edition's `LanguageResolver` → `PlatformResolver`
+pipeline. A single servlet filter —
+[`LangPlatformResolveFilter`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/web/LangPlatformResolveFilter.java),
+registered **before** Spring Security — peels the `/[lang]/[platform]` prefix off every
+request, stashes what it found as request attributes, and presents the **stripped** path to
+Security and MVC via a request wrapper. That single point gives *every* endpoint
+language/platform parity: a POST to `/hi/web/login` is processed by Spring Security as
+`/login`, `/en/web/register` hits the register controller, and `/hi/web/example` routes as
+`/example` — mirroring PHP, where the prefix is resolved globally by middleware.
+`renderSegments` reads the resolved lang/platform from those attributes (falling back to
+peeling the segments itself if the filter was bypassed, e.g. in unit tests). So these all
+resolve to the **same** page:
+
+| URL | lang | platform | category |
+|---|---|---|---|
+| `/example` | default (`en`) | default (`web`) | `example` |
+| `/web/example` | default | `web` | `example` |
+| `/en/example` | `en` | default | `example` |
+| `/en/web/example` | `en` | `web` | `example` |
+| `/hi/web/example` | **`hi`** (Hindi) | `web` | `example` |
+| `/en/web/blog/my-post` | `en` | `web` | `blog/my-post` |
+| `/en/web/blog/2026/01/my-post` | `en` | `web` | `blog/2026/01/my-post` (any depth) |
+
+Query params override URL parts: `?lang=` > URL segment > default (same for `platform`,
+`category`, `site`, `storeId`). `/en` or `/en/web` with no category renders the localized
+**home** page.
+
+The category can be **any depth** (the mapping is `/{p1}/{*rest}`), so deep params like
+`/en/web/blog/2026/01/my-post` keep the full remainder as the category. The first segment
+is regex-constrained to exclude the static-resource roots (`assets`, `webjars`) so those
+requests fall through to the resource handler; admin (`/admin/**`) and API (`/api/**`) own
+their own more-specific prefixes (the filter also skips those roots). Unknown deep paths
+resolve to a graceful **404**.
+
+### Maintaining the prefix on links: `h.path(...)` (PHP `htcms_get_path`)
+When the current request carried a language or platform segment, the template link helper
+**keeps** the resolved `lang/platform` prefix on generated URLs so navigation stays in the
+same language/platform — the Java counterpart of PHP's `htcms_get_path` +
+`LayoutManager::hasLangOrPlatformInUrl()`:
+
+```html
+<a th:href="${h.path('login')}">…</a>   <!-- on /hi/web/example → /ctx/hi/web/login -->
+<a th:href="${h.path('/')}">…</a>        <!-- on /hi/web/example → /ctx/hi/web/        -->
+<a th:href="${h.path('login')}">…</a>   <!-- on /example (no prefix) → /ctx/login       -->
+```
+
+`HomeController` passes `langOrPlatformInUrl` to `PageRenderer.render(...)`, which binds the
+per-render helper to the `lang/platform` prefix (from the resolved page `meta`) via
+`FrontendHelper.withUrlPrefix(...)`. Admin links use **`h.adminPath('dashboard')`** (PHP
+`htcms_admin_path`) instead — always context-relative to the admin base path
+(`cms.admin.prefix`, default `/admin`) and **never** language-prefixed, since the admin app
+owns its own `/admin/**` routes. Static assets (`h.img` / `h.asset`) are never prefixed.
+
+**Server-issued redirects keep the prefix too.** So that a localized flow never drops back to
+the default language, the auth redirects reuse
+[`LangPlatformRedirects`](../hashtagcms-core/src/main/java/hashtag/cms/core/web/LangPlatformRedirects.java)
+(core, reading the filter's request attributes): Spring Security's login **success** (default
+home target — staff still go to the un-prefixed admin panel), login **failure**, and
+**logout** handlers; plus the controller redirects for register, password reset, the
+guest-only bounce, and the **required-login** bounce (which also returns the visitor to the
+original localized URL after sign-in). E.g. a failed login on `/hi/web/login` returns to
+`/hi/web/login`, and logging out from `/hi/web/logout` lands on `/hi/web/`.
+
+## 2. Resolve the request context
+
+`renderCategory` builds a `LoadDataRequest` from (in order of precedence) query params →
+Host-based site resolution → configured defaults:
+
+- **site** — `?site=` → the site whose `domain` matches the request `Host`
+  (`SiteRepository.findByDomain`) → `htcms.fe.site` default. Yields the site **context** string.
+- **platform** — `?platform=` → `htcms.fe.platform` (default `web`).
+- **lang** — `?lang=` → `htcms.fe.lang` (default `en`, an ISO code).
+- **category** — the path segment (`/` for home), overridable via `?category=`.
+- **storeId** — `?storeId=` → `htcms.fe.store-id` (default `1`).
+
+```java
+LoadDataRequest request = LoadDataRequest.builder()
+        .site(site).platform(platform).lang(lang)
+        .category(resolvedCategory).storeId(storeId).build();
+```
+
+### Guest-only pages
+Before loading, `login` and `register` redirect to `/` if the visitor is already
+authenticated (Laravel's `guest` middleware).
+
+## 3. Load the page data via the `LoadDataProvider` SPI
+
+```java
+ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, false);
+```
+
+[`LoadDataProvider`](../hashtagcms-api/src/main/java/hashtag/cms/api/spi/LoadDataProvider.java)
+is a pluggable seam with two shipped implementations:
+
+- **`LocalLoadDataProvider`** (default) — calls the in-process
+  [`LoadDataService`](../hashtagcms-api/src/main/java/hashtag/cms/api/service/LoadDataService.java)
+  directly (same JVM, same DB).
+- **Remote provider** — calls a headless HashtagCMS API over HTTP, so the frontend can
+  run detached from the data tier.
+
+This is the exact same code path the `/api/sites/load-data` endpoint uses, so web pages
+and headless clients always see identical data.
+
+### What `LoadDataService` assembles
+For the resolved site/lang/platform/category it builds a `ContentResponse` whose
+`MetaData` carries everything the page needs:
+
+- **site** info, **language**, **platform**, **default data**, **site props**
+- the resolved **category** (title, SEO meta, `requiredLogin`, …)
+- the category's **theme**, and — crucially — the theme's **hooks**, each populated with
+  its ordered **modules** for this site/category/platform (from the `module_site` pivot).
+
+Results are cached (Redis) per site+lang+platform+category; on a cache miss each module is
+computed by its loader (see §6) and a `ModuleLoadedEvent` / `PageLoadedEvent` is published
+(see §7).
+
+## 4. Required-login guard
+
+After load, if the category has `requiredLogin = 1` and the visitor is not authenticated,
+`HomeController` redirects to `/login?redirect=<intended>` (returned here after sign-in) —
+the Laravel "auth" middleware equivalent. `/profile` is the canonical example.
+
+## 5. Compose the HTML in `PageRenderer`
+
+```java
+return pageRenderer.render(data, extras);
+```
+
+[`PageRenderer`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/render/PageRenderer.java)
+assembles the document:
+
+1. **Skeleton** — start from `theme.skeleton`, the HTML shell containing hook
+   placeholders like `%{cms.hook.HOOK_HEADER}%`.
+2. **Hooks → modules** — for each hook, render its modules (ordered by `position`) and
+   `String.replace` the hook's placeholder with the combined module HTML.
+3. **Head & footer** — wrap with the theme's `headerContent` / `footerContent`; set
+   `<title>` (category meta-title → title → site name) and SEO `<meta>` (description,
+   keywords) from the category; apply the theme `bodyClass`.
+4. **Asset placeholders** — substitute `%{css_path}%`, `%{js_path}%`, `%{img_path}%` with
+   the category theme's asset base (`assets/fe/<theme.directory>`); strip any leftover
+   `%{cms.hook.*}%` / `%{cms.data*}%` markers.
+
+Per-category theming: view folder and assets follow the category theme's `directory`
+(`views/fe/<dir>/…`, `assets/fe/<dir>/…`), falling back to `htcms.fe.theme` /
+`htcms.fe.theme_assets`. Different categories can therefore render from different themes.
+
+### Variables available to every module template
+Each module view is a Thymeleaf template rendered with:
+`data` (module payload), `moduleProps`, `module`, `site`, `lang`, `category`,
+`h` (a theme-aware [`FrontendHelper`](../hashtagcms-frontend/src/main/java/hashtag/cms/frontend/render/FrontendHelper.java)
+for `h.img()`/`h.asset()`), `auth` (`{loggedIn, name, staff}`), plus any request `extras`
+(e.g. `errorMessage`, `redirect`).
+
+### Resilience
+Every module renders inside its own try/catch: a failing module degrades to an HTML
+comment (`<!-- module X failed to render -->`) instead of breaking the page — matching
+PHP's per-module isolation.
+
+## 6. Module types
+
+The module's `dataType` selects a loader
+([`ModuleLoaderService`](../hashtagcms-api/src/main/java/hashtag/cms/api/moduleloaders/ModuleLoaderService.java)
+→ a `ModuleLoader`), and its `viewName` selects the Thymeleaf template:
+
+| `dataType` | Source | Notes |
+|---|---|---|
+| **Static** | `static_module_contents` | payload **is** the content HTML; `viewName = no-view-needed` |
+| **Query** | a SQL query (`data_handler`) | rows passed to the view as `data` |
+| **Service** | an external HTTP GET (`data_handler`) | with a resilience circuit breaker |
+| **QueryService / UrlService / ServiceLater** | service + query hybrids / deferred | external data with DB params or lazy loading |
+| **Custom** | app code | consumer-provided module logic |
+
+## 7. Events (extensibility)
+
+During load the CMS publishes Spring application events host apps can subscribe to with
+`@EventListener` (see [07-extending-hashtagcms.md](07-extending-hashtagcms.md)):
+
+- `ModuleLoadedEvent(module, data)` — after a module is loaded (cache miss)
+- `PageLoadedEvent(data)` — after the page payload is assembled
+- `UserVisitEvent(type, id)` — posted by `/analytics/publish`; the default
+  `RecordUserVisitListener` increments `read_count`
+
+## 8. Forms and actions on frontend pages
+
+Public POST endpoints backing page forms:
+
+| Endpoint | Controller |
+|---|---|
+| `POST /register` | `AuthController` (register + auto-login; login/logout via Spring Security) |
+| `POST /common/contact`, `/common/newsletter` (`/subscribe`, `/configure`) | `FrontendFormController` |
+| `POST /comment/saveComment`, `GET /comment/getComments` | `FrontendFormController` |
+| `POST /profile`, `GET /profile/me` | `ProfileController` |
+| `GET /blog/latest`, `/blog/story/{…}` | `BlogController` |
+| `GET /password/reset`, `POST /password/email`, `GET /password/reset/{token}`, `POST /password/reset` | `PasswordController` |
+| `POST /analytics/publish` | `AnalyticsController` |
+
+## 9. Status codes
+
+- **200** — page rendered.
+- **302** — guest hitting a `requiredLogin` page → `/login?redirect=…`; or an
+  authenticated user hitting `/login` or `/register`.
+- **404** — no category/page exists for the path (`ResourceNotFoundException`).
+- **502** — content existed but could not be assembled (unexpected load/render error).
+
+## 10. Key configuration (`htcms.fe.*`)
+
+| Property | Default | Meaning |
+|---|---|---|
+| `htcms.fe.site` | – | fallback site **context** when Host doesn't match a domain |
+| `htcms.fe.platform` | `web` | default platform link-rewrite |
+| `htcms.fe.lang` | `en` | default language ISO code |
+| `htcms.fe.store-id` | `1` | default store id |
+| `htcms.fe.theme` | `modern` | fallback theme directory (`views/fe/<theme>`) |
+| `htcms.fe.theme_assets` | `assets/fe/modern` | fallback asset base |
+
+See [04-config-reference.md](04-config-reference.md) for the full list.
+
+---
+
+### End-to-end example: `GET /blog`
+1. `HomeController.category("blog")` → build `LoadDataRequest{site, platform=web, lang=en, category=blog}`.
+2. `LoadDataProvider.loadData(...)` → `LoadDataService` resolves the `blog` category + its
+   theme, hooks, and modules → `ContentResponse`.
+3. `blog` is not `requiredLogin`, so no redirect.
+4. `PageRenderer.render(...)` fills the theme skeleton's hook placeholders with each
+   module's rendered view (header, the blog listing module, footer, …).
+5. Response: **200** with the composed HTML.

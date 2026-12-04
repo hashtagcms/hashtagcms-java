@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      lang="en" class="h-full bg-slate-50">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=EDGE; chrome=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="shortcut icon" th:href="@{/assets/be/modern/img/favicon.png}">
+    <meta name="csrf-token" th:content="${_csrf != null ? _csrf.token : ''}">
+    <title layout:fragment="title">HashtagCMS - Admin</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <link href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" th:href="@{/assets/be/modern/css/app.css}"/>
+    <!-- Styling shim for legacy Bootstrap-markup add/edit forms (see admin-forms.css) -->
+    <link rel="stylesheet" th:href="@{/assets/be/modern/css/admin-forms.css}"/>
+
+    <script th:inline="javascript">
+        (function () {
+            // Inline the raw object so Thymeleaf's JS serializer renders the Map as a
+            // real JS object literal. Do NOT json.encode() here: that yields a String,
+            // which escaped inlining re-wraps in quotes, so AdminConfig.get() would read
+            // a string and every admin URL would drop its base_path prefix.
+            const htcmsAdminConfig = /*[[${adminConfig}]]*/ {};
+            const csrf = /*[[${_csrf != null ? _csrf.token : ''}]]*/ '';
+            window.HashtagCms = Object.assign({}, window.HashtagCms, {
+                csrfToken: csrf,
+                adminConfig: htcmsAdminConfig
+            });
+            // Backward-compatible globals used by shared admin components
+            window.hashtagcms = {
+                contextPath: /*[[${basePath}]]*/ '',
+                adminPrefix: /*[[${adminPrefix}]]*/ '/admin',
+                apiPrefix: /*[[${apiPrefix}]]*/ ''
+            };
+            window.APP_URL = window.hashtagcms.contextPath;
+            window.ADMIN_URL = window.hashtagcms.contextPath + window.hashtagcms.adminPrefix;
+            window.ASSETS_URL = window.hashtagcms.contextPath + '/assets/be/modern';
+            window.Laravel = Object.assign({}, window.Laravel, {
+                csrfToken: csrf,
+                adminConfig: htcmsAdminConfig,
+                htcmsAdminConfig: function (key) {
+                    return (window.Laravel.adminConfig && window.Laravel.adminConfig[key]) ? window.Laravel.adminConfig[key] : null;
+                }
+            });
+        })();
+    </script>
+    <th:block layout:fragment="links"></th:block>
+    <th:block layout:fragment="styles"></th:block>
+</head>
+
+<body class="h-full overflow-hidden antialiased text-slate-900">
+
+<div id="app" class="flex flex-col h-screen overflow-hidden">
+
+    <!-- Header / Topbar -->
+    <header class="shrink-0 z-30">
+        <div th:replace="~{views/be/modern/common/topbar :: topbar}">Topbar</div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden relative">
+
+        <!-- Sidebar -->
+        <aside class="h-full bg-[#0F172A] text-white shrink-0 transition-all duration-300 js_left_panel ease-in-out border-r border-slate-200 overflow-hidden">
+            <div th:replace="~{views/be/modern/common/sidebar :: sidebar}">Sidebar</div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="flex-1 overflow-y-auto bg-slate-50 relative custom-scrollbar">
+            <div class="p-8 pb-24">
+                <div layout:fragment="content">Content Placeholder</div>
+            </div>
+        </main>
+    </div>
+
+    <div th:replace="~{views/be/modern/common/footer :: footer}">Footer</div>
+    <div th:replace="~{views/be/modern/common/components :: components}">Components</div>
+</div>
+
+<form id="logout-form" th:action="@{/logout}" method="POST" class="hidden">
+    <input type="hidden" th:name="${_csrf != null ? _csrf.parameterName : '_csrf'}" th:value="${_csrf != null ? _csrf.token : ''}"/>
+</form>
+
+<script type="text/javascript" th:src="@{/assets/be/modern/js/app.js}"></script>
+<th:block layout:fragment="scripts"></th:block>
+</body>
+</html>

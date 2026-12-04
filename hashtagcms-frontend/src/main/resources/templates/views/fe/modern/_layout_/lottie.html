@@ -1,0 +1,30 @@
+<th:block xmlns:th="http://www.thymeleaf.org">
+<script>
+    let LottieHandler = {
+        hideOnComplete: function (lottieRef, lottieObj) {
+            if (lottieObj && lottieObj.lottieHideOnComplete === true) {
+                let el = document.getElementById(lottieRef);
+                if (el) {
+                    el.addEventListener('frame', function(frame) {
+                        if (Math.round(frame.detail.seeker) === 100) {
+                            frame.target.remove();
+                        }
+                    });
+                }
+            }
+        }
+    };
+</script>
+<th:block th:if="${festival != null and festival.lottie != null}">
+    <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
+    <dotlottie-player th:id="'lottiePlayer_' + ${festival.id}"
+                      th:src="${h != null ? h.media(festival.lottie) : festival.lottie}"
+                      autoplay loop style="width: 100%; height: 100%;">
+    </dotlottie-player>
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        LottieHandler.hideOnComplete(/*[['lottiePlayer_' + ${festival.id}]]*/ '', /*[[${festival}]]*/ {});
+        /*]]>*/
+    </script>
+</th:block>
+</th:block>

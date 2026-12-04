@@ -1,0 +1,132 @@
+name: Release & Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Target release version (e.g. 1.0.0). If omitted on a tag push, the tag name (without "v") is used.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run (build and sign without uploading to repo)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    name: Build, Sign & Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set Release Version
+        run: |
+          TARGET_VERSION="${{ inputs.version }}"
+          if [ -z "$TARGET_VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TARGET_VERSION="${GITHUB_REF#refs/tags/v}"
+          fi
+
+          if [ -n "$TARGET_VERSION" ]; then
+            echo "Setting reactor POM versions to: ${TARGET_VERSION}"
+            mvn -B versions:set -DnewVersion="${TARGET_VERSION}" -DgenerateBackupPoms=false
+          else
+            echo "No explicit version or tag specified. Keeping existing POM version."
+          fi
+
+      - name: Configure Maven settings.xml
+        run: |
+          mkdir -p ~/.m2
+          cat << 'SETTINGS_EOF' > ~/.m2/settings.xml
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
+                                        https://maven.apache.org/xsd/settings-1.0.0.xsd">
+            <servers>
+              <!-- GitHub Packages (Default Enterprise Registry) -->
+              <server>
+                <id>hashtagcms-releases</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+              <server>
+                <id>hashtagcms-snapshots</id>
+                <username>${env.GITHUB_ACTOR}</username>
+                <password>${env.GITHUB_TOKEN}</password>
+              </server>
+
+              <!-- Maven Central / Sonatype (Opt-in via GTM strategy) -->
+              <server>
+                <id>central</id>
+                <username>${env.OSSRH_USERNAME}</username>
+                <password>${env.OSSRH_PASSWORD}</password>
+              </server>
+              <server>
+                <id>ossrh</id>
+                <username>${env.OSSRH_USERNAME}</username>
+                <password>${env.OSSRH_PASSWORD}</password>
+              </server>
+            </servers>
+          </settings>
+          SETTINGS_EOF
+
+      - name: Import GPG Key
+        if: "${{ !inputs.dry_run && secrets.GPG_PRIVATE_KEY != '' }}"
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Build, Sign and Deploy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
+          OSSRH_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ inputs.dry_run }}" = "true" ] || [ -z "${{ secrets.GPG_PRIVATE_KEY }}" ]; then
+            echo "Skipping GPG signing (no GPG key provided or dry-run)"
+            EXTRA_ARGS="-Dgpg.skip=true"
+          else
+            EXTRA_ARGS="-Dgpg.passphrase=${{ secrets.GPG_PASSPHRASE }}"
+          fi
+
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Performing Dry Run (verify only)..."
+            mvn -B clean verify -Prelease $EXTRA_ARGS
+          else
+            echo "Deploying release artifacts..."
+            mvn -B clean deploy -Prelease -DskipTests $EXTRA_ARGS
+          fi
+
+      - name: Create GitHub Release
+        if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "HashtagCMS Java Enterprise Edition ${{ github.ref_name }}"
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            hashtagcms-app/target/hashtagcms-app-*.jar

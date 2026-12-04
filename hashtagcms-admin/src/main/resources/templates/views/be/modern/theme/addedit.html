@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Theme Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Theme Configuration</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Theme Engine</span>
+        </div>
+
+        <form th:action="@{/admin/theme/save}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+                <input type="hidden" name="site_id" th:value="${currentUserSite != null ? currentUserSite : 1}"/>
+
+                <!-- Section 1: Identity -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-palette text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Identity</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="name" th:class="${labelCls}">Theme Display Name <span class="text-red-500">*</span></label>
+                            <input type="text" id="name" name="name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.name : ''}" required placeholder="e.g. Modern Blue"/>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="alias" th:class="${labelCls}">Alias <span class="text-red-500">*</span></label>
+                                <input type="text" id="alias" name="alias" th:class="${inputCls}"
+                                       th:value="${data != null ? data.alias : ''}" required placeholder="e.g. modern_blue"/>
+                            </div>
+                            <div>
+                                <label for="directory" th:class="${labelCls}">Template Directory <span class="text-red-500">*</span></label>
+                                <input type="text" id="directory" name="directory" th:class="${inputCls}"
+                                       th:value="${data != null ? data.directory : ''}" required placeholder="e.g. fe/modern"/>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="body_class" th:class="${labelCls}">Default Body CSS Classes</label>
+                            <input type="text" id="body_class" name="body_class" th:class="${inputCls}"
+                                   th:value="${data != null ? data.bodyClass : ''}" placeholder="e.g. theme-modern dark-mode"/>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Layout Skeleton -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-code text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Layout Skeleton</h4>
+                    </div>
+                    <div class="p-6 space-y-4">
+                        <!-- Developer Cheat Sheet -->
+                        <div class="cheat-sheet-container bg-blue-50/30 hover:bg-blue-50/60 rounded-xl p-3 border border-blue-100/40 hover:border-blue-200/60 transition-all duration-300 cursor-help">
+                            <h5 class="text-[10px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-2">
+                                <i class="fa fa-info-circle"></i>
+                                Developer Cheat Sheet
+                                <span class="text-[9px] font-medium lowercase tracking-normal text-slate-300 ml-auto">Hover to show placeholders</span>
+                            </h5>
+                            <div class="cheat-sheet-content pt-3 mt-3 border-t border-blue-100/30">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <p class="text-[9px] font-bold text-slate-500 uppercase mb-1.5">Structure</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold" title="Inject Hook">%{cms.hook.ALIAS}%</code>
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold" title="Embed Module">%{cms.module.ALIAS}%</code>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <p class="text-[9px] font-bold text-slate-500 uppercase mb-1.5">Assets</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{css_path}%</code>
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{js_path}%</code>
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{image_path}%</code>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="skeleton" th:class="${labelCls}">HTML Skeleton / Layout <span class="text-red-500">*</span></label>
+                            <p class="text-[11px] text-slate-400 mb-2 italic">Main layout structure used by all pages with this theme</p>
+                            <textarea id="skeleton" name="skeleton" rows="12" th:class="${inputCls}"
+                                      required placeholder="&lt;div id=&quot;app&quot;&gt;&#10;  &lt;div&gt;%{cms.hook.HOOK_HEADER}%&lt;/div&gt;&#10;  &lt;main&gt;%{cms.hook.HOOK_ONE_COLUMN}%&lt;/main&gt;&#10;  &lt;div&gt;%{cms.hook.HOOK_FOOTER}%&lt;/div&gt;&#10;&lt;/div&gt;"
+                                      th:text="${data != null ? data.skeleton : ''}"></textarea>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: Header/Footer Injection -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-violet-100 text-violet-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-inject text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Header / Footer Injection</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="header_content" th:class="${labelCls}">Global Header Injection</label>
+                            <textarea id="header_content" name="header_content" rows="6" th:class="${inputCls}"
+                                      placeholder='&lt;link rel="stylesheet" href="%{css_path}%/app.css" /&gt;'
+                                      th:text="${data != null ? data.headerContent : ''}"></textarea>
+                            <p class="mt-1 text-[11px] text-slate-400">Injected into &lt;head&gt; on every page</p>
+                        </div>
+                        <div>
+                            <label for="footer_content" th:class="${labelCls}">Global Footer Injection</label>
+                            <textarea id="footer_content" name="footer_content" rows="6" th:class="${inputCls}"
+                                      placeholder='&lt;script src="%{js_path}%/app.js"&gt;&lt;/script&gt;'
+                                      th:text="${data != null ? data.footerContent : ''}"></textarea>
+                            <p class="mt-1 text-[11px] text-slate-400">Injected before &lt;/body&gt; on every page</p>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <style>
+        .cheat-sheet-content { display: none; }
+        .cheat-sheet-container:hover .cheat-sheet-content { display: block; }
+    </style>
+</th:block>
+</body>
+</html>

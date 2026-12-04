@@ -1,0 +1,318 @@
+package hashtag.cms.admin.controller;
+
+import hashtag.cms.admin.baseoperations.UserOperations;
+import hashtag.cms.admin.service.ViewRenderer;
+import hashtag.cms.common.web.HashtagAdminController;
+import hashtag.cms.core.model.Category;
+import hashtag.cms.core.model.Hook;
+import hashtag.cms.core.model.Site;
+import hashtag.cms.core.model.Theme;
+import hashtag.cms.core.repo.jparepos.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+
+/**
+ * Default {@code /homepage} admin controller.
+ * Manages Page Manager: layout hooks, category module positioning, cloning, and flushing.
+ */
+@HashtagAdminController
+@RequestMapping("/homepage")
+public class HomepageController {
+
+    private final SiteRepository siteRepository;
+    private final CategoryRepository categoryRepository;
+    private final ThemeRepository themeRepository;
+    private final ModuleRepository moduleRepository;
+    private final PlatformRepository platformRepository;
+    private final HookRepository hookRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final ViewRenderer viewRenderer;
+    private final UserOperations userOperations;
+
+    public HomepageController(SiteRepository siteRepository,
+                              CategoryRepository categoryRepository,
+                              ThemeRepository themeRepository,
+                              ModuleRepository moduleRepository,
+                              PlatformRepository platformRepository,
+                              ViewRenderer viewRenderer) {
+        this(siteRepository, categoryRepository, themeRepository, moduleRepository, platformRepository, null, null, viewRenderer, null);
+    }
+
+    @Autowired
+    public HomepageController(SiteRepository siteRepository,
+                              CategoryRepository categoryRepository,
+                              ThemeRepository themeRepository,
+                              ModuleRepository moduleRepository,
+                              PlatformRepository platformRepository,
+                              HookRepository hookRepository,
+                              JdbcTemplate jdbcTemplate,
+                              ViewRenderer viewRenderer,
+                              UserOperations userOperations) {
+        this.siteRepository = siteRepository;
+        this.categoryRepository = categoryRepository;
+        this.themeRepository = themeRepository;
+        this.moduleRepository = moduleRepository;
+        this.platformRepository = platformRepository;
+        this.hookRepository = hookRepository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.viewRenderer = viewRenderer;
+        this.userOperations = userOperations;
+    }
+
+    public String index(Model model) {
+        return index(null, null, null, null, model);
+    }
+
+    @GetMapping({"", "/"})
+    public String index(@RequestParam(value = "site_id", required = false) Long siteId,
+                        @RequestParam(value = "category_id", required = false) Long categoryId,
+                        @RequestParam(value = "platform_id", required = false) Long platformId,
+                        @RequestParam(value = "microsite_id", required = false) Long micrositeId,
+                        Model model) {
+        return renderUi(siteId, categoryId, platformId, micrositeId, model);
+    }
+
+    @GetMapping("/ui")
+    public String ui(@RequestParam(value = "site_id", required = false) Long siteId,
+                     @RequestParam(value = "category_id", required = false) Long categoryId,
+                     @RequestParam(value = "platform_id", required = false) Long platformId,
+                     @RequestParam(value = "microsite_id", required = false) Long micrositeId,
+                     Model model) {
+        return renderUi(siteId, categoryId, platformId, micrositeId, model);
+    }
+
+    private String renderUi(Long siteIdParam, Long categoryIdParam, Long platformIdParam, Long micrositeIdParam, Model model) {
+        Long activeSiteId = viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L;
+        Long siteId = (siteIdParam != null && siteIdParam > 0) ? siteIdParam : activeSiteId;
+        Site site = (siteRepository != null && siteId != null) ? siteRepository.findById(siteId).orElse(null) : null;
+
+        Long platformId = (platformIdParam != null && platformIdParam > 0)
+                ? platformIdParam
+                : (site != null && site.getPlatformId() != null ? site.getPlatformId() : 1L);
+
+        Long categoryId = (categoryIdParam != null && categoryIdParam > 0)
+                ? categoryIdParam
+                : (site != null && site.getCategoryId() != null ? site.getCategoryId() : 1L);
+
+        Long micrositeId = (micrositeIdParam != null) ? micrositeIdParam : 0L;
+
+        Map<String, Object> viewData = new HashMap<>();
+        viewData.put("siteId", siteId);
+        viewData.put("site_id", siteId);
+        viewData.put("micrositeId", micrositeId);
+        viewData.put("microsite_id", micrositeId);
+        viewData.put("platformId", platformId);
+        viewData.put("platform_id", platformId);
+        viewData.put("categoryId", categoryId);
+        viewData.put("category_id", categoryId);
+        viewData.put("siteInfo", site);
+
+        if (site != null) {
+            if (categoryRepository != null && categoryId != null) {
+                categoryRepository.findById(categoryId).ifPresent(cat -> viewData.put("categoryInfo", cat));
+            }
+
+            Theme theme = null;
+            if (jdbcTemplate != null) {
+                try {
+                    List<Long> themeIds = jdbcTemplate.query(
+                            "SELECT theme_id FROM category_site WHERE site_id = ? AND category_id = ? AND platform_id = ? AND theme_id IS NOT NULL AND theme_id > 0 LIMIT 1",
+                            (rs, rowNum) -> rs.getLong("theme_id"),
+                            siteId, categoryId, platformId
+                    );
+                    if (!themeIds.isEmpty() && themeRepository != null) {
+                        theme = themeRepository.findById(themeIds.get(0)).orElse(null);
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            if (theme == null && site.getThemeId() != null && themeRepository != null) {
+                theme = themeRepository.findById(site.getThemeId()).orElse(null);
+            }
+            if (theme != null) {
+                viewData.put("themeInfo", theme);
+            }
+        }
+
+        // Category modules for page-manager
+        List<Map<String, Object>> categoryModules = Collections.emptyList();
+        if (jdbcTemplate != null) {
+            try {
+                categoryModules = jdbcTemplate.queryForList(
+                        "SELECT site_id, platform_id, category_id, hook_id, module_id, position, publish_status FROM module_site WHERE site_id = ? AND category_id = ? AND platform_id = ? ORDER BY position ASC",
+                        siteId, categoryId, platformId
+                );
+            } catch (Exception ignored) {}
+        }
+        viewData.put("categoryModules", categoryModules);
+
+        // Hooks for page-manager
+        List<Hook> hooks = Collections.emptyList();
+        if (hookRepository != null && siteId != null) {
+            hooks = hookRepository.findAllBySiteId(siteId);
+            if (hooks == null || hooks.isEmpty()) {
+                hooks = hookRepository.findAll();
+            }
+        }
+        viewData.put("hookInfo", hooks);
+
+        // Categories dropdown for site
+        List<Map<String, Object>> categories = Collections.emptyList();
+        if (jdbcTemplate != null && siteId != null) {
+            try {
+                categories = jdbcTemplate.queryForList(
+                        "SELECT c.id, c.id as category_id, COALESCE(cl.name, c.link_rewrite) as name, c.link_rewrite FROM categories c LEFT JOIN category_langs cl ON c.id = cl.category_id AND cl.lang_id = 1 WHERE c.site_id = ? AND c.deleted_at IS NULL ORDER BY c.id ASC",
+                        siteId
+                );
+            } catch (Exception ignored) {}
+        }
+        viewData.put("categories", categories);
+
+        // Platforms/modules are site-scoped (PHP: $siteInfo->platform via platform_site
+        // pivot, and Module::where('site_id', $site_id)), not the full tables.
+        List<?> sitePlatforms = (platformRepository != null && siteId != null)
+                ? platformRepository.findAllBySiteId(siteId) : Collections.emptyList();
+        List<?> siteModules = (moduleRepository != null && siteId != null)
+                ? moduleRepository.findAllBySiteId(siteId) : Collections.emptyList();
+        viewData.put("platforms", sitePlatforms);
+        viewData.put("microsites", Collections.emptyList());
+        viewData.put("allModules", siteModules);
+        viewData.put("allPlatforms", sitePlatforms);
+        viewData.put("allSites", siteRepository != null ? siteRepository.findAll() : Collections.emptyList());
+        boolean isSuperAdmin = userOperations != null && userOperations.isSuperAdmin();
+        Set<String> rights = isSuperAdmin
+                ? Set.of("read", "edit", "delete", "publish", "add")
+                : (userOperations != null ? userOperations.getUserRights() : Set.of("read"));
+        viewData.put("userRights", rights);
+        viewData.put("isModuleReadonly", false);
+        viewData.put("controllerName", "homepage");
+        viewData.put("activeController", "homepage");
+        viewData.put("moduleName", "Page Manager");
+
+        return viewRenderer.render(viewRenderer.view("homepage/index"), viewData, model);
+    }
+
+    @PostMapping("/saveSettings")
+    @ResponseBody
+    public ResponseEntity<?> saveSettings(@RequestBody Map<String, Object> payload) {
+        if (jdbcTemplate == null) return ResponseEntity.ok(Map.of("isSaved", true));
+        try {
+            Map<String, Object> where = (Map<String, Object>) payload.get("where");
+            List<Map<String, Object>> data = (List<Map<String, Object>>) payload.get("data");
+
+            long siteId = Long.parseLong(where.get("site_id").toString());
+            long platformId = Long.parseLong(where.get("platform_id").toString());
+            long categoryId = Long.parseLong(where.get("category_id").toString());
+            long micrositeId = where.get("microsite_id") != null ? Long.parseLong(where.get("microsite_id").toString()) : 0L;
+            Long userId = userOperations != null ? userOperations.getUserId() : 1L;
+
+            // Delete old settings for this context
+            jdbcTemplate.update(
+                    "DELETE FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ? AND (microsite_id = ? OR microsite_id IS NULL OR ? = 0)",
+                    siteId, platformId, categoryId, micrositeId, micrositeId
+            );
+
+            // Insert new module positioning
+            if (data != null) {
+                for (Map<String, Object> hookGroup : data) {
+                    Object hookIdObj = hookGroup.get("hook_id");
+                    if (hookIdObj == null) continue;
+                    long hookId = Long.parseLong(hookIdObj.toString());
+                    List<Map<String, Object>> modules = (List<Map<String, Object>>) hookGroup.get("modules");
+                    if (modules != null) {
+                        for (Map<String, Object> m : modules) {
+                            Object modIdObj = m.get("module_id");
+                            if (modIdObj == null) modIdObj = m.get("id");
+                            if (modIdObj == null) continue;
+                            long moduleId = Long.parseLong(modIdObj.toString());
+                            int position = m.get("position") != null ? Integer.parseInt(m.get("position").toString()) : 1;
+
+                            jdbcTemplate.update(
+                                    "INSERT INTO module_site (site_id, platform_id, category_id, hook_id, module_id, position, publish_status, insert_by, update_by, approved_by, microsite_id, created_at, updated_at) " +
+                                    "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, NOW(), NOW())",
+                                    siteId, platformId, categoryId, hookId, moduleId, position, userId, userId, userId, micrositeId
+                            );
+                        }
+                    }
+                }
+            }
+            return ResponseEntity.ok(Map.of("isSaved", true));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("isSaved", false, "error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/removeModules")
+    @ResponseBody
+    public ResponseEntity<?> removeModules(@RequestBody Map<String, Object> payload) {
+        if (jdbcTemplate == null) return ResponseEntity.ok(Map.of("isSaved", true));
+        try {
+            Map<String, Object> where = (Map<String, Object>) payload.get("where");
+            boolean applicableForAllPlatforms = Boolean.TRUE.equals(payload.get("applicableForAllPlatforms"));
+            if (where != null) {
+                StringBuilder sql = new StringBuilder("DELETE FROM module_site WHERE 1=1");
+                List<Object> params = new ArrayList<>();
+                for (Map.Entry<String, Object> entry : where.entrySet()) {
+                    String key = entry.getKey();
+                    if (applicableForAllPlatforms && "platform_id".equals(key)) continue;
+                    sql.append(" AND ").append(key).append(" = ?");
+                    params.add(entry.getValue());
+                }
+                jdbcTemplate.update(sql.toString(), params.toArray());
+            }
+            return ResponseEntity.ok(Map.of("isSaved", true));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("isSaved", false, "error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/copyData")
+    @ResponseBody
+    public ResponseEntity<?> copyData(@RequestBody Map<String, Object> payload) {
+        if (jdbcTemplate == null) return ResponseEntity.ok(Map.of("success", true));
+        try {
+            Map<String, Object> fromData = (Map<String, Object>) payload.get("fromData");
+            Map<String, Object> toData = (Map<String, Object>) payload.get("toData");
+
+            long fromSiteId = Long.parseLong(fromData.get("site_id").toString());
+            long fromPlatformId = Long.parseLong(fromData.get("platform_id").toString());
+            long fromCategoryId = Long.parseLong(fromData.get("category_id").toString());
+
+            long toSiteId = Long.parseLong(toData.get("site_id").toString());
+            long toPlatformId = Long.parseLong(toData.get("platform_id").toString());
+            long toCategoryId = Long.parseLong(toData.get("category_id").toString());
+            Long userId = userOperations != null ? userOperations.getUserId() : 1L;
+
+            // Fetch source modules
+            List<Map<String, Object>> sourceModules = jdbcTemplate.queryForList(
+                    "SELECT * FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ?",
+                    fromSiteId, fromPlatformId, fromCategoryId
+            );
+
+            // Delete target existing
+            jdbcTemplate.update(
+                    "DELETE FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ?",
+                    toSiteId, toPlatformId, toCategoryId
+            );
+
+            // Insert copied
+            for (Map<String, Object> row : sourceModules) {
+                jdbcTemplate.update(
+                        "INSERT INTO module_site (site_id, platform_id, category_id, hook_id, module_id, position, publish_status, insert_by, update_by, approved_by, microsite_id, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())",
+                        toSiteId, toPlatformId, toCategoryId, row.get("hook_id"), row.get("module_id"),
+                        row.get("position"), row.get("publish_status"), userId, userId, userId, row.get("microsite_id")
+                );
+            }
+
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", e.getMessage()));
+        }
+    }
+}

@@ -1,0 +1,25 @@
+<div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-slate-50 min-h-screen">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="max-w-5xl mx-auto">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-16">
+                <div class="lg:col-span-4 space-y-10">
+                    <div>
+                        <p class="uppercase tracking-[0.1em] text-blue-600 text-[11px] font-bold mb-4" th:text="${h.trans('hashtagcms::messages.user_account','User account')}">User account</p>
+                        <h1 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.user_profile','User Profile')}">User Profile</h1>
+                        <p class="text-lg text-slate-500 leading-relaxed font-normal mb-8" th:text="${h.trans('hashtagcms::messages.profile_manage_desc','Manage your personal details and account preferences.')}">Manage your personal details and account preferences.</p>
+                    </div>
+                </div>
+                <div class="lg:col-span-8">
+                    <div class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">
+                        <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-slate-100 text-slate-300"><i class="fa fa-lock text-2xl"></i></div>
+                        <h2 class="text-xl font-bold text-slate-900 tracking-tight"
+                            th:utext="${#strings.replace(h.trans('hashtagcms::messages.login_to_view_profile','You need to :login to view your profile.'),':login','&lt;a href=&quot;' + h.path('login') + '&quot; class=&quot;text-blue-600 font-bold hover:underline&quot;&gt;' + h.trans('hashtagcms::links.login','Login') + '&lt;/a&gt;')}">
+                            You need to <a th:href="${h.path('login')}" class="text-blue-600 font-bold hover:underline">login</a> to view your profile.
+                        </h2>
+                        <p class="text-slate-500 mt-2 text-sm" th:text="${h.trans('hashtagcms::messages.access_restricted','Access restricted.')}">Access restricted.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

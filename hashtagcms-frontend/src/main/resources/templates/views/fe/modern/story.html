@@ -1,0 +1,32 @@
+<div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-slate-50 min-h-screen">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="max-w-3xl mx-auto">
+            <th:block th:if="${data != null and !data.isEmpty()}" th:with="row=${data[0]}">
+                <article class="modern-card bg-white border-slate-100 shadow-sm mb-12 overflow-hidden">
+                    <div class="p-10 lg:p-16 border-b border-slate-50">
+                        <p class="uppercase tracking-[0.2em] text-blue-600 text-[10px] font-bold mb-4" th:text="${h.trans('hashtagcms::messages.article','Article')}">Article</p>
+                        <h1 class="text-3xl lg:text-5xl font-bold text-slate-900 leading-tight mb-8 tracking-tight"
+                            th:text="${category != null ? category.name : 'Story'}">Title</h1>
+                        <div class="flex items-center gap-6 text-slate-400 text-sm font-medium">
+                            <span class="flex items-center gap-2"><i class="fa fa-calendar-o"></i>
+                                <span th:text="${row['created_at']}">date</span></span>
+                            <span class="flex items-center gap-2" th:if="${row['author'] != null and !#strings.isEmpty(row['author'])}">
+                                <i class="fa fa-user-circle-o"></i><span th:text="${row['author']}">author</span></span>
+                        </div>
+                    </div>
+                    <div class="p-10 lg:p-16">
+                        <div class="prose prose-slate max-w-none text-slate-600 leading-relaxed"
+                             th:utext="${row['page_content']}">Content</div>
+                    </div>
+                </article>
+            </th:block>
+            <div th:unless="${data != null and !data.isEmpty()}"
+                 class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">
+                <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-slate-100 text-slate-300"><i class="fa fa-search text-2xl"></i></div>
+                <h2 class="text-xl font-bold text-slate-900 tracking-tight" th:text="${h.trans('hashtagcms::messages.content_not_found','Content not found')}">Content not found</h2>
+                <p class="text-slate-500 mt-2 text-sm" th:text="${h.trans('hashtagcms::messages.content_not_found_desc','The content you are looking for is not available.')}">The content you are looking for is not available.</p>
+                <div class="mt-8"><a th:href="${h.path('/')}" class="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors" th:text="${h.trans('hashtagcms::messages.return_home','Return home')}">Return home</a></div>
+            </div>
+        </div>
+    </div>
+</div>

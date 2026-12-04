@@ -1,0 +1,7 @@
+HashtagCMS Java
+Copyright (c) HashtagCMS <hashtagcms.org@gmail.com>
+
+This product is a Java/Spring Boot port of HashtagCMS (https://hashtagcms.org),
+originally built on PHP/Laravel and distributed there under the MIT License.
+
+This port is licensed under the Apache License, Version 2.0 (see LICENSE).

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Site Settings Copier</title>
+</head>
+
+<body>
+    <div layout:fragment="content">
+        <title-bar th:attr="data-title=${title != null ? title : 'Site Settings Copier'},
+                       data-back-url=${backURL}" data-show-copy="false" data-show-paste="false">
+        </title-bar>
+
+        <div class="space-y-6">
+            <div th:replace="~{views/be/modern/site/tabs :: tabs}"></div>
+
+            <div class="mt-8">
+                <site-wise-copier th:attr="data-all-sites=${allData != null && allData['data'] != null && allData['data']['allSites'] != null ? json.encode(allData['data']['allSites']) : '[]'},
+                             data-site-data=${selectedData != null ? json.encode(selectedData) : '[]'},
+                             data-all-data='[]',
+                             data-message=${allData != null && allData['message'] != null ? allData['message'] : ''},
+                             data-current-key=${activeTab},
+                             data-site-id=${siteInfo != null ? siteInfo.id : 1}">
+                </site-wise-copier>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

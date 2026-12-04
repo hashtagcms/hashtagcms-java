@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Festival Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-4xl mx-auto">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Festival Configuration</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Interactive Elements</span>
+        </div>
+
+        <form th:action="@{/admin/festival/save}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+                <input type="hidden" name="site_id" th:value="${currentUserSite != null ? currentUserSite : 1}"/>
+
+                <!-- Section 1: General Properties -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-amber-100 text-amber-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-star text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">General Properties</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="name" th:class="${labelCls}">Festival Name</label>
+                            <input type="text" id="name" name="name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.name : ''}" required placeholder="Enter Festival Name"/>
+                        </div>
+                        <div>
+                            <label for="body_css" th:class="${labelCls}">Body CSS Class</label>
+                            <input type="text" id="body_css" name="body_css" th:class="${inputCls}"
+                                   th:value="${data != null ? data.bodyCss : ''}" placeholder="Enter Body CSS class"/>
+                        </div>
+                        <div>
+                            <label for="image" th:class="${labelCls}">Background Image</label>
+                            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <input type="file" id="image" name="image" accept="image/*"
+                                       class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full"/>
+                                <div th:if="${data != null and data.image != null and !#strings.isEmpty(data.image)}" class="mt-2">
+                                    <span class="text-[10px] text-slate-500 font-medium" th:text="'Current: ' + ${data.image}"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="lottie" th:class="${labelCls}">Lottie Animation JSON</label>
+                            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                                <input type="file" id="lottie" name="lottie" accept=".json"
+                                       class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full"/>
+                                <div th:if="${data != null and data.lottie != null and !#strings.isEmpty(data.lottie)}" class="mt-2">
+                                    <span class="text-[10px] text-slate-500 font-medium" th:text="'Current: ' + ${data.lottie}"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: Lottie Properties & Alignment -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-sliders text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Lottie Properties &amp; Alignment</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="width" th:class="${labelCls}">Width</label>
+                                <input type="text" id="width" name="width" th:class="${inputCls}"
+                                       th:value="${data != null and data.width != null ? data.width : '100%'}" placeholder="e.g. 100% or 300px"/>
+                            </div>
+                            <div>
+                                <label for="height" th:class="${labelCls}">Height</label>
+                                <input type="text" id="height" name="height" th:class="${inputCls}"
+                                       th:value="${data != null and data.height != null ? data.height : '100%'}" placeholder="e.g. 100% or 300px"/>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="top" th:class="${labelCls}">Top (px/%)</label>
+                                <input type="text" id="top" name="top" th:class="${inputCls}"
+                                       th:value="${data != null and data.top != null ? data.top : '0'}" placeholder="e.g. 0 or 10px"/>
+                            </div>
+                            <div>
+                                <label for="left" th:class="${labelCls}">Left (px/%)</label>
+                                <input type="text" id="left" name="left" th:class="${inputCls}"
+                                       th:value="${data != null and data.left != null ? data.left : '0'}" placeholder="e.g. 0 or 10px"/>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="position_css" th:class="${labelCls}">CSS Position</label>
+                                <input type="text" id="position_css" name="position_css" th:class="${inputCls}"
+                                       th:value="${data != null and data.positionCss != null ? data.positionCss : 'absolute'}" placeholder="absolute, fixed, relative"/>
+                            </div>
+                            <div>
+                                <label for="z_index" th:class="${labelCls}">Layer (z-index)</label>
+                                <input type="text" id="z_index" name="z_index" th:class="${inputCls}"
+                                       th:value="${data != null and data.zIndex != null ? data.zIndex : 99999}" placeholder="99999"/>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="background" th:class="${labelCls}">Background Color</label>
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="background" name="background" th:class="${inputCls}"
+                                       th:value="${data != null and data.background != null ? data.background : 'transparent'}" placeholder="transparent or #ff0000"/>
+                                <input type="color" id="colorPicker"
+                                       class="w-10 h-10 rounded-xl border-0 bg-transparent p-0 cursor-pointer shrink-0"
+                                       oninput="updateColor(this)"/>
+                            </div>
+                        </div>
+
+                        <!-- Play Mode -->
+                        <div class="pt-4 border-t border-slate-100">
+                            <h5 class="text-[10px] font-black uppercase text-slate-500 mb-3">Play Mode</h5>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="radio" id="play_mode_normal" name="play_mode" value="normal"
+                                           class="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data == null or data.playMode == null or data.playMode == 'normal'}"/>
+                                    <label for="play_mode_normal" class="text-sm font-medium text-slate-700">Normal</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="radio" id="play_mode_bounce" name="play_mode" value="bounce"
+                                           class="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data != null and data.playMode == 'bounce'}"/>
+                                    <label for="play_mode_bounce" class="text-sm font-medium text-slate-700">Bounce</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Direction -->
+                        <div class="pt-4 border-t border-slate-100">
+                            <h5 class="text-[10px] font-black uppercase text-slate-500 mb-3">Direction</h5>
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <input type="radio" id="direction_forward" name="direction" value="1"
+                                           class="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data == null or data.direction == null or data.direction == 1}"/>
+                                    <label for="direction_forward" class="text-sm font-medium text-slate-700">Forward</label>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="radio" id="direction_backward" name="direction" value="-1"
+                                           class="w-4 h-4 text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data != null and data.direction == -1}"/>
+                                    <label for="direction_backward" class="text-sm font-medium text-slate-700">Backward</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Playback Controls -->
+                        <div class="pt-4 border-t border-slate-100 space-y-4">
+                            <h5 class="text-[10px] font-black uppercase text-slate-500">Playback Controls</h5>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="hidden" name="autoplay" value="0"/>
+                                    <input type="checkbox" id="autoplay" name="autoplay" value="1"
+                                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data == null or data.autoplay == null or data.autoplay == 1}"/>
+                                    <label for="autoplay" class="text-sm font-medium text-slate-700">Autoplay</label>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium ml-7">Play on load</span>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="hidden" name="loop" value="0"/>
+                                    <input type="checkbox" id="loop" name="loop" value="1"
+                                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data == null or data.loop == null or data.loop == 1}"/>
+                                    <label for="loop" class="text-sm font-medium text-slate-700">Loop</label>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium ml-7">Continuous play</span>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="hidden" name="hover" value="0"/>
+                                    <input type="checkbox" id="hover" name="hover" value="1"
+                                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data != null and data.hover == 1}"/>
+                                    <label for="hover" class="text-sm font-medium text-slate-700">Hover</label>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium ml-7">Play on mouseover</span>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="hidden" name="controls" value="0"/>
+                                    <input type="checkbox" id="controls" name="controls" value="1"
+                                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data != null and data.controls == 1}"/>
+                                    <label for="controls" class="text-sm font-medium text-slate-700">Show Controls</label>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium ml-7">Show player UI</span>
+                            </div>
+                            <div class="flex flex-col gap-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="hidden" name="hide_on_complete" value="0"/>
+                                    <input type="checkbox" id="hide_on_complete" name="hide_on_complete" value="1"
+                                           class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
+                                           th:checked="${data == null or data.hideOnComplete == null or data.hideOnComplete == 1}"/>
+                                    <label for="hide_on_complete" class="text-sm font-medium text-slate-700">Auto-hide Player</label>
+                                </div>
+                                <span class="text-[10px] text-slate-400 font-medium ml-7">Hide the player after animation completes</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 3: Scheduling & Publishing -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden">
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60">
+                        <div class="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-calendar text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Scheduling &amp; Publishing</h4>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <div>
+                            <label for="extra" th:class="${labelCls}">Additional Parameters (JSON/Strings)</label>
+                            <textarea id="extra" name="extra" rows="3" th:class="${inputCls}"
+                                      th:text="${data != null ? data.extra : ''}"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="start_date" th:class="${labelCls}">Activation Date</label>
+                                <input type="date" id="start_date" name="start_date" th:class="${inputCls}"
+                                       th:value="${data != null and data.startDate != null ? #dates.format(data.startDate, 'yyyy-MM-dd') : ''}" required/>
+                            </div>
+                            <div>
+                                <label for="end_date" th:class="${labelCls}">Expiry Date</label>
+                                <input type="date" id="end_date" name="end_date" th:class="${inputCls}"
+                                       th:value="${data != null and data.endDate != null ? #dates.format(data.endDate, 'yyyy-MM-dd') : ''}" required/>
+                            </div>
+                        </div>
+                        <div>
+                            <label th:class="${labelCls}">Launch Status</label>
+                            <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                <input type="hidden" name="publish_status" value="0"/>
+                                <input type="checkbox" id="publish_status" name="publish_status" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${data == null or data.publishStatus == null or data.publishStatus == 1}"/>
+                                <span class="text-xs font-black uppercase text-slate-600">Published</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<th:block layout:fragment="scripts">
+    <script>
+        let backgroundInput;
+        function updateColor(color) {
+            if (!backgroundInput) {
+                backgroundInput = document.getElementById("background");
+            }
+            backgroundInput.value = color.value;
+        }
+    </script>
+</th:block>
+</body>
+</html>

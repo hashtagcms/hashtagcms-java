@@ -1,0 +1,49 @@
+{
+  "properties": [
+    {
+      "name": "cms.admin.prefix",
+      "type": "java.lang.String",
+      "description": "URL path prefix for the HashtagCMS Admin UI (e.g. '/admin').",
+      "defaultValue": "/admin"
+    },
+    {
+      "name": "cms.api.prefix",
+      "type": "java.lang.String",
+      "description": "URL path prefix for the HashtagCMS REST API (e.g. '/api').",
+      "defaultValue": "/api"
+    },
+    {
+      "name": "cms.frontend.data.mode",
+      "type": "java.lang.String",
+      "description": "Load data provider mode for the frontend module: 'local' (direct database access via JPA) or 'remote' (HTTP calls to a remote HashtagCMS API service).",
+      "defaultValue": "local"
+    },
+    {
+      "name": "cms.frontend.data.api-base-url",
+      "type": "java.lang.String",
+      "description": "Base URL of the remote HashtagCMS API when cms.frontend.data.mode is configured to 'remote'.",
+      "defaultValue": "http://localhost:8080/api"
+    },
+    {
+      "name": "cache.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable or disable Redis/local caching for CMS API and content queries.",
+      "defaultValue": true
+    }
+  ],
+  "hints": [
+    {
+      "name": "cms.frontend.data.mode",
+      "values": [
+        {
+          "value": "local",
+          "description": "Direct database access via local JPA repositories (used when frontend runs in the same monolithic process as core/api)."
+        },
+        {
+          "value": "remote",
+          "description": "HTTP client calls to a remote HashtagCMS API service (used in decoupled or headless deployments)."
+        }
+      ]
+    }
+  ]
+}

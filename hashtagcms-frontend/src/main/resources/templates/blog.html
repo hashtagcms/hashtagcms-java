@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{fragments/layout :: layout('Our Blog', ~{::section})}">
+
+<body>
+    <section>
+        <div style="text-align: center; margin-bottom: 3rem;">
+            <h1>Latest <span class="text-gradient">Insights</span></h1>
+            <p style="color: var(--text-muted);">News, tutorials, and updates from the HashtagCMS team.</p>
+        </div>
+
+        <div class="grid-3">
+            <div class="card" th:each="post : ${posts}">
+                <div style="margin-bottom: 1rem; color: var(--primary); font-size: 0.85rem; font-weight: 600;">
+                    <span th:text="${post.date}">Date</span> • <span th:text="${post.author}">Author</span>
+                </div>
+                <h3 th:text="${post.title}" style="font-size: 1.4rem;">Post Title</h3>
+                <p th:text="${post.excerpt}" style="color: var(--text-muted); margin-bottom: 1.5rem;">Excerpt goes
+                    here...</p>
+                <a href="#" class="btn btn-outline" style="font-size: 0.9rem;">Read Article</a>
+            </div>
+        </div>
+    </section>
+</body>
+
+</html>

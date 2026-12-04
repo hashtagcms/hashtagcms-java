@@ -1,0 +1,18 @@
+<div class="py-8 bg-slate-900 border-t border-slate-800 text-slate-400 text-sm">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center space-x-2">
+                <span th:text="${site != null ? site.name : 'HashtagCMS'}">HashtagCMS</span>
+                <span>&copy; <span th:text="${#calendars.format(#calendars.createNow(), 'yyyy')}">2026</span>. All rights reserved.</span>
+            </div>
+            <div class="flex items-center space-x-6 text-xs">
+                <a th:href="${h.path('/')}" class="hover:text-white transition-colors"
+                   th:text="${h.trans('hashtagcms::links.home', 'Home')}">Home</a>
+                <a th:href="${h.path('/about')}" class="hover:text-white transition-colors"
+                   th:text="${h.trans('hashtagcms::links.about', 'About')}">About</a>
+                <a th:href="${h.path('/contact')}" class="hover:text-white transition-colors"
+                   th:text="${h.trans('hashtagcms::links.contact', 'Contact')}">Contact</a>
+            </div>
+        </div>
+    </div>
+</div>

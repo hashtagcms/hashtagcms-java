@@ -1,0 +1,29 @@
+package hashtag.cms.admin.controller.errorhandler;
+
+import hashtag.cms.common.web.HashtagAdminController;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+@Slf4j
+@ControllerAdvice(annotations = HashtagAdminController.class)
+public class AdminExceptionHandler {
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public String handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e, HttpServletRequest request) {
+        log.warn("[admin] Max upload size exceeded: {}", e.getMessage());
+        String referer = request.getHeader("Referer");
+        String errorMsg = "The uploaded file exceeds the maximum allowed upload size.";
+        String encoded = URLEncoder.encode(errorMsg, StandardCharsets.UTF_8);
+        if (referer != null && !referer.isBlank()) {
+            String sep = referer.contains("?") ? "&" : "?";
+            return "redirect:" + referer + sep + "_upload_error=" + encoded;
+        }
+        return "redirect:/admin/gallery/create?_upload_error=" + encoded;
+    }
+}

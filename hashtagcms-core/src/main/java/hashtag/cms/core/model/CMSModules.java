@@ -1,0 +1,29 @@
+package hashtag.cms.core.model;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "cms_modules")
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+@Data
+public class CMSModules extends CrudTimeProp implements Serializable {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private String controllerName;
+    private String subTitle;
+    private String displayName;
+    private Long parentId;
+    private String iconCss;
+    private String listViewName;
+    private String editViewName;
+    private Long position;
+}

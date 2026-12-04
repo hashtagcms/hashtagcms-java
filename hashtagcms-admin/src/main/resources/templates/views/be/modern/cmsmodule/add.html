@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Creator'">CMS Module Creator</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <module-creator
+            th:attr="data-cms-modules=${json != null ? json.encode(cmsModules) : '[]'},
+                     data-database-tables=${json != null ? json.encode(allTables) : '[]'},
+                     data-controller-name=${controllerName != null ? controllerName : (moduleInfo != null ? moduleInfo.controller_name : activeController)},
+                     data-back-url=${backURL}">
+    </module-creator>
+</div>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">Permission Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content" th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+                                         labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Permission / Right Definition</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Access Control</span>
+        </div>
+
+        <form th:action="@{/admin/rolesright/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+            <div class="p-8 lg:p-10 space-y-6">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+
+                <div>
+                    <label for="name" th:class="${labelCls}">Permission Name <span class="text-red-500">*</span></label>
+                    <input type="text" id="name" name="name" th:class="${inputCls}"
+                           th:value="${data != null ? data.name : ''}" required placeholder="e.g. ADMIN_ACCESS"/>
+                    <p class="mt-1 text-[11px] text-slate-400">Unique system key used in access checks</p>
+                </div>
+
+                <div>
+                    <label for="label" th:class="${labelCls}">Display Label</label>
+                    <input type="text" id="label" name="label" th:class="${inputCls}"
+                           th:value="${data != null ? data.label : ''}" placeholder="e.g. Admin Access"/>
+                </div>
+
+                <div>
+                    <label for="description" th:class="${labelCls}">Description</label>
+                    <input type="text" id="description" name="description" th:class="${inputCls}"
+                           th:value="${data != null ? data.description : ''}" placeholder="Short description of this permission"/>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}"
+                   class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit"
+                        class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

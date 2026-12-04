@@ -1,0 +1,57 @@
+package hashtag.cms.core.model;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+
+@EqualsAndHashCode(callSuper = true)
+@Entity
+@Table(name = "static_module_content_langs")
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
+@Data
+public class StaticModuleContentLang extends CrudTimeProp implements Serializable {
+
+    @EmbeddedId
+    @JsonUnwrapped
+    private StaticModuleContentLangPk pk;
+
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)       // a text column read as a string (a @Lob String asks PostgreSQL for a large object and fails)
+    private String content;
+    private String title;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @MapsId("staticModuleContentId")
+    @JoinColumn(name = "static_module_content_id")
+    @com.fasterxml.jackson.annotation.JsonBackReference
+    private StaticModuleContent staticModuleContent;
+
+    @Override
+    public StaticModuleContentLangPk getPrimaryKey() {
+        return pk;
+    }
+
+    @Override
+    public boolean enableSoftDelete() {
+        return false;
+    }
+
+    @Embeddable
+    @Data
+    @EqualsAndHashCode
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class StaticModuleContentLangPk implements Serializable {
+        @Column(name = "static_module_content_id")
+        private long staticModuleContentId;
+
+        @Column(name = "lang_id")
+        private long langId;
+    }
+
+}

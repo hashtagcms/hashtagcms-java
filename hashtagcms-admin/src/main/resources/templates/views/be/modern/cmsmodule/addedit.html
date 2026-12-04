@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title th:text="${moduleName} + ' Manager'">CMS Module Manager</title>
+</head>
+
+<body>
+<div layout:fragment="content"
+     th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
+              labelCls='block text-sm font-medium text-slate-700 mb-1.5'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
+               data-show-copy="false"
+               data-show-paste="false">
+    </title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-2xl mx-auto">
+        <!-- Dashboard Header -->
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">System Module Definition</h3>
+        </div>
+
+        <form th:action="@{/admin/cmsmodule/save}" method="post" id="addEditForm">
+            <div class="p-8 lg:p-10 space-y-8">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
+                <input type="hidden" name="backURL" th:value="${backURL}" />
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
+
+                <div class="space-y-12">
+                    <!-- Module Identity -->
+                    <div class="space-y-6">
+                        <div class="flex items-center gap-3">
+                            <i class="fa fa-cube text-blue-500"></i>
+                            <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-800">Module Identity & Presentation</h4>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <label for="name" th:class="${labelCls}">Module Name</label>
+                                <input type="text" id="name" name="name"
+                                       th:value="${data != null ? data.name : ''}"
+                                       th:class="${inputCls}" placeholder="Enter Name" />
+                            </div>
+                            <div class="space-y-2">
+                                <label for="sub_title" th:class="${labelCls}">Sub-Title / Description</label>
+                                <input type="text" id="sub_title" name="sub_title"
+                                       th:value="${data != null ? data.subTitle : ''}"
+                                       th:class="${inputCls}" placeholder="Enter Sub Title" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Technical Core -->
+                    <div class="space-y-6 pt-10 border-t border-slate-50">
+                        <div class="flex items-center gap-3 text-amber-600">
+                            <i class="fa fa-code"></i>
+                            <h4 class="text-[10px] font-black uppercase tracking-widest">Logic & Architecture</h4>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <label for="controller_name" th:class="${labelCls}">Controller Mapping</label>
+                                <input type="text" id="controller_name" name="controller_name"
+                                       th:value="${data != null ? data.controllerName : ''}"
+                                       th:class="${inputCls}" required="required" placeholder="Enter Controller Name" />
+                            </div>
+                            <div class="p-4 bg-amber-50 rounded-xl border border-amber-100">
+                                <p class="text-[10px] leading-relaxed text-amber-700 font-bold uppercase tracking-tight">
+                                    <i class="fa fa-exclamation-triangle mr-1"></i>
+                                    Architectural Shift Warning: Changing the controller name requires manual file renaming in the backend source code.
+                                </p>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label for="parent_id" th:class="${labelCls}">Organizational Parent</label>
+                                <select id="parent_id" name="parent_id"
+                                        class="form-select w-full bg-white border border-gray-300 rounded-xl px-4 py-3.5 text-xs font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                                    <option value="0">Root Module</option>
+                                    <option th:each="m : ${cmsModules != null ? cmsModules : #lists.emptyList()}"
+                                            th:value="${m.id}"
+                                            th:text="${m.name}"
+                                            th:selected="${data != null && data.parentId == m.id}">
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="icon_css" th:class="${labelCls}">Dashboard Icon (FontAwesome)</label>
+                                <input type="text" id="icon_css" name="icon_css"
+                                       th:value="${data != null ? data.iconCss : ''}"
+                                       th:class="${inputCls}" placeholder="fa fa-cube" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Routing/Views -->
+                    <div class="space-y-6 pt-10 border-t border-slate-50">
+                        <div class="flex items-center gap-3 text-emerald-600">
+                            <i class="fa fa-eye"></i>
+                            <h4 class="text-[10px] font-black uppercase tracking-widest">Interface Routing</h4>
+                        </div>
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <label for="list_view_name" th:class="${labelCls}">Listing Template</label>
+                                <input type="text" id="list_view_name" name="list_view_name"
+                                       th:value="${data != null ? data.listViewName : 'listing'}"
+                                       th:class="${inputCls}" placeholder="Enter list view Name (Default list view is common/listing)" />
+                            </div>
+                            <div class="space-y-2">
+                                <label for="edit_view_name" th:class="${labelCls}">Editor Template</label>
+                                <input type="text" id="edit_view_name" name="edit_view_name"
+                                       th:value="${data != null ? data.editViewName : 'addedit'}"
+                                       th:class="${inputCls}" placeholder="Edit list view Name (Default edit view is addedit)" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}" class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit" class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i>
+                    Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

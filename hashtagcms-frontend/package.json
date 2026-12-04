@@ -1,0 +1,37 @@
+{
+  "name": "hashtagcms-frontend-assets",
+  "version": "1.0.0",
+  "description": "Frontend (fe) asset build for HashtagCMS Java — mirrors the PHP hashtagcms webpack pipeline (Tailwind v4 + @hashtagcms/web-sdk).",
+  "private": true,
+  "scripts": {
+    "build": "cross-env MODE=fe webpack --mode production",
+    "build:dev": "cross-env MODE=fe webpack --mode development",
+    "dev": "cross-env MODE=fe webpack --mode development --watch"
+  },
+  "dependencies": {
+    "@hashtagcms/web-sdk": "2.0.0",
+    "@hashtagcms/web-ui-kit": "2.0.0",
+    "axios": "1.8.4",
+    "font-awesome": "4.7.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.26.10",
+    "@babel/preset-env": "7.26.9",
+    "@tailwindcss/postcss": "4.1.18",
+    "autoprefixer": "10.4.24",
+    "babel-loader": "10.0.0",
+    "case-sensitive-paths-webpack-plugin": "2.4.0",
+    "copy-webpack-plugin": "14.0.0",
+    "cross-env": "7.0.3",
+    "css-loader": "7.1.2",
+    "cssnano": "7.0.6",
+    "mini-css-extract-plugin": "2.10.1",
+    "postcss": "8.5.8",
+    "postcss-loader": "8.2.1",
+    "sass": "1.98.0",
+    "sass-loader": "16.0.5",
+    "tailwindcss": "4.2.1",
+    "webpack": "5.105.4",
+    "webpack-cli": "6.0.1"
+  }
+}

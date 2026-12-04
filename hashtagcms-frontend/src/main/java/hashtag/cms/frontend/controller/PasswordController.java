@@ -1,0 +1,131 @@
+package hashtag.cms.frontend.controller;
+
+import hashtag.cms.core.web.LangPlatformRedirects;
+import hashtag.cms.frontend.service.PasswordResetService;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/**
+ * Password-reset flow — Java counterpart of the PHP {@code PasswordController} (the
+ * Laravel forgot/reset screens). Guest-only, matching PHP's {@code guest} middleware.
+ *
+ * <ul>
+ *   <li>{@code GET  /password/reset}          — forgot-password form (enter e-mail)</li>
+ *   <li>{@code POST /password/email}          — send the reset link</li>
+ *   <li>{@code GET  /password/reset/{token}}  — reset form (new password)</li>
+ *   <li>{@code POST /password/reset}          — apply the new password</li>
+ * </ul>
+ */
+@Controller
+@RequiredArgsConstructor
+public class PasswordController {
+
+    private final PasswordResetService passwordResetService;
+
+    /** PHP: {@code password.request} — the forgot-password form. */
+    @GetMapping("/password/reset")
+    public String showRequestForm(Model model, HttpServletRequest request) {
+        if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
+        return "forgot-password";
+    }
+
+    /** PHP: {@code password.email} — validate the e-mail and send a reset link. */
+    @PostMapping("/password/email")
+    public String sendResetLinkEmail(@RequestParam(required = false) String email,
+                                     HttpServletRequest request,
+                                     RedirectAttributes ra) {
+        if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
+        String backToRequest = "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
+        if (email == null || email.isBlank() || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            ra.addFlashAttribute("error", "Please enter a valid e-mail address.");
+            return backToRequest;
+        }
+        // Laravel reveals whether the user exists; mirror that here.
+        if (!passwordResetService.userExists(email)) {
+            ra.addFlashAttribute("error", "We can't find a user with that e-mail address.");
+            ra.addFlashAttribute("email", email);
+            return backToRequest;
+        }
+        String token = passwordResetService.createToken(email);
+        passwordResetService.sendResetLink(email, token, baseUrl(request));
+        ra.addFlashAttribute("status", "We have e-mailed your password reset link!");
+        return backToRequest;
+    }
+
+    /** PHP: {@code password.reset} — the reset form for a given token. */
+    @GetMapping("/password/reset/{token}")
+    public String showResetForm(@PathVariable String token,
+                                @RequestParam(required = false) String email,
+                                Model model, HttpServletRequest request) {
+        if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
+        model.addAttribute("token", token);
+        model.addAttribute("email", email != null ? email : "");
+        return "reset-password";
+    }
+
+    /** PHP: {@code password.update} — validate and apply the new password. */
+    @PostMapping("/password/reset")
+    public String update(@RequestParam(required = false) String token,
+                         @RequestParam(required = false) String email,
+                         @RequestParam(required = false) String password,
+                         @RequestParam(name = "password_confirmation", required = false) String passwordConfirmation,
+                         HttpServletRequest request,
+                         RedirectAttributes ra) {
+        if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
+
+        String backToForm = "redirect:" + LangPlatformRedirects.apply(request,
+                "/password/reset/" + (token != null ? token : "")
+                + (email != null ? "?email=" + java.net.URLEncoder.encode(email, java.nio.charset.StandardCharsets.UTF_8) : ""));
+
+        if (token == null || token.isBlank() || email == null || email.isBlank()
+                || password == null || password.length() < 6) {
+            ra.addFlashAttribute("error", "Please provide a valid e-mail and a password of at least 6 characters.");
+            return backToForm;
+        }
+        if (!password.equals(passwordConfirmation)) {
+            ra.addFlashAttribute("error", "Passwords do not match.");
+            return backToForm;
+        }
+
+        PasswordResetService.ResetResult result = passwordResetService.reset(email, token, password);
+        switch (result) {
+            case SUCCESS:
+                ra.addFlashAttribute("status", "Your password has been reset! You can now sign in.");
+                return "redirect:" + LangPlatformRedirects.apply(request, "/login");
+            case EXPIRED:
+                ra.addFlashAttribute("error", "This password reset link has expired. Please request a new one.");
+                return "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
+            case INVALID_USER:
+                ra.addFlashAttribute("error", "We can't find a user with that e-mail address.");
+                return "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
+            case INVALID_TOKEN:
+            default:
+                ra.addFlashAttribute("error", "This password reset token is invalid.");
+                return backToForm;
+        }
+    }
+
+    private boolean isAuthenticated() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        return a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken);
+    }
+
+    /** scheme://host[:port]/contextPath */
+    private String baseUrl(HttpServletRequest request) {
+        String scheme = request.getScheme();
+        String host = request.getServerName();
+        int port = request.getServerPort();
+        boolean defaultPort = ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
+        StringBuilder sb = new StringBuilder(scheme).append("://").append(host);
+        if (!defaultPort) sb.append(':').append(port);
+        sb.append(request.getContextPath());
+        return sb.toString();
+    }
+}

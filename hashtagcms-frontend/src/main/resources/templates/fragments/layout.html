@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content)">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${title} + ' | HashtagCMS'">HashtagCMS</title>
+    <link rel="stylesheet" th:href="@{/assets/css/style.css}">
+</head>
+
+<body>
+    <nav class="navbar">
+        <a href="/" class="logo">HashtagCMS</a>
+        <ul class="nav-links">
+            <li><a href="/" th:classappend="${title == 'Home'} ? 'active'">Home</a></li>
+            <li><a href="/about" th:classappend="${title == 'About Us'} ? 'active'">About</a></li>
+            <li><a href="/blog" th:classappend="${title == 'Our Blog'} ? 'active'">Blog</a></li>
+        </ul>
+        <div class="nav-buttons">
+            <a href="/login" class="btn btn-outline btn-login">Login</a>
+            <a href="/register" class="btn btn-primary">Get Started</a>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div th:replace="${content}"></div>
+    </main>
+
+    <footer class="footer">
+        <p>&copy; 2025 HashtagCMS. Built with ❤️ and Java.</p>
+    </footer>
+</body>
+
+</html>

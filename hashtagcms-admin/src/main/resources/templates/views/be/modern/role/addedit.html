@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+<head>
+    <title th:text="${moduleName} + ' Manager'">Role Manager</title>
+</head>
+<body>
+<div layout:fragment="content" th:with="inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',labelCls='block text-sm font-medium text-slate-700 mb-2'">
+    <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}" data-copy-paste-auto-init="true"></title-bar>
+
+    <div class="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden max-w-3xl mx-auto">
+        <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Security Role Definition</h3>
+            <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Primary Identity</span>
+        </div>
+
+        <form th:action="@{/admin/role/save}" method="post" id="addEditForm">
+            <div class="p-8 lg:p-12 space-y-12">
+                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="backURL" th:value="${backURL}"/>
+                <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
+
+                <!-- Section 1: Core Identity -->
+                <div class="space-y-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center shrink-0">
+                            <i class="fa fa-shield-alt text-xs"></i>
+                        </div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700">Core Identity</h4>
+                    </div>
+                    <div class="space-y-6">
+                        <div>
+                            <label for="name" th:class="${labelCls}">Name</label>
+                            <input type="text" id="name" name="name" th:class="${inputCls}"
+                                   th:value="${data != null ? data.name : ''}" required placeholder="e.g. admin, editor"/>
+                        </div>
+                        <div>
+                            <label for="label" th:class="${labelCls}">Label</label>
+                            <input type="text" id="label" name="label" th:class="${inputCls}"
+                                   th:value="${data != null ? data.label : ''}" required placeholder="e.g. Administrator"/>
+                        </div>
+                        <div>
+                            <label for="description" th:class="${labelCls}">Role Description</label>
+                            <textarea id="description" name="description" rows="3" th:class="${inputCls}"
+                                      th:text="${data != null ? data.description : ''}"></textarea>
+                            <p class="text-[10px] text-slate-400 italic mt-1">Shown in Author assignment screen to help admins choose the right role.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Permissions -->
+                <div class="space-y-6 pt-10 border-t border-slate-50"
+                     th:with="selIds=${data != null and data.permissions != null ? data.permissions.![id] : {}}">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 bg-purple-100 text-purple-600 rounded-lg flex items-center justify-center shrink-0">
+                            <i class="fa fa-lock text-xs"></i>
+                        </div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700">Assigned Security Rights</h4>
+                    </div>
+                    <div>
+                        <input type="hidden" name="updatePermission" value="1"/>
+                        <select name="permissions" id="permissions" multiple size="8"
+                                class="w-full rounded-2xl border border-slate-300 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all p-3 text-sm font-semibold text-gray-900"
+                                onchange="document.getElementById('updatePermission').value=1">
+                            <option th:each="p : ${allPermissions}" th:value="${p.id}"
+                                    th:text="${p.label != null ? p.label : p.name}"
+                                    th:selected="${#lists.contains(selIds, p.id)}"></option>
+                        </select>
+                        <p class="text-[10px] text-slate-400 italic mt-2"><i class="fa fa-info-circle mr-1"></i>Hold Ctrl/Cmd to select multiple permissions.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-8 py-6 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-end gap-4">
+                <a th:href="${backURL}" class="w-full sm:w-auto text-center px-6 py-4 text-xs font-black uppercase tracking-widest text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors order-2 sm:order-1">Cancel</a>
+                <button type="submit" name="submit" class="w-full sm:w-auto px-12 py-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black uppercase tracking-widest rounded-xl shadow-xl shadow-blue-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 order-1 sm:order-2">
+                    <i class="fa fa-save opacity-50"></i> Save
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+</body>
+</html>

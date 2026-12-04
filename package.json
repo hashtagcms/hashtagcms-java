@@ -1,0 +1,25 @@
+{
+  "name": "hashtagcms-java",
+  "version": "1.0.0",
+  "description": "HashtagCMS Java - Modern multi-site headless CMS for Spring Boot",
+  "scripts": {
+    "build": "npm run build:be && npm run build:fe",
+    "build:be": "npm --prefix hashtagcms-admin run build",
+    "build:fe": "npm --prefix hashtagcms-frontend run build",
+    "dev": "npm run dev:be",
+    "dev:be": "npm --prefix hashtagcms-admin run dev",
+    "dev:fe": "npm --prefix hashtagcms-frontend run dev",
+    "install:all": "npm --prefix hashtagcms-admin install && npm --prefix hashtagcms-frontend install"
+  },
+  "keywords": [
+    "HashtagCMS",
+    "Spring Boot",
+    "Java",
+    "CMS",
+    "Headless CMS",
+    "Vue 3",
+    "TailwindCSS"
+  ],
+  "author": "Marghoob Suleman",
+  "license": "Apache-2.0"
+}

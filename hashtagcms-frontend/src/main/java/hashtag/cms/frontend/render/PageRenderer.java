@@ -1,0 +1,444 @@
+package hashtag.cms.frontend.render;
+
+import hashtag.cms.api.dto.*;
+import hashtag.cms.core.security.CustomUserDetails;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.exceptions.TemplateInputException;
+import org.thymeleaf.spring6.SpringTemplateEngine;
+
+import java.util.Comparator;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Composes a full HTML page from a {@link ContentResponse}, mirroring the PHP
+ * LayoutManager: it takes the theme skeleton, fills each hook placeholder with its
+ * modules (each module rendered through its Thymeleaf view {@code views/fe/<theme>/<viewName>}),
+ * wraps it with the theme header/footer content, and substitutes asset-path
+ * placeholders ({@code %{css_path}%}, {@code %{js_path}%}, {@code %{img_path}%}).
+ *
+ * <p>A theme can own the whole document: when {@code views/fe/<theme>/_layout_/index} exists (the counterpart of the PHP theme's
+ * {@code _layout_/index.blade.php}) it is rendered instead of the built-in {@code <html>} wrapper, with the variables listed on
+ * {@link #renderLayout}. An application can add variables to every template with a {@link PageModelContributor} bean.
+ */
+@Slf4j
+@Component
+public class PageRenderer {
+
+    private final SpringTemplateEngine templateEngine;
+    private final FrontendHelper helper;
+
+    @Value("${server.servlet.context-path:}")
+    private String contextPath;
+
+    @Value("${htcms.fe.theme:modern}")
+    private String theme;
+
+    @Value("${htcms.fe.theme_assets:assets/fe/modern}")
+    private String themeAssets;
+
+    /** Where theme assets live under the site root: {@code <base>/<theme directory>}. An application that already publishes its assets elsewhere sets it. */
+    @Value("${htcms.fe.theme_assets_base:assets/fe}")
+    private String themeAssetsBase = "assets/fe";
+
+    @Value("${htcms.fe.lang:en}")
+    private String defaultLang;
+
+    @Value("${htcms.fe.platform:web}")
+    private String defaultPlatform;
+
+    /** Application beans that add variables to the layout, the error pages and every module template. */
+    private List<PageModelContributor> contributors = List.of();
+
+    /** Theme directory -> whether it has a {@code _layout_/index} template (looked up once). */
+    private final Map<String, Boolean> layoutPresence = new ConcurrentHashMap<>();
+
+    public PageRenderer(SpringTemplateEngine templateEngine, FrontendHelper helper) {
+        this.templateEngine = templateEngine;
+        this.helper = helper;
+    }
+
+    @Autowired(required = false)
+    public void setContributors(List<PageModelContributor> contributors) {
+        this.contributors = contributors != null ? contributors : List.of();
+    }
+
+    /** Render the complete HTML document for a loaded page. */
+    public String render(ContentResponse response) {
+        return render(response, java.util.Collections.emptyMap(), false);
+    }
+
+    /**
+     * Render the page, exposing additional variables (e.g. request-scoped
+     * {@code errorMessage}) to every module template.
+     */
+    public String render(ContentResponse response, Map<String, Object> extras) {
+        return render(response, extras, false);
+    }
+
+    /**
+     * Render the page. When {@code langOrPlatformInUrl} is {@code true} (the request URL
+     * carried a language or platform segment), the {@code h.path(...)} link helper keeps the
+     * resolved {@code lang/platform} prefix on generated links so navigation stays in the
+     * same language/platform — mirroring PHP's {@code htcms_get_path} +
+     * {@code LayoutManager::hasLangOrPlatformInUrl()}.
+     */
+    public String render(ContentResponse response, Map<String, Object> extras, boolean langOrPlatformInUrl) {
+        Map<String, Object> ex = extras != null ? extras : java.util.Collections.emptyMap();
+        MetaData meta = response != null ? response.getMetaData() : null;
+        if (meta == null || meta.getTheme() == null) {
+            return "<!doctype html><html><body><h1>No content</h1></body></html>";
+        }
+        ThemeData theme = meta.getTheme();
+
+        // View + asset folders follow the CATEGORY's associated theme directory
+        // (Theme.directory), so different categories can render from different themes.
+        // The configured htcms.fe.theme / theme_assets are used only as a fallback
+        // when a theme has no directory set.
+        String themeAssetBase = resolveThemeAssets(theme);
+        // Per-render helper so h.img()/h.asset() in module templates resolve against
+        // the category theme's assets, and h.trans() resolves in the page's language.
+        String localeIso = meta.getLang() != null ? meta.getLang().getIsoCode() : null;
+        FrontendHelper themedHelper = helper.withThemeAssets(themeAssetBase).withLocale(localeIso);
+        // When the URL carried a language/platform segment, keep the resolved lang/platform
+        // prefix on links (htcms_get_path). The platform link-rewrite and language ISO come
+        // from the resolved page meta.
+        if (langOrPlatformInUrl) {
+            String platformLr = meta.getPlatform() != null ? meta.getPlatform().getLinkRewrite() : null;
+            String prefix = buildUrlPrefix(localeIso, platformLr);
+            if (prefix != null) {
+                themedHelper = themedHelper.withUrlPrefix(prefix);
+            }
+        }
+        String assetBase = contextPath + "/" + themeAssetBase;
+        String cssPath = assetBase + "/css";
+        String jsPath = assetBase + "/js";
+        String imgPath = assetBase + "/img";
+
+        // 1) Body: fill hook placeholders in the skeleton with rendered modules.
+        String body = theme.getSkeleton() != null ? theme.getSkeleton() : "";
+        if (theme.getHooks() != null) {
+            for (HookDataWithModule hook : theme.getHooks()) {
+                String hookHtml = renderHook(hook, meta, ex, themedHelper);
+                if (hook.getPlaceholder() != null) {
+                    body = body.replace(hook.getPlaceholder(), hookHtml);
+                }
+            }
+        }
+
+        // 2) Head + footer content from the theme.
+        String headContent = nullToEmpty(theme.getHeaderContent());
+        String footerContent = nullToEmpty(theme.getFooterContent());
+        Html html = response.getHtml();
+        String title = resolveTitle(meta, html);
+        String bodyClass = nullToEmpty(theme.getBodyClass());
+        // SEO meta tags plus the SEO module's own head/footer HTML (PHP getHtmlMetaData).
+        String seoHead = seoMeta(html, meta.getCategory()) + joinHtml(html != null && html.getHead() != null ? html.getHead().getHeaderContent() : null);
+        String seoFooter = joinHtml(html != null && html.getBody() != null && html.getBody().getBodyFooter() != null
+                ? html.getBody().getBodyFooter().getFooterContent() : null);
+
+        String laidOut = renderLayout(resolveThemeDir(theme), meta, themedHelper, ex, body, headContent, footerContent, title, bodyClass, assetBase, cssPath, jsPath, imgPath,
+                seoHead, seoFooter);
+        StringBuilder doc = new StringBuilder(laidOut != null ? laidOut : "");
+        if (laidOut == null) {
+            doc.ensureCapacity(body.length() + headContent.length() + 512);
+            doc.append("<!DOCTYPE html>\n<html lang=\"")
+               .append(meta.getLang() != null && meta.getLang().getIsoCode() != null ? meta.getLang().getIsoCode() : "en")
+               .append("\">\n<head>\n<meta charset=\"utf-8\">\n")
+               .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
+               .append("<title>").append(escape(title)).append("</title>\n")
+               .append(seoHead)
+               .append(headContent).append("\n</head>\n<body class=\"").append(bodyClass).append("\">\n")
+               .append(body).append("\n").append(footerContent).append(seoFooter).append("\n</body>\n</html>");
+        }
+
+        // 3) Substitute asset-path placeholders; clear any unresolved CMS placeholders.
+        return doc.toString()
+                .replace("%{css_path}%", cssPath)
+                .replace("%{js_path}%", jsPath)
+                .replace("%{img_path}%", imgPath)
+                .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
+                .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
+    }
+
+    private String renderHook(HookDataWithModule hook, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
+        List<ModuleData> modules = hook.getModules();
+        if (modules == null || modules.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        modules.stream()
+                .sorted(Comparator.comparingInt(ModuleData::getPosition))
+                .forEach(m -> sb.append(renderModule(m, meta, ex, themedHelper)));
+        return sb.toString();
+    }
+
+    private String renderModule(ModuleData module, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
+        String viewName = module.getViewName();
+        // A single module must never break the whole page — any failure degrades to an
+        // HTML comment (matches PHP's per-module isolation).
+        try {
+            // Static modules carry their rendered HTML as data — no view template needed.
+            if ("Static".equalsIgnoreCase(module.getDataType()) || "no-view-needed".equals(viewName)) {
+                Object d = module.getData();
+                if (d instanceof CharSequence) {
+                    return d.toString();
+                }
+                if (d instanceof List<?> list) {
+                    StringBuilder sb = new StringBuilder();
+                    for (Object o : list) {
+                        sb.append(o);
+                    }
+                    return sb.toString();
+                }
+                return d != null ? d.toString() : "";
+            }
+            if (viewName == null || viewName.isBlank()) {
+                return "";
+            }
+            String template = "views/fe/" + resolveThemeDir(meta.getTheme()) + "/" + viewName;
+            Context ctx = new Context(Locale.ENGLISH);
+            ctx.setVariable("data", module.getData());
+            ctx.setVariable("moduleProps", module.getModuleProps());
+            ctx.setVariable("module", module);
+            ctx.setVariable("site", meta.getSite());
+            ctx.setVariable("lang", meta.getLang());
+            ctx.setVariable("category", meta.getCategory());
+            ctx.setVariable("h", themedHelper);
+            ctx.setVariable("auth", currentAuth());
+            for (PageModelContributor c : contributors) {
+                c.forModule(module, meta).forEach(ctx::setVariable);
+            }
+            ex.forEach(ctx::setVariable);
+            return templateEngine.process(template, ctx);
+        } catch (Exception e) {
+            log.warn("[frontend] failed to render module '{}' (view '{}'): {}",
+                    module.getAlias(), viewName, e.getMessage());
+            return "<!-- module " + escape(module.getAlias()) + " (" + escape(viewName) + ") failed to render -->";
+        }
+    }
+
+    /**
+     * Renders the theme's own document template {@code views/fe/<theme>/_layout_/index}, or returns {@code null} when the theme has none (the built-in
+     * wrapper is used then). Variables: {@code lang} (the language object), {@code langCode} (its ISO code), {@code dir} ({@code ltr} or {@code rtl}), {@code title}, {@code category}, {@code site},
+     * {@code theme}, {@code meta}, {@code headContent} (the theme's head markup), {@code body} and {@code bodyContent} (the skeleton with every module rendered), {@code footerContent},
+     * {@code seoHead} (SEO meta tags and the SEO module's head HTML), {@code seoFooter} (its footer HTML),
+     * {@code bodyClass}, {@code assetBase}, {@code cssPath}, {@code jsPath}, {@code imgPath}, {@code h}, {@code auth}, whatever the {@link PageModelContributor}
+     * beans add, and the caller's extras. {@code body}, {@code headContent}, {@code footerContent}, {@code seoHead} and {@code seoFooter} are HTML:
+     * print them with {@code th:utext}.
+     */
+    private String renderLayout(String themeDir, MetaData meta, FrontendHelper themedHelper, Map<String, Object> ex, String body, String headContent,
+                                String footerContent, String title, String bodyClass, String assetBase, String cssPath, String jsPath, String imgPath,
+                                String seoHead, String seoFooter) {
+        if (templateEngine == null || Boolean.FALSE.equals(layoutPresence.get(themeDir))) {
+            return null;
+        }
+        String template = "views/fe/" + themeDir + "/_layout_/index";
+        Context ctx = new Context(Locale.ENGLISH);
+        String iso = meta.getLang() != null && meta.getLang().getIsoCode() != null ? meta.getLang().getIsoCode() : "en";
+        ctx.setVariable("lang", meta.getLang());          // the language object, as in every module template
+        ctx.setVariable("langCode", iso);
+        ctx.setVariable("dir", meta.getLang() != null && meta.getLang().getIsRtl() != null && meta.getLang().getIsRtl() == 1 ? "rtl" : "ltr");
+        ctx.setVariable("title", title);
+        ctx.setVariable("meta", meta);
+        ctx.setVariable("site", meta.getSite());
+        ctx.setVariable("category", meta.getCategory());
+        ctx.setVariable("theme", meta.getTheme());
+        ctx.setVariable("headContent", headContent);
+        ctx.setVariable("body", body);
+        ctx.setVariable("bodyContent", body);             // the built-in "modern" layout's name for it
+        ctx.setVariable("footerContent", footerContent);
+        ctx.setVariable("seoHead", seoHead);
+        ctx.setVariable("seoFooter", seoFooter);
+        ctx.setVariable("bodyClass", bodyClass);
+        ctx.setVariable("assetBase", assetBase);
+        ctx.setVariable("cssPath", cssPath);
+        ctx.setVariable("jsPath", jsPath);
+        ctx.setVariable("imgPath", imgPath);
+        ctx.setVariable("h", themedHelper);
+        ctx.setVariable("auth", currentAuth());
+        for (PageModelContributor c : contributors) {
+            c.forPage(meta).forEach(ctx::setVariable);
+        }
+        ex.forEach(ctx::setVariable);
+        try {
+            String html = templateEngine.process(template, ctx);
+            layoutPresence.put(themeDir, Boolean.TRUE);
+            return html;
+        } catch (TemplateInputException e) {
+            if (isMissingTemplate(e, template)) {
+                layoutPresence.put(themeDir, Boolean.FALSE);
+                log.debug("[frontend] theme '{}' has no _layout_/index template: using the built-in document", themeDir);
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * The theme's own 404 page ({@code views/fe/<theme>/errors/404}), or {@code null} when the theme has none. Rendered with the same variables as a
+     * module ({@code h}, {@code auth}, the contributors' page variables) plus {@code category}, the address that was not found.
+     */
+    public String renderNotFound(String category) {
+        if (templateEngine == null) {
+            return null;
+        }
+        Context ctx = new Context(Locale.ENGLISH);
+        ctx.setVariable("category", category);
+        ctx.setVariable("h", helper.withThemeAssets(themeAssets));
+        ctx.setVariable("auth", currentAuth());
+        for (PageModelContributor c : contributors) {
+            c.forPage(null).forEach(ctx::setVariable);
+        }
+        String template = "views/fe/" + theme + "/errors/404";
+        try {
+            return templateEngine.process(template, ctx).replace("%{css_path}%", contextPath + "/" + themeAssets + "/css")
+                    .replace("%{js_path}%", contextPath + "/" + themeAssets + "/js").replace("%{img_path}%", contextPath + "/" + themeAssets + "/img");
+        } catch (TemplateInputException e) {
+            if (isMissingTemplate(e, template)) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    /** True when the template could not be found (as opposed to being found and broken): Spring's resolver says so in the message, others via a missing-file cause. */
+    private static boolean isMissingTemplate(TemplateInputException e, String template) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.io.FileNotFoundException || t instanceof java.nio.file.NoSuchFileException) {
+                return true;
+            }
+            if (t.getMessage() != null && t.getMessage().contains("Error resolving template [" + template + "]")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * View folder for the given theme: the category theme's {@code directory}
+     * (e.g. {@code modern}), falling back to the configured {@code htcms.fe.theme}
+     * when the theme has no directory set. Used as {@code views/fe/<dir>/<viewName>}.
+     */
+    String resolveThemeDir(ThemeData themeData) {
+        String dir = themeData != null ? themeData.getDirectory() : null;
+        return (dir != null && !dir.isBlank()) ? dir : theme;
+    }
+
+    /**
+     * Asset base for the given theme: {@code <htcms.fe.theme_assets_base>/<directory>} (default {@code assets/fe}) derived from the
+     * category theme, falling back to the configured {@code htcms.fe.theme_assets}
+     * when the theme has no directory set.
+     */
+    String resolveThemeAssets(ThemeData themeData) {
+        String dir = themeData != null ? themeData.getDirectory() : null;
+        return (dir != null && !dir.isBlank()) ? themeAssetsBase + "/" + dir : themeAssets;
+    }
+
+    /**
+     * Build the {@code lang/platform} link prefix (e.g. {@code en/web}) from the resolved
+     * language ISO and platform link-rewrite, falling back to the configured frontend
+     * defaults when either is missing. Returns {@code null} only when no prefix can be formed.
+     */
+    private String buildUrlPrefix(String langIso, String platformLinkRewrite) {
+        String lang = (langIso != null && !langIso.isBlank()) ? langIso : defaultLang;
+        String platform = (platformLinkRewrite != null && !platformLinkRewrite.isBlank())
+                ? platformLinkRewrite : defaultPlatform;
+        if ((lang == null || lang.isBlank()) && (platform == null || platform.isBlank())) {
+            return null;
+        }
+        return (lang == null ? "" : lang) + "/" + (platform == null ? "" : platform);
+    }
+
+    private String resolveTitle(MetaData meta, Html html) {
+        if (html != null && html.getHead() != null && html.getHead().getTitle() != null && !html.getHead().getTitle().isBlank()) {
+            return html.getHead().getTitle();
+        }
+        CategoryData c = meta.getCategory();
+        if (c != null) {
+            if (c.getMetaTitle() != null && !c.getMetaTitle().isBlank()) {
+                return c.getMetaTitle();
+            }
+            if (c.getTitle() != null && !c.getTitle().isBlank()) {
+                return c.getTitle();
+            }
+        }
+        return meta.getSite() != null && meta.getSite().getName() != null ? meta.getSite().getName() : "HashtagCMS";
+    }
+
+    /**
+     * SEO meta tags: the API's resolved values ({@code html.head.meta}: SEO module, then category)
+     * when present, else the category's own description and keywords.
+     */
+    private String seoMeta(Html html, CategoryData c) {
+        CategoryMeta m = html != null && html.getHead() != null ? html.getHead().getMeta() : null;
+        String description = m != null ? m.getMetaDescription() : (c != null ? c.getMetaDescription() : null);
+        String keywords = m != null ? m.getMetaKeywords() : (c != null ? c.getMetaKeywords() : null);
+        String robots = m != null ? m.getMetaRobots() : null;
+        String canonical = m != null ? m.getMetaCanonical() : null;
+        StringBuilder sb = new StringBuilder();
+        if (description != null && !description.isBlank()) {
+            sb.append("<meta name=\"description\" content=\"").append(escapeAttr(description)).append("\">\n");
+        }
+        if (keywords != null && !keywords.isBlank()) {
+            sb.append("<meta name=\"keywords\" content=\"").append(escapeAttr(keywords)).append("\">\n");
+        }
+        if (robots != null && !robots.isBlank()) {
+            sb.append("<meta name=\"robots\" content=\"").append(escapeAttr(robots)).append("\">\n");
+        }
+        if (canonical != null && !canonical.isBlank()) {
+            sb.append("<link rel=\"canonical\" href=\"").append(escapeAttr(canonical)).append("\">\n");
+        }
+        return sb.toString();
+    }
+
+    /** Snippets joined in their {@code order}. */
+    private static String joinHtml(java.util.List<HtmlContent> parts) {
+        if (parts == null || parts.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        parts.stream()
+                .filter(p -> p != null && p.getHtml() != null)
+                .sorted(java.util.Comparator.comparing(p -> p.getOrder() == null ? 0 : p.getOrder()))
+                .forEach(p -> sb.append(p.getHtml()).append("\n"));
+        return sb.toString();
+    }
+
+    /** Current viewer auth state exposed to module templates as {@code auth}. */
+    private Map<String, Object> currentAuth() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        boolean loggedIn = a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken);
+        String name = "";
+        boolean staff = false;
+        if (loggedIn && a.getPrincipal() instanceof CustomUserDetails cud && cud.getUser() != null) {
+            name = cud.getUser().getName();
+            staff = cud.getUser().getUserType() != null && "Staff".equals(cud.getUser().getUserType().name());
+        }
+        return Map.of("loggedIn", loggedIn, "name", name != null ? name : "", "staff", staff);
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static String escapeAttr(String s) {
+        return escape(s).replace("\"", "&quot;");
+    }
+
+    private static String escape(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}

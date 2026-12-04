@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{views/be/modern/index}">
+
+<head>
+    <title>Dashboard</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <h1 th:text="${moduleName != null ? moduleName : 'Dashboard'}">Dashboard</h1>
+    <div class="row">
+        <div class="col-xs-6 col-md-4" th:each="widget : ${widgets}">
+            <div class="panel panel-default">
+                <div class="panel-heading" th:text="${widget['title']}">Title</div>
+                <div class="panel-body alert-info" th:text="${widget['data']}">Data</div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

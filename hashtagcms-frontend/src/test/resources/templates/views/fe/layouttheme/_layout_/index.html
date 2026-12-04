@@ -1,0 +1,3 @@
+<!DOCTYPE html>
+<html th:lang="${lang.isoCode}" th:dir="${dir}"><head><title th:text="${title}">t</title><th:block th:utext="${headContent}"></th:block><th:block th:utext="${seoHead}"></th:block><meta name="mark" th:content="${pageMark}"></head>
+<body th:class="${bodyClass}"><div id="wrap" th:utext="${body}"></div><th:block th:utext="${footerContent}"></th:block><th:block th:utext="${seoFooter}"></th:block><i id="bc" th:utext="${bodyContent}"></i><b id="lc" th:text="${langCode}"></b><span id="css" th:text="${cssPath}"></span></body></html>

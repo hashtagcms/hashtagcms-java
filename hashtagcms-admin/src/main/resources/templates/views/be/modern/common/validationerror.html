@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="validationerror" class="form-group">
+    <div th:if="${errors != null and !errors.isEmpty()}" class="alert alert-danger">
+        <ul>
+            <li th:each="error : ${errors}" th:text="${error}">Error message</li>
+        </ul>
+    </div>
+</div>
+</html>

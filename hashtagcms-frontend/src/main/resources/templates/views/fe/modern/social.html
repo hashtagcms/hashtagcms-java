@@ -1,0 +1,16 @@
+<div class="socials-container" th:if="${data != null}">
+    <h5 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4"
+        th:text="${h.trans('hashtagcms::links.follow_us', 'Follow Us')}">Follow Us</h5>
+    <div class="flex items-center space-x-3">
+        <th:block th:with="items=${data instanceof T(java.util.Map) and data.containsKey('results') ? data.results : data}">
+            <a th:each="social : ${items}"
+               th:with="sCss=${#strings.toLowerCase(social.name)}, sLabel=${social.name}"
+               th:class="'w-9 h-9 rounded-full bg-slate-800 hover:bg-blue-600 flex items-center justify-center text-slate-300 hover:text-white transition-colors duration-200 social-' + ${sCss}"
+               th:href="${#strings.trim(social.value)}"
+               th:title="${sLabel}"
+               target="_blank" rel="noopener nofollow">
+                <i th:class="'fa fa-' + ${sCss}"></i>
+            </a>
+        </th:block>
+    </div>
+</div>

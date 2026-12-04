@@ -1,0 +1,31 @@
+<section xmlns:th="http://www.thymeleaf.org"
+         class="py-24 bg-white relative overflow-hidden" id="faq">
+    <div class="container mx-auto px-4 lg:px-12 relative z-10">
+        <div class="text-center max-w-2xl mx-auto mb-20">
+            <h2 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.faq_title','Frequently asked questions')}">Frequently asked questions</h2>
+            <p class="text-lg text-slate-500 font-normal leading-relaxed" th:text="${h.trans('hashtagcms::messages.faq_desc','Everything you need to know about the platform.')}">Everything you need to know about the platform.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div class="modern-card modern-card-hover p-10 flex flex-col h-full group bg-white border-slate-100 shadow-sm">
+                <div class="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400 group-hover:bg-slate-900 group-hover:text-white transition-all duration-500 shadow-sm"><i class="fa fa-gift text-xl"></i></div>
+                <h4 class="text-xl font-bold text-slate-900 mb-4 mt-5" th:text="${h.trans('hashtagcms::messages.faq_q1','Is it free to use?')}">Is it free to use?</h4>
+                <p class="text-slate-500 leading-relaxed text-sm" th:text="${h.trans('hashtagcms::messages.faq_a1','Yes, the core is released under the Apache 2.0 license, guaranteeing boundless flexibility for your projects.')}">Yes, the core is released under the Apache 2.0 license, guaranteeing boundless flexibility for your projects.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 flex flex-col h-full group bg-white border-slate-100 shadow-sm">
+                <div class="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400 group-hover:bg-slate-900 group-hover:text-white transition-all duration-500 shadow-sm"><i class="fa fa-bug text-xl"></i></div>
+                <h4 class="text-xl font-bold text-slate-900 mb-4 mt-5" th:text="${h.trans('hashtagcms::messages.support','Do you offer support?')}">Do you offer support?</h4>
+                <p class="text-slate-500 leading-relaxed text-sm" th:text="${h.trans('hashtagcms::messages.faq_a2','Submit your bug at github and our team will look into that. We will try our best to fix it as soon as possible.')}">Submit your bug at github and our team will look into that. We will try our best to fix it as soon as possible.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 flex flex-col h-full group bg-white border-slate-100 shadow-sm">
+                <div class="w-12 h-12 bg-slate-50 rounded-lg flex items-center justify-center text-slate-400 group-hover:bg-slate-900 group-hover:text-white transition-all duration-500 shadow-sm"><i class="fa fa-question-circle text-xl"></i></div>
+                <h4 class="text-xl font-bold text-slate-900 mb-4 mt-5" th:text="${h.trans('hashtagcms::messages.faq_q3','Need professional help?')}">Need professional help?</h4>
+                <p class="text-slate-500 leading-relaxed text-sm mb-8" th:text="${h.trans('hashtagcms::messages.faq_a3','Our team can help you design, build and migrate your site.')}">Our team can help you design, build and migrate your site.</p>
+                <div class="mt-auto">
+                    <a th:href="${h.path('contact')}" class="text-sm font-bold text-blue-600 hover:text-blue-700 transition-colors inline-flex items-center gap-2 group">
+                        <span th:text="${h.trans('hashtagcms::links.get_in_touch','Get in touch')}">Get in touch</span> <i class="fa fa-arrow-right text-[10px] transform group-hover:translate-x-1 transition-transform"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

@@ -1,0 +1,40 @@
+#!/usr/bin/env sh
+# htcms — HashtagCMS CLI (the Java equivalent of Laravel's `php artisan`).
+#
+# Usage:
+#   ./htcms cms:help                          list all commands
+#   ./htcms cms:version
+#   ./htcms cms:user-password <email> <pass>
+#
+# It simply runs the built application jar in CLI mode (no web server).
+# Build the jar first with:  mvn -DskipTests -pl hashtagcms-app -am package
+set -e
+
+DIR="$(cd "$(dirname "$0")" && pwd)"
+JAR="$(ls -t "$DIR/hashtagcms-app/target"/hashtagcms-app-*.jar 2>/dev/null | grep -v '\-sources' | grep -v '\-javadoc' | head -n 1 || true)"
+if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
+  JAR="$DIR/hashtagcms-app/target/hashtagcms-app-1.0.0.jar"
+fi
+
+if [ ! -f "$JAR" ]; then
+  echo "Application jar not found: $JAR" >&2
+  echo "Build it first:  mvn -DskipTests -pl hashtagcms-app -am package" >&2
+  exit 1
+fi
+
+# Default to cms:help if no arguments provided
+if [ $# -eq 0 ]; then
+  set -- "cms:help"
+elif [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+  shift
+  set -- "cms:help" "$@"
+fi
+
+# Honour JAVA_HOME if set, else fall back to whatever `java` is on PATH.
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVA="$JAVA_HOME/bin/java"
+else
+  JAVA="java"
+fi
+
+exec "$JAVA" -jar "$JAR" "$@"

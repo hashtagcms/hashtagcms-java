@@ -1,0 +1,366 @@
+# Console Commands Reference
+
+HashtagCMS Java provides a console — **`./htcms`** — the equivalent of Laravel's
+`php artisan`. It exposes `cms:*` commands to install the CMS, scaffold code, and
+manage data, backed by the same Spring context the web app uses.
+
+> **`./htcms` vs `./cms`** — they are different tools. `./cms` is the dev-workflow
+> helper (build / run / status / assets); `./htcms` runs the application's `cms:*`
+> **commands**. This page documents `./htcms`.
+
+## Running Commands
+
+The bundle jar has two run modes (mirroring Laravel's split of `artisan` vs the web
+entrypoint), chosen from the first argument:
+
+- **web** — `java -jar hashtagcms-app.jar` (no `cms:*` arg) boots the embedded server.
+- **cli** — `java -jar hashtagcms-app.jar cms:<command> …` runs one command with the
+  web server disabled, then exits.
+
+`./htcms` is the wrapper for cli mode. It runs the built jar and honours `JAVA_HOME`
+(the project requires **JDK 21**).
+
+```bash
+# Build the jar once (or use ./cms build):
+mvn -DskipTests -pl hashtagcms-app -am package
+
+./htcms help                 # list every command
+./htcms help cms:install     # help for a single command
+```
+
+Commands use the database in `application.properties` / `config/*.properties`. To
+target a **different** database (e.g. a fresh install), set it in the environment —
+these are read as standard Spring properties and don't interfere with command parsing:
+
+```bash
+SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/newdb" \
+SPRING_DATASOURCE_USERNAME=root SPRING_DATASOURCE_PASSWORD=secret \
+  ./htcms cms:install
+```
+
+Options are `--kebab-case`; quote values that contain spaces.
+
+---
+
+## Available Commands
+
+### Installation & Setup
+
+#### cms:install
+
+Install HashtagCMS: create the schema and seed data.
+
+**Usage**:
+```bash
+./htcms cms:install
+./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
+```
+
+**What it does**:
+- Verifies the database connection
+- Creates the schema by running the bundled Flyway baseline programmatically
+- Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
+  (foreign-key checks are disabled during the load)
+- Optionally resets/creates a Staff admin (`--admin-email` / `--admin-password`)
+
+**Options**:
+
+| Option | Default | Description |
+|---|---|---|
+| `--langs` | `en` | Informational (translation-content seeding is not ported) |
+| `--schema-only` | `false` | Create schema only; skip seeding |
+| `--force` | `false` | Seed even tables that already contain rows |
+| `--admin-email` | — | After seeding, reset/create this Staff admin |
+| `--admin-password` | — | Password for `--admin-email` |
+
+**Interactive**: No. Idempotent — already-populated tables are skipped.
+
+---
+
+#### cms:version
+
+Display the current HashtagCMS version.
+
+**Usage**:
+```bash
+./htcms cms:version
+```
+
+**Output**:
+```
+Hashtag CMS (Java) — version 260120261047
+```
+
+---
+
+#### cms:showInstructions
+
+Print getting-started instructions.
+
+**Usage**:
+```bash
+./htcms cms:showInstructions
+```
+
+---
+
+#### cms:user-password
+
+Set (reset) a user's password, encoded with BCrypt (strength 12) — the same encoding
+the web login verifies against. There is no PHP equivalent (Laravel uses `tinker`).
+
+**Usage**:
+```bash
+./htcms cms:user-password admin@admin.com 'S3cret!'
+```
+
+**Options**: None (email and password are positional arguments).
+
+---
+
+## Code Generation
+
+### cms:module _(Full Scaffold)_
+
+Scaffold an **entire** admin-panel module in one command — entity, wrapper,
+controller, view template, Flyway migration, **and** the `cms_modules` menu row.
+The other `cms:*` generators below produce one file each; `cms:module` produces the
+whole module. Run it in a terminal to be prompted for the required values, or pass
+everything as options.
+
+**Usage**:
+```bash
+# Simple lookup module (a translatable-free `name` column)
+./htcms cms:module --name Tags --controller tag --fields "slug:string,priority:int"
+
+# Multilingual module (name lives per-language, like Country)
+./htcms cms:module --name Brands --controller brand --with-lang \
+  --fields "logo:string,rank:int,active:bool" --icon "fa fa-tag"
+
+# Preview only — writes nothing
+./htcms cms:module --name Products --controller product --dry-run
+```
+
+**Options / prompts**:
+
+| Option | Default | Description |
+|---|---|---|
+| `--name` | *(prompted)* | Menu label, e.g. `Products` |
+| `--controller` | *(prompted)* | URL/controller segment (singular, lower-case), e.g. `product` |
+| `--fields` | *(none)* | Scalar columns: `name[:type][,name[:type]…]`. Types: `string`, `text`, `int`, `long`, `bool`, `decimal`, `date` (default `string`). |
+| `--with-lang` | `false` | Create a translatable `*_langs` table (the `name` label lives per language). |
+| `--sub-title` | `Manage <name>` | Sub-title shown in the UI |
+| `--icon` | `fa fa-cube` | Font Awesome icon class |
+| `--parent-id` | `0` | Parent module id (0 = top level) |
+| `--position` | `100` | Sort position |
+| `--dry-run` | `false` | Print the file plan and exit without writing. |
+| `--skip-db-row` | `false` | Generate files but do not insert the `cms_modules` row (useful with no DB). |
+| `--output` | `generated` | Output dir — **used only outside the monorepo** (see below). |
+| `--force` | `false` | Overwrite files that already exist. |
+
+**What it generates** (for controller `brand`, `--with-lang`):
+
+| File | Purpose |
+|---|---|
+| `…/core/model/Brand.java` | JPA entity |
+| `…/core/model/BrandLang.java` | translations (only with `--with-lang`) |
+| `…/admin/cmsmodel/BrandWrapper.java` | Eloquent wrapper |
+| `…/admin/cmsmodel/BrandLangWrapper.java` | lang wrapper (only with `--with-lang`) |
+| `…/admin/controller/BrandController.java` | controller with a working `/save` |
+| `…/templates/views/be/modern/brand/addedit.html` | add/edit form |
+| `…/core/resources/db/migration/V<n>__create_brands.sql` | table(s) |
+| `cms_modules` row | left-nav entry |
+
+**Where files land** — when run inside the HashtagCMS monorepo, files are written
+straight into `hashtagcms-core` / `hashtagcms-admin` (packages `hashtag.cms.core.*`
+and `hashtag.cms.admin.*`); the migration version auto-increments (`V<max+1>__…`).
+Run **outside** the monorepo (e.g. in a consuming app) and everything is written
+under `--output` (default `generated/`) using `hashtag.cms.app.*` packages — move the
+files into your source tree.
+
+**Auto-wiring** — the generated controller carries `@HashtagAdminController` and the
+wrapper carries `@EloquentModel`, so Spring component scanning registers both
+automatically. **No `AdminAutoConfiguration` edit is needed.** (In a consuming app,
+make sure your `@ComponentScan` covers the packages the files were moved into.)
+
+**After generating**: rebuild (`./cms build`), apply the migration (enable Flyway or
+run `cms:install` on a fresh DB), and restart — the module appears in the left-nav.
+
+> The single-file generators below (`cms:controller`, `cms:model`, `cms:validator`)
+> remain useful for adding one piece to an existing module or customising output
+> packages. `cms:module` is the fast path for a brand-new module.
+
+---
+
+#### cms:controller
+
+Create an admin controller extending `BaseController`.
+
+**Usage**:
+```bash
+./htcms cms:controller Product --module product
+```
+
+**Options**:
+
+| Option | Default | Description |
+|---|---|---|
+| `--module` | *(lower-cased name)* | URL segment |
+| `--package` | `hashtag.cms.app.controller` | Java package |
+| `--output` | `generated` | Output directory |
+| `--force` | `false` | Overwrite if the file exists |
+
+---
+
+#### cms:model
+
+Create an `EloquentWrapper` model.
+
+**Usage**:
+```bash
+./htcms cms:model Product
+```
+
+**Options**: `--package` (`hashtag.cms.app.cmsmodel`), `--output` (`generated`), `--force`.
+
+---
+
+#### cms:validator
+
+Scaffold a validator rules class (Laravel-style rules map, used with `HashtagCmsValidator`).
+
+**Usage**:
+```bash
+./htcms cms:validator Product
+```
+
+**Options**: `--package` (`hashtag.cms.app.validation`), `--output` (`generated`), `--force`.
+
+---
+
+#### cms:auth
+
+Create a frontend auth controller stub.
+
+**Usage**:
+```bash
+./htcms cms:auth
+```
+
+**Options**: `--package` (`hashtag.cms.app.controller`), `--output` (`generated`), `--force`.
+
+> Generators write starter `.java` files under `--output` (default `generated/`);
+> move them into your source tree. Existing files aren't overwritten without `--force`.
+
+---
+
+## Data & Operations
+
+#### cms:validation
+
+List a table's columns (name, type, nullability) — handy when building validators.
+
+**Usage**:
+```bash
+./htcms cms:validation users
+```
+
+---
+
+#### cms:exportdata
+
+Export a table's rows to a JSON file, or `all` for every base table.
+
+**Usage**:
+```bash
+./htcms cms:exportdata cms_modules --output export
+./htcms cms:exportdata all --output export
+```
+
+**Options**: `--output` (default `export`). Temporal columns are stored in MySQL string
+form so re-import is lossless.
+
+---
+
+#### cms:importdata
+
+Import rows from a JSON file (produced by `cms:exportdata`) into a table.
+
+**Usage**:
+```bash
+./htcms cms:importdata export/cms_modules.json
+./htcms cms:importdata export/cms_modules.json --table cms_modules
+```
+
+**Options**: `--table` (defaults to the file's base name).
+
+---
+
+#### cms:register-modules-from-view-folder
+
+Scan a theme's template folder and register each template as a Frontend Module
+(a row in `modules`).
+
+**Usage**:
+```bash
+./htcms cms:register-modules-from-view-folder --site-id 1
+./htcms cms:register-modules-from-view-folder --path path/to/views/fe/modern --site-id 1
+```
+
+**Options**:
+
+| Option | Default | Description |
+|---|---|---|
+| `--path` | `hashtagcms-frontend/…/views/fe/modern` | Directory of templates to scan |
+| `--site-id` | `1` | Site to register the modules for |
+
+**What it does**: for each `.html`, derives `view_name`, a `MODULE_*` alias, and a
+title-cased name; skips folders `auth/_layout_/_services_/example/fragments` and
+modules that already exist.
+
+---
+
+#### cms:language-install
+
+Install languages: insert into `langs` and link each to a site in `lang_site`.
+
+**Usage**:
+```bash
+./htcms cms:language-install fr,de,ar --site-id 1
+```
+
+**Options**: `--site-id` (default `1`).
+
+**What it does**: for each ISO code, inserts the language (name + RTL flag from a
+built-in table for common languages; `ar/he/ur/fa` are flagged RTL) and links it to
+the site. Re-runs report "already present". Per-language translation **content** is
+not seeded.
+
+---
+
+## Fresh Install Walkthrough
+
+```bash
+# 1. create an empty database
+mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4;"
+
+# 2. create schema + seed, with a known admin login
+SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
+  ./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
+
+# 3. optional: add languages / register theme modules
+SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" ./htcms cms:language-install fr,de
+SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" ./htcms cms:register-modules-from-view-folder
+```
+
+The seed is a snapshot of the reference dataset (sites, hooks, categories, modules,
+`cms_modules`, roles, users, world cities, …). Because it includes a `users` snapshot,
+always set your own admin via `--admin-email/--admin-password` (or `cms:user-password`)
+rather than relying on the seed's password.
+
+---
+
+## Next Steps
+
+- [Configuration](03-configuration.md) — Configure your CMS
+- [Configuration Reference](04-config-reference.md) — All configuration keys

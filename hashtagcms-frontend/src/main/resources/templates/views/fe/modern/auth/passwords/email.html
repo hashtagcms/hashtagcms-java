@@ -1,0 +1,25 @@
+<div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-modern-bg min-h-[90vh] flex items-center">
+    <div class="container mx-auto px-4 lg:px-8">
+        <div class="max-w-md mx-auto">
+            <div class="modern-card">
+                <div class="bg-modern-card-header p-8 text-white text-center">
+                    <div class="w-16 h-16 bg-white/10 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fa fa-key text-2xl"></i></div>
+                    <h1 class="text-3xl font-bold tracking-tight" th:text="${h.trans('hashtagcms::auth.Reset Password','Reset Password')}">Reset Password</h1>
+                    <p class="text-white/80 mt-2 font-medium" th:text="${h.trans('hashtagcms::auth.enter_email_reset','Enter your email to receive a reset link')}">We'll email you a reset link</p>
+                </div>
+                <div class="p-8 lg:p-10 bg-white">
+                    <form method="POST" th:action="${h.path('password/email')}" class="space-y-6">
+                        <div class="space-y-2">
+                            <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.E-Mail Address','Email Address')}">Email Address</label>
+                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">
+                        </div>
+                        <div class="pt-2"><button type="submit" class="modern-button w-full" th:text="${h.trans('hashtagcms::auth.Send Password Reset Link','Send Password Reset Link')}">Send Reset Link</button></div>
+                    </form>
+                </div>
+                <div class="px-8 pb-8 bg-white text-center border-t border-slate-100">
+                    <p class="text-sm text-slate-500 mt-6"><span th:text="${h.trans('hashtagcms::auth.remember_password','Remember your password?')}">Remembered it?</span> <a th:href="${h.path('login')}" class="text-modern-blue hover:text-modern-navy font-bold" th:text="${h.trans('hashtagcms::auth.login_here','Login here')}">Back to login</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

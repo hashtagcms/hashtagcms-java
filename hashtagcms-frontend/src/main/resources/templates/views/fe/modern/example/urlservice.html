@@ -1,0 +1,10 @@
+<section xmlns:th="http://www.thymeleaf.org" class="py-16 bg-white border-t border-slate-100">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="modern-card bg-white border-slate-100 shadow-sm p-10">
+            <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-3">Example</p>
+            <h2 class="text-2xl font-bold text-slate-900 mb-2 tracking-tight">URL Service</h2>
+            <p class="text-slate-500 text-sm mb-6">Data fetched from an external URL/API.</p>
+            <pre class="bg-slate-50 border border-slate-100 rounded-lg p-4 text-xs text-slate-600 overflow-x-auto" th:text="${data != null ? data : (serviceData != null ? serviceData : h.trans('hashtagcms::messages.no_data','No data'))}">data</pre>
+        </div>
+    </div>
+</section>
