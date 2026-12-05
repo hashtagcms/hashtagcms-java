@@ -7,6 +7,7 @@ import org.hashtagcms.core.model.User;
 import org.hashtagcms.core.model.UserProfile;
 import org.hashtagcms.core.repo.jparepos.UserProfileRepository;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
+import org.hashtagcms.core.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -23,7 +24,9 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -82,15 +85,18 @@ public class ApiAuthController {
         String p = resolve(password, "password", body, request);
         String pc = resolve(passwordConfirmation, "password_confirmation", body, request);
 
-        if (n == null || n.isBlank() || e == null || e.isBlank() || p == null || p.length() < 6) {
-            return ResponseEntity.status(422).body(Map.of("message", "Name, valid email and a 6+ char password are required."));
+        // PHP getApiRegisterRules(): name required|max:255, email required|email|max:255|unique, password required|min:6.
+        Map<String, List<String>> errors = new LinkedHashMap<>();
+        requiredMax(errors, "name", n, 255);
+        emailRule(errors, e);
+        passwordRule(errors, p);
+        if (!errors.containsKey("password") && pc != null && !p.equals(pc)) {
+            addError(errors, "password", "The password confirmation does not match.");
         }
-        if (pc != null && !p.equals(pc)) {
-            return ResponseEntity.status(422).body(Map.of("message", "The password confirmation does not match."));
+        if (!errors.containsKey("email") && userRepository.getUserByEmail(e).isPresent()) {
+            addError(errors, "email", "The email has already been taken.");
         }
-        if (userRepository.getUserByEmail(e).isPresent()) {
-            return ResponseEntity.status(422).body(Map.of("message", "The email has already been taken."));
-        }
+        if (!errors.isEmpty()) return ResponseEntity.status(422).body(errors);
         User user = User.builder()
                 .name(n)
                 .email(e.toLowerCase())
@@ -101,7 +107,8 @@ public class ApiAuthController {
 
         String token = tokenService.issue(user.getId(),
                 LocalDateTime.now() + "_register_" + user.getName() + "_" + user.getId());
-        return ResponseEntity.ok(Map.of("user", userView(user), "token", tokenPayload(token)));
+        // PHP returns the freshly created model here, not a UserResource.
+        return ResponseEntity.ok(Map.of("user", registeredUser(user), "token", tokenPayload(token)));
     }
 
     public ResponseEntity<?> register(String name, String email, String password, String passwordConfirmation) {
@@ -123,12 +130,15 @@ public class ApiAuthController {
         return doLogin(email, password);
     }
 
-    /** PHP: {@code AuthController::me} / {@code validateToken} — current user for the bearer token. */
+    /**
+     * PHP: {@code AuthController::me} / {@code validateToken} — current user for the bearer token. PHP returns a
+     * bare {@code UserResource}, which Laravel wraps in {@code {"data": ...}}; this does the same.
+     */
     @GetMapping({"/me", "/v1/me", "/v1/validate"})
     public ResponseEntity<?> me(@RequestHeader(value = "Authorization", required = false) String auth) {
         User user = currentUser(auth);
         if (user == null) return unauthorized();
-        return ResponseEntity.ok(userView(user));
+        return ResponseEntity.ok(Map.of("data", userResource(user)));
     }
 
     /** PHP: {@code AuthController::logout} — revoke the presented token. */
@@ -161,9 +171,14 @@ public class ApiAuthController {
         String dobStr = resolve(dateOfBirth, "date_of_birth", body, request);
         String g = resolve(gender, "gender", body, request);
 
-        if (n == null || n.isBlank() || m == null || m.isBlank()) {
-            return ResponseEntity.status(422).body(Map.of("message", "Name and mobile are required."));
-        }
+        // PHP rules: name required|max:130, father/mother name max:255, mobile required|max:50, gender max:20.
+        Map<String, List<String>> errors = new LinkedHashMap<>();
+        requiredMax(errors, "name", n, 130);
+        optionalMax(errors, "father_name", fn, 255);
+        optionalMax(errors, "mother_name", mn, 255);
+        requiredMax(errors, "mobile", m, 50);
+        optionalMax(errors, "gender", g, 20);
+        if (!errors.isEmpty()) return ResponseEntity.status(422).body(errors);
         LocalDate dob = parseDate(dobStr);
         java.sql.Date dobSql = dob != null ? java.sql.Date.valueOf(dob) : null;
         Timestamp now = Timestamp.valueOf(LocalDateTime.now());
@@ -189,13 +204,15 @@ public class ApiAuthController {
         }
         jdbcTemplate.update("UPDATE users SET name = ? WHERE id = ?", n, user.getId());
         user.setName(n);
-        return ResponseEntity.ok(Map.of("message", "Profile updated successfully", "user", userView(user)));
+        return ResponseEntity.ok(Map.of("message", "Profile updated successfully", "user", userResource(user)));
     }
 
     private ResponseEntity<?> doLogin(String email, String password) {
-        if (email == null || email.isBlank() || password == null || password.length() < 6) {
-            return ResponseEntity.status(422).body(Map.of("message", "Email and a 6+ char password are required."));
-        }
+        // PHP rules: email required|email|max:255, password required|min:6.
+        Map<String, List<String>> errors = new LinkedHashMap<>();
+        emailRule(errors, email);
+        passwordRule(errors, password);
+        if (!errors.isEmpty()) return ResponseEntity.status(422).body(errors);
         Optional<User> found = userRepository.getUserByEmail(email.trim());
         if (found.isEmpty() || found.get().getPassword() == null
                 || !passwordEncoder.matches(password, found.get().getPassword())) {
@@ -204,7 +221,7 @@ public class ApiAuthController {
         User user = found.get();
         String token = tokenService.issue(user.getId(),
                 LocalDateTime.now() + "_login_" + user.getName() + "_" + user.getId());
-        return ResponseEntity.ok(Map.of("user", userView(user), "token", tokenPayload(token)));
+        return ResponseEntity.ok(Map.of("user", userResource(user), "token", tokenPayload(token)));
     }
 
     private String resolve(String direct, String key, Map<String, Object> body, HttpServletRequest request) {
@@ -225,13 +242,93 @@ public class ApiAuthController {
         return userId == null ? null : userRepository.findById(userId.intValue()).orElse(null);
     }
 
-    private Map<String, Object> userView(User u) {
+    private static final DateTimeFormatter DB_DATETIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter MODEL_DATETIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSS'Z'");
+
+    /**
+     * PHP {@code UserResource}: id, name, email, emailVerifiedAt, facebookUserId, googleUserId, userType, roles
+     * (names), sites (contexts) and, when the user has one, profile.
+     */
+    Map<String, Object> userResource(User u) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", u.getId());
         m.put("name", u.getName());
         m.put("email", u.getEmail());
-        m.put("user_type", u.getUserType() != null ? u.getUserType().name() : null);
+        m.put("emailVerifiedAt", u.getEmailVerifiedAt() == null ? null
+                : DB_DATETIME.format(u.getEmailVerifiedAt().toInstant().atZone(java.time.ZoneId.systemDefault())));
+        m.put("facebookUserId", u.getFacebookUserId());
+        m.put("googleUserId", u.getGoogleUserId());
+        m.put("userType", u.getUserType() != null ? u.getUserType().name() : null);
+        m.put("roles", u.getRoles() == null ? List.of()
+                : u.getRoles().stream().map(r -> r.getName()).toList());
+        m.put("sites", u.getSites() == null ? List.of()
+                : u.getSites().stream().map(s -> s.getContext()).toList());
+        UserProfile profile = userProfileRepository == null || u.getId() == null ? null
+                : userProfileRepository.findByUserIdAndDeletedAtIsNull(u.getId()).orElse(null);
+        if (profile != null) {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("fatherName", profile.getFatherName());
+            p.put("motherName", profile.getMotherName());
+            p.put("idCardType", profile.getIdCardType());
+            p.put("idCardNumber", profile.getIdCardNumber());
+            p.put("mobile", profile.getMobile());
+            p.put("dateOfBirth", profile.getDateOfBirth() != null ? profile.getDateOfBirth().toString() : null);
+            p.put("gender", profile.getGender());
+            m.put("profile", p);
+        }
         return m;
+    }
+
+    /** PHP register returns the new Eloquent model: its fillable fields and timestamps, password hidden. */
+    Map<String, Object> registeredUser(User u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", u.getName());
+        m.put("email", u.getEmail());
+        m.put("user_type", u.getUserType() != null ? u.getUserType().name() : null);
+        m.put("updated_at", modelDate(u.getUpdatedAt()));
+        m.put("created_at", modelDate(u.getCreatedAt()));
+        m.put("id", u.getId());
+        return m;
+    }
+
+    private static String modelDate(java.util.Date d) {
+        return d == null ? null : MODEL_DATETIME.format(d.toInstant().atZone(ZoneOffset.UTC));
+    }
+
+    private static void emailRule(Map<String, List<String>> errors, String email) {
+        if (email == null || email.isBlank()) {
+            addError(errors, "email", "The email field is required.");
+        } else if (email.length() > 255) {
+            addError(errors, "email", "The email may not be greater than 255 characters.");
+        } else if (!PublicFormRules.isValidEmail(email)) {
+            addError(errors, "email", "The email must be a valid email address.");
+        }
+    }
+
+    private static void passwordRule(Map<String, List<String>> errors, String password) {
+        if (password == null || password.isEmpty()) {
+            addError(errors, "password", "The password field is required.");
+        } else if (password.length() < 6) {
+            addError(errors, "password", "The password must be at least 6 characters.");
+        }
+    }
+
+    private static void requiredMax(Map<String, List<String>> errors, String field, String value, int max) {
+        if (value == null || value.isBlank()) {
+            addError(errors, field, "The " + field.replace('_', ' ') + " field is required.");
+        } else {
+            optionalMax(errors, field, value, max);
+        }
+    }
+
+    private static void optionalMax(Map<String, List<String>> errors, String field, String value, int max) {
+        if (value != null && value.length() > max) {
+            addError(errors, field, "The " + field.replace('_', ' ') + " may not be greater than " + max + " characters.");
+        }
+    }
+
+    private static void addError(Map<String, List<String>> errors, String field, String message) {
+        errors.computeIfAbsent(field, k -> new ArrayList<>()).add(message);
     }
 
     private ResponseEntity<?> unauthorized() {
@@ -251,7 +348,7 @@ public class ApiAuthController {
     Map<String, Object> tokenPayload(String token) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("access_token", token);
-        m.put("scope", "[\"*\"]");
+        m.put("scope", List.of("*"));
         m.put("expires_at", expiresAt(ZonedDateTime.now(ZoneOffset.UTC)));
         return m;
     }
