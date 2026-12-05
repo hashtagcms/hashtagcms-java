@@ -39,25 +39,36 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException, ServletException {
         // 1) explicit, app-relative redirect (e.g. the required-login bounce target)
+        String target = target(request, response, authentication);
+        // PHP sendLoginResponse: AJAX / JSON callers get {message, redirect} instead of a redirect.
+        if (org.hashtagcms.core.web.RequestKinds.ajaxOrJson(request)) {
+            response.setStatus(HttpServletResponse.SC_OK);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"message\":\"Login successful\",\"redirect\":"
+                    + org.hashtagcms.core.web.RequestKinds.jsonString(target) + "}");
+            return;
+        }
+        response.sendRedirect(target);
+    }
+
+    /** Where the signed-in user goes next. */
+    private String target(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         String redirect = request.getParameter("redirect");
         if (isSafeRelative(redirect) && !org.hashtagcms.core.web.SafeRedirects.isLoginPage(redirect)) {
-            response.sendRedirect(redirect);
-            return;
+            return redirect;
         }
         // 2) the request that triggered login (intended URL)
         SavedRequest saved = requestCache.getRequest(request, response);
         if (saved != null) {
-            response.sendRedirect(saved.getRedirectUrl());
-            return;
+            return saved.getRedirectUrl();
         }
         // 3) route by user type. Staff go to the (never-prefixed) admin panel; a visitor goes
         // to the default target, keeping the request's lang/platform prefix so they stay in the
         // same language (mirrors htcms_get_path).
         String ctx = request.getContextPath();
-        String target = isStaff(authentication)
+        return isStaff(authentication)
                 ? ctx + adminPrefix + "/dashboard"
                 : ctx + org.hashtagcms.core.web.LangPlatformRedirects.apply(request, defaultTargetUrl);
-        response.sendRedirect(target);
     }
 
     private boolean isStaff(Authentication authentication) {

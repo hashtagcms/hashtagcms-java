@@ -120,17 +120,7 @@ public abstract class BaseController<T, ID> {
         }
         try {
             if (mediaStorageService != null) {
-                String stored = mediaStorageService.upload(module, file);
-                // PHP parity: UploadManager strips config('hashtagcmsadmin.media.upload_path') + '/' ('media/')
-                // so the stored database path is '<module>/<year>/<month>/<filename>'
-                if (stored != null) {
-                    if (stored.startsWith("media/")) {
-                        stored = stored.substring("media/".length());
-                    } else if (stored.startsWith("/media/")) {
-                        stored = stored.substring("/media/".length());
-                    }
-                }
-                return stored;
+                return withoutMediaPrefix(mediaStorageService.upload(module, file));
             } else {
                 String mod = (module != null && !module.isBlank()) ? module.toLowerCase() : "general";
                 java.time.LocalDate now = java.time.LocalDate.now();
@@ -150,6 +140,46 @@ public abstract class BaseController<T, ID> {
             throw e; // file type not allowed: report it instead of silently skipping the file
         } catch (Exception e) {
             log.error("Error uploading file for module '{}': {}", module, e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
+     * PHP parity: UploadManager strips config('hashtagcmsadmin.media.upload_path') + '/' ('media/'),
+     * so the stored database path is '<module>/<year>/<month>/<filename>'.
+     */
+    private static String withoutMediaPrefix(String stored) {
+        if (stored == null) return null;
+        if (stored.startsWith("media/")) return stored.substring("media/".length());
+        if (stored.startsWith("/media/")) return stored.substring("/media/".length());
+        return stored;
+    }
+
+    /**
+     * Uploads a JSON file (a festival's Lottie animation) as {@code <uuid>.json}, like PHP's
+     * {@code upload($module, $file, null, true)}. Returns null when no file was sent; a file that is not
+     * JSON throws {@link IllegalArgumentException} with a message for the save page.
+     */
+    protected String uploadJson(String module, org.springframework.web.multipart.MultipartFile file) {
+        if (file == null || file.isEmpty()) return null;
+        try {
+            byte[] data = file.getBytes();
+            org.hashtagcms.core.storage.MediaStorageService.assertJson(data);
+            if (mediaStorageService != null) {
+                return withoutMediaPrefix(mediaStorageService.uploadJson(module, data));
+            }
+            String mod = (module != null && !module.isBlank()) ? module.toLowerCase() : "general";
+            java.time.LocalDate now = java.time.LocalDate.now();
+            String folder = mod + "/" + now.getYear() + "/" + now.getMonth().name().toLowerCase() + "/";
+            java.io.File dir = new java.io.File("uploads/media/" + folder);
+            if (!dir.exists()) dir.mkdirs();
+            String fileName = java.util.UUID.randomUUID() + ".json";
+            java.nio.file.Files.write(new java.io.File(dir, fileName).toPath(), data);
+            return folder + fileName;
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("Error uploading JSON file for module '{}': {}", module, e.getMessage(), e);
             return null;
         }
     }
@@ -460,8 +490,85 @@ public abstract class BaseController<T, ID> {
         }
     }
 
+    /** A {@code datetime-local} value ({@code 2026-12-05T10:30}) or {@code yyyy-MM-dd HH:mm[:ss]} as a Date; blank is null. */
+    protected static java.util.Date parseDateTime(Object value) {
+        if (value == null || value.toString().isBlank()) return null;
+        String text = value.toString().trim().replace(' ', 'T');
+        if (text.length() == 10) text = text + "T00:00";
+        try {
+            return java.sql.Timestamp.valueOf(java.time.LocalDateTime.parse(text));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("Invalid date: " + value);
+        }
+    }
+
+    /**
+     * Every value submitted for a multi-select (e.g. {@code platform_id} on the add form), without blanks
+     * and the "0" placeholder; falls back to the single value in {@code request}.
+     */
+    protected List<String> submittedValues(String key, Map<String, Object> request) {
+        List<String> values = new ArrayList<>();
+        try {
+            org.springframework.web.context.request.RequestAttributes attrs =
+                    org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sAttrs) {
+                String[] all = sAttrs.getRequest().getParameterValues(key);
+                if (all != null) values.addAll(java.util.Arrays.asList(all));
+            }
+        } catch (Exception ignored) {
+            // no request bound: use the map
+        }
+        if (values.isEmpty() && request != null && request.get(key) != null) values.add(request.get(key).toString());
+        values.removeIf(v -> v == null || v.isBlank() || "0".equals(v.trim()));
+        return values.stream().map(String::trim).distinct().toList();
+    }
+
+    /**
+     * PHP's {@code toCamelCase} in the property controllers: "my-key_name" is "myKeyName", "My Key" is
+     * "myKey", and a value already in camel case only gets a lower-case first letter.
+     */
+    protected static String toCamelCase(String value) {
+        if (value == null || value.isBlank()) return value;
+        if (value.matches(".*[A-Z].*") && value.matches(".*[a-z].*") && !value.matches(".*[\\s\\-_].*")) {
+            return Character.toLowerCase(value.charAt(0)) + value.substring(1);
+        }
+        String[] words = value.trim().split("[\\s\\-_]+");
+        StringBuilder sb = new StringBuilder(words[0].toLowerCase(java.util.Locale.ROOT));
+        for (int i = 1; i < words.length; i++) {
+            String w = words[i].toLowerCase(java.util.Locale.ROOT);
+            if (!w.isEmpty()) sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * PHP's image fields: an uploaded file replaces the stored path, and a ticked {@code <field>_deleted}
+     * box empties it. Returns the new value, or null to leave the column as it is. A file type that is not
+     * allowed throws {@link IllegalArgumentException} with a message for the save page.
+     */
+    protected String imageFieldValue(String module, org.springframework.web.multipart.MultipartFile file,
+                                     String field, Map<String, Object> request) {
+        String uploaded = upload(module, file);
+        if (uploaded != null) return uploaded;
+        Object deleted = lastSubmittedValue(field + "_deleted", request.get(field + "_deleted"));
+        return deleted != null && !deleted.toString().isBlank() && !"0".equals(deleted.toString()) ? "" : null;
+    }
+
+    /**
+     * PHP {@code Str::kebab(strtolower(value))}: lower case; a run of white space before a letter becomes
+     * "-", any other white space goes ("Header Menu" is "header-menu", "fe/modern" stays as it is).
+     */
+    protected static String kebabLower(Object value) {
+        if (value == null) return null;
+        String lower = value.toString().toLowerCase(java.util.Locale.ROOT);
+        if (lower.matches("[a-z]+")) return lower;
+        return lower.replaceFirst("^[ \\t\\r\\n\\f\\x0B]+", "")
+                .replaceAll("[ \\t\\r\\n\\f\\x0B]+(?=[a-z])", "-")
+                .replaceAll("[ \\t\\r\\n\\f\\x0B]+", "");
+    }
+
     /** The message shown on the save page; never null, so a failed save never reads as a success. */
-    private static String saveErrorMessage(Exception e) {
+    protected static String saveErrorMessage(Exception e) {
         String message = e.getMessage();
         return message != null && !message.isBlank() ? message : "Could not save (" + e.getClass().getSimpleName() + ")";
     }
@@ -591,6 +698,12 @@ public abstract class BaseController<T, ID> {
         addEditOperations.saveDataAll(listingInfo, data, langData, null, null, id != null && id.length > 0 ? id[0] : null);
     }
 
+    /** Like {@link #saveDataWithLang} but returns the saved record's id (the new id on insert). */
+    @SafeVarargs
+    protected final ID saveDataWithLangReturningId(Map<String, Object> data, Map<String, Object> langData, ID... id) {
+        return addEditOperations.saveDataAll(listingInfo, data, langData, null, null, id != null && id.length > 0 ? id[0] : null);
+    }
+
     @SafeVarargs
     public final void saveDataWithLangAndSite(Map<String, Object> data, Map<String, Object> langData,
                                              Map<String, Object> siteData, ID... id) {
@@ -621,7 +734,7 @@ public abstract class BaseController<T, ID> {
      * semantics, the <b>last</b> submitted value wins — so when the raw request carries
      * more than one value for a key, use the last one instead of the collapsed map value.
      */
-    private Object lastSubmittedValue(String key, Object fallback) {
+    protected Object lastSubmittedValue(String key, Object fallback) {
         try {
             org.springframework.web.context.request.RequestAttributes attrs =
                     org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();

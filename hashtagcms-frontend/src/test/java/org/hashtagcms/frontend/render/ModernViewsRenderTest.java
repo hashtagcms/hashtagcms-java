@@ -152,10 +152,29 @@ class ModernViewsRenderTest {
     @Test
     void rendersLottie() {
         Context ctx = createContext(null);
-        ctx.setVariable("festival", Map.of("id", 1, "lottie", "anim.json", "lottieHideOnComplete", true));
+        Map<String, Object> attrs = new java.util.HashMap<>();
+        attrs.put("background", "transparent");
+        attrs.put("speed", 1);
+        attrs.put("mode", "normal");
+        attrs.put("direction", 1);
+        attrs.put("autoplay", true);
+        attrs.put("loop", false);
+        attrs.put("controls", false);
+        attrs.put("hover", false);
+        Map<String, Object> styles = Map.of("width", "100%", "height", "100%", "position", "fixed", "top", "0",
+                "left", "0", "zIndex", 9999999);
+        ctx.setVariable("festivals", List.of(
+                Map.of("id", 1, "lottie", "anim.json", "lottieHideOnComplete", true, "lottieAttributes", attrs, "lottieStyles", styles),
+                Map.of("id", 2, "lottie", "", "lottieAttributes", attrs, "lottieStyles", styles)));
         String out = templateEngine.process("views/fe/modern/_layout_/lottie", ctx);
         assertNotNull(out);
-        assertTrue(out.contains("lottiePlayer_1"));
+        // PHP lottie.blade.php: one player per festival with a lottie file; true flags are bare attributes
+        assertTrue(out.contains("lottiePlayer_1"), out);
+        assertTrue(!out.contains("lottiePlayer_2"), "a festival without a lottie file gets no player: " + out);
+        assertTrue(out.contains("autoplay"), out);
+        assertTrue(!out.contains(" loop"), out);
+        assertTrue(out.contains("mode=\"normal\""), out);
+        assertTrue(out.contains("z-index:9999999;"), out);
     }
 
     @Test

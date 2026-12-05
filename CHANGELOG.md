@@ -12,13 +12,21 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **All settings now use the `htcms.` prefix.** `cms.*` keys became `htcms.*`, `htcms.fe.*` became
+  `htcms.frontend.*`, and unprefixed keys moved under a section (`cache.enabled` became `htcms.cache.enabled`,
+  `pagination.*` became `htcms.admin.pagination.*`, and so on). HashtagCMS environment variables follow:
+  `CMS_*` became `HTCMS_*`, `HTCMS_FE_*` became `HTCMS_FRONTEND_*`, and `CACHE_ENABLED` became `HTCMS_CACHE_ENABLED`.
+  The frontend's internal key is now the same `htcms.api.internal-key` (`HTCMS_API_INTERNAL_KEY`) that the API checks.
+  The API prefix is read only from `htcms.api.prefix` and `htcms.api.route-prefix`. The old names are not read any
+  more. See `docs/16-property-names.md` for the full table. Rename the keys in your `.env` and
+  `config/application.properties`.
 - **Themes come from the themes table only.** `htcms.fe.theme` and `htcms.fe.theme_assets` are removed. Each page uses
   its category's theme, and templates and assets are read from `views/fe/<directory>/` and `assets/fe/<directory>/`.
   A theme with no directory set is reported on the page instead of falling back to `modern`. The only setting left is
-  `htcms.fe.theme-assets-base` (default `assets/fe`).
+  `htcms.frontend.theme-assets-base` (default `assets/fe`).
 - **Redis is optional and off by default.** The cache is in memory unless `REDIS_ENABLED=true`
   (`htcms.redis.enabled`). Set it if you used Redis before.
-- **Rate limits** are set only through `cms.security.rate-limit.*`. The unused `cms.api.throttle.*` settings are removed.
+- **Rate limits** are set only through `htcms.security.rate-limit.*`. The unused `htcms.api.throttle.*` settings are removed.
 - **Logging** defaults to INFO instead of DEBUG. Set `LOG_LEVEL_HASHTAG_CMS=DEBUG` for more detail.
 - **New `V2` migration** (`V2__background_jobs.sql`, MySQL and PostgreSQL) adds the `scheduled_tasks` and
   `background_jobs` tables. Existing installs get them on startup.
@@ -26,6 +34,11 @@ yet, so these changes will ship in the first Maven Central release.
   admin and add `?v=%{version}%` to the CSS and JS links (new installs get it from the seed).
 
 ### Security
+- **Admins need a site:** a staff user who is not a super admin and has no granted site (`site_user`) now gets 403
+  "User does not have access to any sites." in the admin, as in PHP's `BeMiddleware`. Before, such a user could see and
+  manage every site. The site switcher lists only granted sites. If the admin's current site isn't granted, it moves to
+  the first granted site. Signing out still works. **Upgrade note:** before upgrading, grant every non-super-admin staff
+  user their sites (Authors, then edit the user), or they will be locked out.
 - **Cache clear API:** the site value (`?site=` / `x-site`) must be letters, digits, `.`, `_` or `-`, as in PHP. A `*`
   could widen the Redis key pattern to every site; such values now get 400.
 - **Public forms (API and frontend):** contact and newsletter follow PHP's rules: name, email and comment required,
@@ -59,41 +72,150 @@ yet, so these changes will ship in the first Maven Central release.
 - **`sanitize()`** matches PHP: it removes script blocks and keeps normal text.
 
 ### Frontend
+- **Template helpers from PHP** on `h`: `h.getFormattedDate(date)` ("2 days ago", PHP `getFormattedDate`),
+  `h.languageUrl(iso[, path])` (`htcms_get_language_url`), `h.siteProps()` (`htcms_get_site_props`),
+  `h.configData(key)` (`htcms_get_config_data`: `langs`, `platforms`, `categories`, ...), `h.sharedData(alias)`
+  (`htcms_get_shared_data`, for modules marked "shared") and `h.resource(path)` (`htcms_get_resource`).
+- **Theme assets from a CDN:** `htcms.frontend.assets-base-url` (env `ASSET_URL`, PHP `assets_path.base_url`) serves theme
+  CSS, JS and images from another address, and `htcms.frontend.assets-base-url-by-domain` (`host=url,...`) sets one per
+  domain. Blank (the default) keeps serving them from the app.
+- **Modern theme:** the header has PHP's language switcher when the site has more than one language, the layout sets
+  `_siteProps_` for scripts, and blog dates read "2 days ago" as in PHP.
+- `ModuleData` (load-data API) carries the module's `shared` flag.
+- **Sign-in matches PHP.** Registration needs a 6-character password (was 8), as in PHP. After a password reset the
+  user is signed in and sent to the home page with "Your password has been reset!" in the message banner (was: sent to
+  the login page). AJAX / JSON logins get `{"message":"Login successful","redirect":...}`, or 422 with
+  `{"message", "errors": {"email": [...]}}`; a JSON logout gets 204. Browser forms still redirect. Social login is not
+  ported.
+- **Contact, newsletter and comment forms answer like PHP.** AJAX or JSON requests get JSON: `{success, message,
+  status}` for contact and newsletter (422 with field errors when invalid), and `{success, message, data, count}` for
+  comments (400 with `errors` when invalid). Plain form posts go back to the page with `success`, `errors`, `old` or
+  `results` flashed. The `isSaved` key is gone. Comments now check name, email and comment, and record the signed-in
+  user. A repeat newsletter sign-up gets the same thank-you as a new one, so the form does not reveal who is subscribed.
+- **`common/test`** redirects home and shows `?message=` in the page's message banner (`?error=1` for the error style),
+  as in PHP. Flash attributes from any redirect now reach the page and its module templates.
 - **Members-only pages** are decided only by the page's main (SEO) module. A members-only post in a list module no
   longer locks a public page. The login page no longer sends a guest to itself. Ported from PHP 3.1.2.
-- **Asset versions:** new `htcms.fe.version` (`FE_RESOURCE_VERSION`). Theme content can use `%{version}%`,
+- **Asset versions:** new `htcms.frontend.version` (`FE_RESOURCE_VERSION`). Theme content can use `%{version}%`,
   `%{resource_path}%` and `%{image_path}%` (`%{img_path}%` still works). With no version, `?v=%{version}%` is dropped.
   `h.css()`, `h.js()`, `h.image()`, `h.asset()` and `h.img()` add `?v=<version>`.
 - **Theme CSS and JS** from the theme's head and footer content are now added to every page (pages were unstyled).
 - **Blog:** every post showed the first post opened (cache key now includes the post address). `/blog` lists the latest
   posts instead of "Content not found". A post's heading shows its own title.
 - **Maintenance mode:** a site flagged in the admin returns 503 with `Retry-After: 3600`, and the admin stays reachable.
-  The message is `htcms.fe.maintenance-html`.
+  The message is `htcms.frontend.maintenance-html`.
 - **404 page** is styled and uses the site's theme.
 - Footer social icons display again.
+- **Category with no modules:** the page renders empty with 200, as in PHP, instead of failing. An unknown page is
+  still 404.
+- **Festivals:** festivals that are published and showing today now reach the page, as in PHP. The first one's body
+  class goes before the theme's and its image becomes the page background. Each festival with a lottie file gets its
+  own player with its settings (autoplay, loop, controls, hover, mode, speed, direction, size and position). Site config
+  (`/api/sites/configs`) returns them under `festivals`.
+- **Modules in the theme skeleton** (`%{cms.module.<alias>}%`) are rendered. They were loaded but the placeholder was
+  left on the page.
+- **Modules inside module views:** a `%{cms.module.<alias>}%` printed by a module's view is replaced with that module,
+  as in PHP. Custom `LoadDataProvider`s can support it with the new `loadModules` method; without it the placeholder
+  renders empty.
+- **Flash message box:** every page starts with `<div id='__hashtagcms__'>`, holding the
+  `__hashtagcms_message__` / `__hashtagcms_message_error__` flash message with a close button (classes under
+  `htcms.frontend.redirect-with-message-design.*`, PHP's defaults).
+- **Routing, as in PHP:**
+  - Known `x-lang` and `x-platform` request headers pick the page's language and platform.
+  - `htcms.frontend.domains` (`HTCMS_FRONTEND_DOMAINS`, `host=context,...`) fixes the site for a host, checked before the
+    sites' domains (PHP `hashtagcms.domains`).
+  - CMS pages answer POST and DELETE as well as GET (with the CSRF token, as before for forms).
+  - **Page controllers:** an application bean implementing `CmsPageController` handles the pages of a category whose
+    Controller Name matches it, or whose first URL segment does (`/my-shop/...` goes to `myShopController`), like
+    PHP's per-category controllers. It can return its own response or render the CMS page with extra data through
+    `HomeController.renderCategory`.
+  - `htcms.frontend.more-categories-on-blog-listing` adds those categories' posts to the blog home (PHP
+    `more_categories_on_blog_listing`).
+- **JSON query modules:** with `htcms.admin.json-query-in-query-module=true` (`HTCMS_JSON_QUERY_IN_QUERY_MODULE`), a
+  query module's query can be JSON (`from`, `select`, `where`, `orderBy`, `limit`, `offset`), as PHP SmartQuery.
+  Values such as `:site_id` are bound, never put in the SQL, and only plain table and column names and the usual
+  operators are accepted.
+- **Files in S3, MinIO or GCS work end to end:** uploads to S3 failed with "restricted header name: Host" (the JDK
+  HTTP client refuses that header); they now go through. Every media link, on the frontend and in the admin previews,
+  is built from one media path, as PHP `media_path`: set `HTCMS_MEDIA_PATH` to the bucket's public URL plus `/media`
+  (or a CDN). The default `/storage/media` serves local files as before. Tested on MinIO: site favicon, festival
+  image and lottie upload to the bucket and show on the page from it.
+- **Site favicon:** pages link the site's favicon, or the theme's `img/favicon.png`, as in PHP.
+- **Header menu helper:** `h.headerMenuHtml(items, maxLimit)` builds the header menu like PHP
+  `htcms_get_header_menu_html`, with child dropdowns and items past the limit under "More".
 
 ### Admin
-- **Admin UI kit 2.0.5:** the admin is built with `@hashtagcms/admin-ui-kit` 2.0.5 (was 2.0.1). Publish and approve
-  toggles send POST with the CSRF token, and "Don't ask again" on the delete confirm is remembered for the rest of the
-  browser session. As in PHP 3.1.2.
+- **Error pages:** errors such as 403 and 404 show a plain styled page with the status and message, like Laravel's
+  error page in PHP, in place of Spring's "Whitelabel Error Page". The message is shown for 4xx only, so exception text
+  from a 5xx never reaches the browser or a JSON error body. Override `templates/error.html` to change it.
+- **Smaller items from PHP:** `ajax/getInfo` answers 403 without read permission and 404 for an unknown model (was
+  200 with an error body). Zones lose the delete button once only 7 are left. A city's zone is always its country's
+  zone, and the city form checks PHP's rules (latitude -90 to 90, longitude -180 to 180, field lengths). Listings take
+  `?records_per_page=N` (1 to 200), kept for the session. New validation rules `between` and `integer`.
+- **Admin UI kit 2.0.6:** the admin is built with `@hashtagcms/admin-ui-kit` 2.0.6 (was 2.0.1). Publish and approve
+  toggles send POST with the CSRF token, "Don't ask again" on the delete confirm is remembered for the rest of the
+  browser session, and editing a module keeps its saved flags ticked (they showed unticked, so the next save cleared
+  them). As in PHP 3.1.3.
 - **Delete confirm on by default:** `htcms.admin.show_delete_popup` now defaults to `true`, as in PHP. Admin deletes
   happened with no confirm at all before.
 - **Asset versions:** admin assets get `?v=<htcms.admin.version>` (`BE_RESOURCE_VERSION`) through
   `${#adminAssets.asset(...)}`, and the folder comes from `htcms.admin.theme-folder` instead of a hardcoded `be/modern`.
 - **Background jobs:** site cloning and language copy run on db-scheduler and are stored in the database. They survive
   restarts, resume from the last step, retry 3 times, and report status from any server
-  (`/admin/site/clone/status/{id}`, new `/admin/language/copy/status/{id}`). Settings: `cms.jobs.*`.
+  (`/admin/site/clone/status/{id}`, new `/admin/language/copy/status/{id}`). Settings: `htcms.jobs.*`.
 - **Site config cache** is cleared after site saves, site settings changes, re-ordering, theme changes and site clones.
 - **Fixed:** creating a site failed but said "saved successfully"; the roles and rights edit page crashed; the content
   copier's "Start Migration" never worked; saving a festival failed on PostgreSQL; publish returned an error for pages,
   festivals, module types and microsites; the site switcher jumped back to the first site; saving a blog stored it as
   a plain page.
 - The listing's CSV Download button works.
+- **Category save, as in PHP:** the form has the platform appearance fields (theme, header and footer content, icon
+  upload or removal, icon CSS, cache and listing flags) plus activation and expiry dates and the B2B language mapping,
+  all saved to `category_site`. A link rewrite already used on the site is refused. Marking a category as root clears
+  the old root and sets it as the site's category.
+- **Site save, as in PHP:** a domain or context already used by another site is refused; the favicon can be uploaded
+  or removed, and its preview on the edit page loads (it pointed at a broken relative path; the gallery image preview
+  had the same fault).
+- **Module save fixed:** the module form posts JSON and Java read it as form fields, so creating or editing a module
+  always failed with "There is some error". It now follows PHP: the alias is unique per site and upper case, the view
+  name is kebab case, spaces are dropped from the data type, the mandatory flag is saved (`Module.isMandatory`), and
+  "update in all sites" writes the module to every site by alias. Errors come back per field, as the form expects.
+- **Theme save, as in PHP:** the alias is upper case and unique per site, the directory is kebab case, and the
+  skeleton is checked: `%{...}%` tags may not contain spaces, and every `%{cms.hook.X}%` and `%{cms.module.X}%` must
+  name a hook and a module of the site that exist. The preview image can be uploaded or removed.
+- **Festival save fixed:** the background image and the Lottie file were never saved (the files were ignored). Both
+  now upload and can be removed; a Lottie file must be JSON and is stored as `<uuid>.json`, as in PHP. A blank layer
+  is 9999999, a missing direction is 1, and a new festival goes to the end of the site's order. The edit page no
+  longer risks a crash on the dates.
+- **Module and site properties, as in PHP:** the add form takes several modules and platforms (one property for each
+  pair). A name already used for the same module, site, platform and group is refused; key and value are required,
+  with PHP's messages; "convert to camelCase" follows PHP; "update in all languages" writes the value to every
+  language when editing. The site property form no longer offers an "All Platforms" choice PHP does not have.
+- **Hooks, platforms and static modules, as in PHP:** hook aliases are upper case and unique; platform link rewrites
+  are letters, digits or `_`, lower case and unique; static module aliases are upper case and unique per site.
+- **Fixed: creating hooks, modules, platforms, site properties and themes.** These entities had no generated id, so
+  Hibernate inserted id 0. MySQL replaced it, but Hibernate kept 0: a second insert in the same request failed (adding
+  a site property to two platforms) and the new id was reported as 0. On PostgreSQL the row was stored with id 0, so
+  the second one ever created failed.
 - Entities: `Category` has `publishAt` and `expireAt`, `CMSModules` has `package`, and the `metaRobots` typo is fixed.
 
 ### API
 - Logout without a token returns 401.
 - Cache clear without a site returns 400. With a site, the in-memory cache drops only that site's entries.
+- **Auth responses match PHP.** Login and profile update return PHP's `UserResource`: `id`, `name`, `email`,
+  `emailVerifiedAt`, `facebookUserId`, `googleUserId`, `userType`, `roles` (names), `sites` (contexts) and `profile`
+  when the user has one. The token `scope` is an array (`["*"]`) instead of a string. Register returns the new user as
+  PHP does (`name`, `email`, `user_type`, `created_at`, `updated_at`, `id`).
+- **`me` and `v1/validate` wrap the user in `data`** (`{"data": {...}}`), as Laravel does for a bare resource. Clients
+  that read the flat object need to read `data`.
+- Login, register and profile validation errors are 422 with PHP's field map (`{"email": ["..."]}`) instead of a single
+  `message`. Wrong credentials still return `{"message": "Email or password is incorrect."}`.
+- **Blog latests (`sites/v1/blog/latests`) matches PHP.** Rows have PHP's `PageResource` fields (`categoryLinkRewrite`,
+  `userName`, `pageContent`, `commentsCount`, ...) instead of raw columns. It reads `lang` / `platform` from the query or
+  the `x-lang` / `x-platform` headers, takes several categories (`category=a,b` or `category[]=a&category[]=b`), adds
+  `htcms.frontend.more-categories-on-blog-listing` when no category is given, skips expired pages, supports `?page=`, and no
+  longer limits the list to `content_type = blog`. The result is cached with the site's load-data cache. A post whose
+  author account was deleted is still listed (PHP 3.1.3 does the same).
 
 ### Console
 - New `cms:version-bump [--fe] [--be] [--set=] [--show] [--env-file=]` writes a new `FE_RESOURCE_VERSION` and/or

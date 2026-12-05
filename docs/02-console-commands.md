@@ -126,7 +126,7 @@ browsers and CDNs fetch the new files after a release. The values go into `.env`
 
 | Key | Used by |
 |---|---|
-| `FE_RESOURCE_VERSION` (`htcms.fe.version`) | `%{version}%`, `h.css()`, `h.js()`, `h.image()`, `h.asset()` |
+| `FE_RESOURCE_VERSION` (`htcms.frontend.version`) | `%{version}%`, `h.css()`, `h.js()`, `h.image()`, `h.asset()` |
 | `BE_RESOURCE_VERSION` (`htcms.admin.version`) | `#adminAssets.asset()` in admin templates |
 
 **Usage**:

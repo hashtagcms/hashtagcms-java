@@ -34,26 +34,26 @@ public class WebSecurityConfig {
 
     /**
      * Admin URL prefix — the security counterpart of the admin module's
-     * {@code cms.admin.prefix} (PHP: {@code cmsInfo.base_path}). Read here so the
+     * {@code htcms.admin.prefix} (PHP: {@code cmsInfo.base_path}). Read here so the
      * auth rules follow a customised base path; defaults to {@code /admin} when the
      * admin module (which defines the property) is not on the classpath.
      */
-    @org.springframework.beans.factory.annotation.Value("${cms.admin.prefix:/admin}")
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix:/admin}")
     private String adminPrefix;
 
-    /** API URL prefix ({@code cms.api.prefix}); its unsafe methods are token-authenticated and CSRF-exempt. */
-    @org.springframework.beans.factory.annotation.Value("${cms.api.prefix:/api}")
+    /** API URL prefix ({@code htcms.api.prefix}); its unsafe methods are token-authenticated and CSRF-exempt. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.api.prefix:/api}")
     private String apiPrefix;
 
     /**
-     * Signs remember-me tokens. Must be set via {@code cms.security.remember-me-key}
+     * Signs remember-me tokens. Must be set via {@code htcms.security.remember-me-key}
      * (or {@code REMEMBER_ME_KEY}) in production — every HashtagCMS Java install that
      * left this unset used to share the same literal key, so anyone who read this
      * source could forge another install's remember-me cookie. With nothing configured
      * we fall back to a key generated fresh per JVM start (logged once): safe, but it
      * invalidates remember-me cookies across restarts.
      */
-    @org.springframework.beans.factory.annotation.Value("${cms.security.remember-me-key:${REMEMBER_ME_KEY:}}")
+    @org.springframework.beans.factory.annotation.Value("${htcms.security.remember-me-key:${REMEMBER_ME_KEY:}}")
     private String rememberMeKey;
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(WebSecurityConfig.class);
@@ -62,8 +62,8 @@ public class WebSecurityConfig {
         if (rememberMeKey != null && !rememberMeKey.isBlank()) {
             return rememberMeKey;
         }
-        log.warn("cms.security.remember-me-key is not set; using a key generated for this JVM run. " +
-                "Set cms.security.remember-me-key (or REMEMBER_ME_KEY) in production so remember-me " +
+        log.warn("htcms.security.remember-me-key is not set; using a key generated for this JVM run. " +
+                "Set htcms.security.remember-me-key (or REMEMBER_ME_KEY) in production so remember-me " +
                 "cookies survive restarts and aren't forgeable from the default source.");
         byte[] bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);

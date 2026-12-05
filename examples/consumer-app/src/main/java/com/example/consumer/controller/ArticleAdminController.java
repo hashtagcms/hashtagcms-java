@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 /**
  * Admin controller for the consumer's {@link Article} entity, extending {@link BaseController}.
  * Annotated with {@link HashtagAdminController} so that it is automatically mapped under
- * the configured {@code cms.admin.prefix} (/admin/article).
+ * the configured {@code htcms.admin.prefix} (/admin/article).
  */
 @HashtagAdminController("articleAdminController")
 @RequestMapping("/article")

@@ -122,8 +122,7 @@ public class ModuleInfoService {
      * @param categoryData The category data containing category-specific information
      * @param hookIds List of hook IDs for which to retrieve modules
      * @param isCacheDown If true, bypasses the cache and retrieves directly from the database
-     * @return List of ModuleSite entities.
-     * @throws ResourceNotFoundException if no module-site mappings are found for the given criteria
+     * @return List of ModuleSite entities; empty when no module is assigned to these hooks.
      */
     public List<ModuleSite> getModuleSitesForHookIds(final Site site, final Platform platform,
                                                     final CategoryData categoryData,
@@ -133,13 +132,8 @@ public class ModuleInfoService {
                 ? moduleSiteRepository.findByModuleSite(site.getId(), platform.getId(), categoryData.getId(), hookIds)
                 : moduleSiteRepository.findByModuleSiteCached(site.getId(), platform.getId(), categoryData.getId(), hookIds);
 
-        if (CollectionUtils.isEmpty(moduleSites)) {
-            throw new ResourceNotFoundException(String.format("No module site mapping for "
-                    + "site id: %s, platform id: %s, category id: %s and hooks ids: %s",
-                    site.getId(), platform.getId(), categoryData.getId(), hookIds));
-        }
-
-        return  moduleSites;
+        // PHP getModulesByHook: no modules on the hooks is an empty list, not an error, so the page still renders.
+        return moduleSites == null ? List.of() : moduleSites;
     }
 
     /**

@@ -9,7 +9,7 @@
                             th:text="${row['name'] != null ? row['name'] : (category != null ? category.name : 'Story')}">Title</h1>
                         <div class="flex items-center gap-6 text-slate-400 text-sm font-medium">
                             <span class="flex items-center gap-2"><i class="fa fa-calendar-o"></i>
-                                <span th:text="${row['created_at']}">date</span></span>
+                                <span th:text="${h.getFormattedDate(row['created_at'])}">date</span></span>
                             <span class="flex items-center gap-2" th:if="${row['author'] != null and !#strings.isEmpty(row['author'])}">
                                 <i class="fa fa-user-circle-o"></i><span th:text="${row['author']}">author</span></span>
                         </div>

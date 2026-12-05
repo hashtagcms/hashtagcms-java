@@ -9,6 +9,7 @@
 
 <body>
 <div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+                                         cs=${categorySite != null ? categorySite : {:}},
                                          inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
                                          labelCls='block text-sm font-medium text-slate-700 mb-2'">
     <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
@@ -27,6 +28,7 @@
                 <input type="hidden" name="backURL" th:value="${backURL}"/>
                 <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
                 <input type="hidden" name="site_id" th:value="${currentUserSite != null ? currentUserSite : 1}"/>
+                <input type="hidden" name="platform_id" th:value="${platform_id != null ? platform_id : 1}"/>
                 <input type="hidden" name="lang_id" th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}"/>
 
                 <!-- Section 1: Core Identity -->
@@ -172,7 +174,76 @@
                     </div>
                 </section>
 
-                <!-- Section 4: Governance & Publishing -->
+                <!-- Section 4: Platform Appearance (category_site for this platform) -->
+                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                        <div class="w-8 h-8 bg-sky-100 text-sky-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-paint-brush text-xs"></i></div>
+                        <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">Platform Appearance</h4>
+                        <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
+                    </div>
+                    <div class="p-6 space-y-6" data-collapsible-body>
+                        <div>
+                            <label for="theme_id" th:class="${labelCls}">Visual Theme</label>
+                            <select id="theme_id" name="theme_id" th:class="${inputCls}">
+                                <option th:each="t : ${themes}" th:value="${t.id}" th:text="${t.name}"
+                                        th:selected="${cs['theme_id'] != null and #strings.toString(cs['theme_id']) == #strings.toString(t.id)}"></option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="header_content" th:class="${labelCls}">Dynamic Header Injection</label>
+                            <textarea id="header_content" name="header_content" rows="4" th:class="${inputCls}"
+                                      th:text="${cs['header_content']}"></textarea>
+                        </div>
+                        <div>
+                            <label for="footer_content" th:class="${labelCls}">Dynamic Footer Injection</label>
+                            <textarea id="footer_content" name="footer_content" rows="4" th:class="${inputCls}"
+                                      th:text="${cs['footer_content']}"></textarea>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="icon" th:class="${labelCls}">Icon Image</label>
+                                <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                                    <input type="file" id="icon" name="icon" accept="image/*" class="text-sm text-slate-600"/>
+                                    <th:block th:if="${cs['icon'] != null and !#strings.isEmpty(cs['icon'])}">
+                                        <span class="block text-xs text-slate-500" th:text="'Current: ' + ${cs['icon']}"></span>
+                                        <label class="flex items-center gap-2 text-xs text-slate-600">
+                                            <input type="hidden" name="icon_deleted" value="0"/>
+                                            <input type="checkbox" name="icon_deleted" value="1"
+                                                   class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"/>
+                                            Remove the current icon
+                                        </label>
+                                    </th:block>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="icon_css" th:class="${labelCls}">Custom CSS Class (Icon)</label>
+                                <input type="text" id="icon_css" name="icon_css" th:class="${inputCls}"
+                                       th:value="${cs['icon_css']}" placeholder="fa fa-stars"/>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="cache_category" th:class="${labelCls}">Cache Strategy/Key</label>
+                                <input type="text" id="cache_category" name="cache_category" th:class="${inputCls}"
+                                       th:value="${cs['cache_category']}" placeholder="Custom cache ttl or key"/>
+                            </div>
+                            <div class="flex items-center gap-3 sm:pt-8">
+                                <input type="hidden" name="exclude_in_listing" value="0"/>
+                                <input type="checkbox" id="exclude_in_listing" name="exclude_in_listing" value="1"
+                                       class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"
+                                       th:checked="${cs['exclude_in_listing'] != null and #strings.toString(cs['exclude_in_listing']) == '1'}"/>
+                                <label for="exclude_in_listing" class="text-sm font-medium text-slate-700">Hide from Listing</label>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">
+                            A new category is added to every platform of this site with these settings. Editing changes
+                            this platform only; the others can be changed in
+                            <a th:href="@{/admin/category/settings}" class="text-blue-600 font-semibold">Category&nbsp;Settings</a>.
+                        </p>
+                    </div>
+                </section>
+
+                <!-- Section 5: Governance & Publishing -->
                 <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
                     <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
                         <div class="w-8 h-8 bg-orange-100 text-orange-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-sliders text-xs"></i></div>
@@ -234,6 +305,23 @@
                                    th:value="${lang != null ? lang.thirdPartyMappingKey : ''}" placeholder="Hubspot, Salesforce ID etc."/>
                         </div>
                         <div>
+                            <label for="lang_b2b_mapping" th:class="${labelCls}">B2B System Mapping</label>
+                            <input type="text" id="lang_b2b_mapping" name="lang_b2b_mapping" th:class="${inputCls}"
+                                   th:value="${lang != null ? lang.b2bMapping : ''}" placeholder="Internal B2B ID"/>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label for="publish_at" th:class="${labelCls}">Activation Date</label>
+                                <input type="datetime-local" id="publish_at" name="publish_at" th:class="${inputCls}"
+                                       th:value="${data != null and data.publishAt != null ? #strings.replace(#strings.substring(#strings.toString(data.publishAt), 0, 16), ' ', 'T') : ''}"/>
+                            </div>
+                            <div>
+                                <label for="expire_at" th:class="${labelCls}">Expiration Date</label>
+                                <input type="datetime-local" id="expire_at" name="expire_at" th:class="${inputCls}"
+                                       th:value="${data != null and data.expireAt != null ? #strings.replace(#strings.substring(#strings.toString(data.expireAt), 0, 16), ' ', 'T') : ''}"/>
+                            </div>
+                        </div>
+                        <div>
                             <label for="publish_status" th:class="${labelCls}">Launch Status</label>
                             <div class="flex items-center gap-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
                                 <input type="hidden" name="publish_status" value="0"/>
@@ -243,11 +331,6 @@
                                 <span class="text-xs font-black uppercase text-slate-600">Published</span>
                             </div>
                         </div>
-                        <p class="text-[11px] text-slate-400 leading-relaxed pt-2 border-t border-slate-100">
-                            Platform-specific settings (theme, header/footer injection, icon, cache, listing visibility)
-                            are managed per platform in
-                            <a th:href="@{/admin/category/settings}" class="text-blue-600 font-semibold">Category&nbsp;Settings</a>.
-                        </p>
                     </div>
                 </section>
             </div>

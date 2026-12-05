@@ -88,8 +88,8 @@ class FrontendHelperTest {
     @Test
     void mediaResourceResolution() {
         FrontendHelper h = globalHelper();
-        assertEquals("/app/media/banner.jpg", h.media("banner.jpg"));
-        assertEquals("/app/media/banner.jpg", h.media("/banner.jpg"));
+        assertEquals("/app/storage/media/banner.jpg", h.media("banner.jpg"));
+        assertEquals("/app/storage/media/banner.jpg", h.media("/banner.jpg"));
         assertEquals("https://cdn.example.com/banner.jpg", h.media("https://cdn.example.com/banner.jpg"));
         assertEquals("", h.media(null));
         assertEquals("", h.media("  "));
@@ -137,5 +137,55 @@ class FrontendHelperTest {
         assertEquals("/admin/dashboard", h.adminPath("dashboard"));
         assertEquals("/assets/fe/modern/img/logo.png", h.img("logo.png"));
     }
-}
 
+    private static java.util.Map<String, Object> item(String name, String link, String key) {
+        java.util.Map<String, Object> m = new java.util.HashMap<>();
+        m.put("name", name);
+        m.put("link_rewrite", link);
+        m.put("active_key", key);
+        return m;
+    }
+
+    @Test
+    void headerMenuPutsItemsPastTheLimitUnderMoreAsInPhp() {
+        FrontendHelper h = globalHelper();
+        var menu = java.util.List.of(item("Home", "/", "home"), item("Blog", "blog", "blog"), item("Shop", "shop", "shop"),
+                item("About", "about", "about"));
+        String html = h.headerMenuHtml(menu, 2, null, "blog");
+
+        // PHP opens "More" at index maxLimit-1, so the second item is the first one inside it
+        assertEquals("<li class='nav-item' ><a class='nav-link' href='/app/'>Home</a></li>"
+                + "<li class='nav-item dropdown'><a data-toggle='dropdown' aria-haspopup='true' aria-expanded='false' class='nav-link dropdown-toggle' title='More' href='#'>More</a>"
+                + "<ul class='dropdown-menu'>"
+                + "<li class='nav-item active' ><a class='nav-link' href='/app/blog'>Blog</a></li>"
+                + "<li class='nav-item' ><a class='nav-link' href='/app/shop'>Shop</a></li>"
+                + "<li class='nav-item' ><a class='nav-link' href='/app/about'>About</a></li>"
+                + "</ul></li>", html);
+        org.junit.jupiter.api.Assertions.assertFalse(h.headerMenuHtml(menu).contains("More"));
+    }
+
+    @Test
+    void headerMenuChildrenBecomeADropdownAndTextIsEscaped() {
+        FrontendHelper h = globalHelper();
+        var parent = item("Shop & <b>", "shop", "shop");
+        parent.put("target", "_blank");
+        parent.put("child", java.util.List.of(item("Shoes", "shoes", "shoes")));
+        String html = h.headerMenuHtml(java.util.List.of(parent));
+        assertEquals("<li class='nav-item dropdown'  data-toggle=\"dropdown\" aria-haspopup=\"true\" aria-expanded=\"false\" >"
+                + "<a  target='_blank' class='nav-link dropdown-toggle' href='/app/shop'>Shop &amp; &lt;b&gt;</a>"
+                + "<ul class='dropdown-menu'><li class='' ><a class='dropdown-item' href='/app/shoes'>Shoes</a></li></ul></li>", html);
+    }
+
+    @Test
+    void mediaFollowsTheMediaPathSoFilesCanLiveInABucket() {
+        FrontendHelper h = globalHelper();
+        h.setMediaPath("https://bucket.s3.amazonaws.com/media/");
+        assertEquals("https://bucket.s3.amazonaws.com/media/gallery/2026/december/a.png", h.media("gallery/2026/december/a.png"));
+        // per-render copies keep it
+        assertEquals("https://bucket.s3.amazonaws.com/media/x.json", h.withThemeAssets("assets/fe/modern").withLocale("en").media("x.json"));
+        assertEquals("https://cdn.example.com/full.png", h.media("https://cdn.example.com/full.png"));
+
+        h.setMediaPath("files");
+        assertEquals("/app/files/a.png", h.media("a.png"));
+    }
+}

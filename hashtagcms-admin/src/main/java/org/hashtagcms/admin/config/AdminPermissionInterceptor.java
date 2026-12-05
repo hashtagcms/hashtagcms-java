@@ -25,9 +25,24 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
 
     private final PermissionService permissionService;
 
+    /** Session attribute holding the admin's chosen listing page size (PHP {@code cms_records_per_page}). */
+    public static final String RECORDS_PER_PAGE = "cms_records_per_page";
+
+    /** The site ids granted to a user ({@code site_user}); null skips the site check. */
+    private final java.util.function.Function<Long, java.util.List<Long>> grantedSiteIds;
+
     public AdminPermissionInterceptor(PermissionService permissionService) {
-        this.permissionService = permissionService;
+        this(permissionService, null);
     }
+
+    public AdminPermissionInterceptor(PermissionService permissionService,
+                                      java.util.function.Function<Long, java.util.List<Long>> grantedSiteIds) {
+        this.permissionService = permissionService;
+        this.grantedSiteIds = grantedSiteIds;
+    }
+
+    /** PHP {@code BeMiddleware}'s message for a staff user with no granted site. */
+    public static final String NO_SITES = "User does not have access to any sites.";
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -42,6 +57,17 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
             request.getSession().setAttribute("layout", layout);
         }
 
+        // Records per page (PHP BeMiddleware: ?records_per_page=N, kept in the session, 1 to 200).
+        String perPage = request.getParameter("records_per_page");
+        if (perPage != null && !perPage.isBlank()) {
+            try {
+                long n = Math.max(1, Math.min(200, Long.parseLong(perPage.trim())));
+                request.getSession().setAttribute(RECORDS_PER_PAGE, n);
+            } catch (NumberFormatException ignored) {
+                // not a number: keep the current page size
+            }
+        }
+
         // Staff-only: the admin panel is for staff users; a logged-in Visitor is sent home.
         CustomUserDetails principal = currentUser();
         if (principal != null && principal.getUser() != null
@@ -49,6 +75,21 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
             log.info("[admin] non-staff user '{}' blocked from admin; redirecting home", principal.getUsername());
             response.sendRedirect(request.getContextPath() + "/");
             return false;
+        }
+
+        // PHP BeMiddleware: a staff user who is not a super admin needs at least one granted site, and the admin's
+        // current site must be one of them (else it moves to the first granted site).
+        if (principal != null && principal.getUser() != null && grantedSiteIds != null
+                && !isLogout(request) && !isSuperAdmin(principal)) {
+            java.util.List<Long> sites = grantedSiteIds.apply(principal.getUserId());
+            if (sites == null || sites.isEmpty()) {
+                log.warn("[admin] access denied: user {} has no sites", principal.getUserId());
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, NO_SITES);
+                return false;
+            }
+            if (!sites.contains(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId())) {
+                request.getSession().setAttribute(org.hashtagcms.core.eloquent.scope.SiteScope.SESSION_ATTRIBUTE, sites.get(0));
+            }
         }
 
         RequestMapping mapping = AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), RequestMapping.class);
@@ -110,6 +151,21 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
         String rest = uri.substring(at + marker.length());
         int slash = rest.indexOf('/');
         return (slash < 0 ? rest : rest.substring(0, slash)).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** Signing out stays possible for a user the site check turns away. */
+    static boolean isLogout(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri != null && uri.endsWith("/logout");
+    }
+
+    /** {@code UserOperations#isSuperAdmin}: the super-admin roles, or role id 1 (PHP {@code isSuperAdmin}). */
+    static boolean isSuperAdmin(CustomUserDetails principal) {
+        var roles = principal.getUser().getRoles();
+        return roles != null && roles.stream().anyMatch(r ->
+                "super-admin".equalsIgnoreCase(r.getName())
+                        || "super-duper-admin".equalsIgnoreCase(r.getName())
+                        || (r.getId() != null && r.getId() == 1L));
     }
 
     private Long currentUserId() {

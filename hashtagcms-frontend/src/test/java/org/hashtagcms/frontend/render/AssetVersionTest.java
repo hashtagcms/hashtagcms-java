@@ -5,7 +5,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Frontend asset helpers and theme placeholders carry {@code htcms.fe.version} as {@code ?v=}. */
+/** Frontend asset helpers and theme placeholders carry {@code htcms.frontend.version} as {@code ?v=}. */
 class AssetVersionTest {
 
     private FrontendHelper helper(String version) {

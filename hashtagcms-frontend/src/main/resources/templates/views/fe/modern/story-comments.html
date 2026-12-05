@@ -18,7 +18,7 @@
                             <div>
                                 <h4 class="font-extrabold text-slate-900 text-lg leading-tight" th:text="${comment['name']}">Name</h4>
                                 <div class="flex items-center justify-center sm:justify-start space-x-2 text-slate-400 text-xs font-bold uppercase tracking-wider mt-1">
-                                    <i class="fa fa-calendar-o"></i><span th:text="${comment['created_at']}">date</span>
+                                    <i class="fa fa-calendar-o"></i><span th:text="${h.getFormattedDate(comment['created_at'])}">date</span>
                                 </div>
                             </div>
                         </div>

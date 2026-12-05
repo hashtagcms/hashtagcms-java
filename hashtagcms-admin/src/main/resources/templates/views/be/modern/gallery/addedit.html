@@ -85,7 +85,7 @@
                         </div>
                         <div th:if="${data != null && data.path != null && !data.path.isEmpty()}" class="mt-2 flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
                             <div th:if="${data.mediaType == 'image' || data.mediaType == null}">
-                                <img th:src="${data.path.startsWith('http://') || data.path.startsWith('https://')} ? ${data.path} : (data.path.startsWith('/') ? @{${data.path}} : @{|/storage/media/${data.path}|})" alt="Preview" class="h-16 w-16 rounded-lg object-cover border border-slate-200" />
+                                <img th:src="${data.path.startsWith('http://') || data.path.startsWith('https://')} ? ${data.path} : (${data.path.startsWith('/')} ? @{${data.path}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + data.path})" alt="Preview" class="h-16 w-16 rounded-lg object-cover border border-slate-200" />
                             </div>
                             <div class="flex flex-col">
                                 <span class="text-xs font-bold text-slate-700" th:text="${data.path}"></span>

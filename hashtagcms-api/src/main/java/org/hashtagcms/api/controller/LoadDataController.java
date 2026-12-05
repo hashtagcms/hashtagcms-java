@@ -33,7 +33,7 @@ public class LoadDataController {
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
-    @Value("${cache.enabled:true}")
+    @Value("${htcms.cache.enabled:true}")
     private boolean cacheEnabled;
 
     /** Shared secret that lets the remote-mode frontend receive login-required content (it gates login itself). */
@@ -97,50 +97,45 @@ public class LoadDataController {
         return ResponseEntity.ok(data);
     }
 
+    @Autowired
+    private org.hashtagcms.api.service.BlogLatestService blogLatestService;
+
     /**
-     * PHP-parity: {@code ServiceController::blogLatests} → {@code Page::getLatestBlog} —
-     * latest published blog pages for a site/language within a category (default
-     * {@code blog}), each with its language row and category slug. Site is resolved by
-     * {@code context}, language by iso code (falling back to the site default).
+     * PHP-parity: {@code ServiceController::blogLatests} — latest published blog pages of a site in one language
+     * (PHP {@code PageResource} rows), cached per site, lang, platform, category, limit and page. See
+     * {@link org.hashtagcms.api.service.BlogLatestService}.
      */
     @GetMapping({"/blog/latests", "/v1/blog/latests", "/blog-latests"})
     public ResponseEntity<?> blogLatests(
             @RequestParam(value = "site", required = false) String site,
             @RequestHeader(value = "x-site", required = false) String siteHeader,
             @RequestParam(value = "lang", required = false) String lang,
-            @RequestParam(value = "category", required = false) String category,
-            @RequestParam(value = "limit", required = false, defaultValue = "10") int limit) {
-        String context = (site != null && !site.isBlank()) ? site : siteHeader;
-        if (context == null || context.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("status", 400, "message", "Site context is missing"));
+            @RequestHeader(value = "x-lang", required = false) String langHeader,
+            @RequestParam(value = "platform", required = false) String platform,
+            @RequestHeader(value = "x-platform", required = false) String platformHeader,
+            @RequestParam(value = "category", required = false) List<String> category,
+            @RequestParam(value = "category[]", required = false) List<String> categoryArray,
+            @RequestParam(value = "limit", required = false, defaultValue = "10") int limit,
+            @RequestParam(value = "page", required = false, defaultValue = "1") int page) {
+        String context = firstNonBlank(site, siteHeader);
+        String l = firstNonBlank(lang, langHeader);
+        String pf = firstNonBlank(platform, platformHeader);
+        // ?category=a,b and ?category[]=a&category[]=b both mean a list.
+        List<String> cats = new java.util.ArrayList<>();
+        if (category != null) cats.addAll(category);
+        if (categoryArray != null) cats.addAll(categoryArray);
+        String cat = String.join(",", cats.stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList());
+        if (cat.isBlank()) cat = null;
+        try {
+            return ResponseEntity.ok(cacheEnabled
+                    ? blogLatestService.latestCached(context, l, pf, cat, limit, page)
+                    : blogLatestService.latest(context, l, pf, cat, limit, page));
+        } catch (org.hashtagcms.api.service.BlogLatestService.BlogLatestException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.body());
         }
-        java.util.List<Map<String, Object>> siteRows = jdbcTemplate.queryForList(
-                "SELECT id, lang_id FROM sites WHERE context = ? LIMIT 1", context);
-        if (siteRows.isEmpty()) {
-            return ResponseEntity.status(404).body(Map.of("status", 404, "message", "Site not found"));
-        }
-        Long siteId = ((Number) siteRows.get(0).get("id")).longValue();
-        Long langId = ((Number) siteRows.get(0).get("lang_id")).longValue();
-        if (lang != null && !lang.isBlank()) {
-            java.util.List<Long> langRows = jdbcTemplate.query(
-                    "SELECT id FROM langs WHERE iso_code = ? LIMIT 1", (rs, n) -> rs.getLong(1), lang);
-            if (!langRows.isEmpty()) langId = langRows.get(0);
-        }
-        String categoryName = (category != null && !category.isBlank()) ? category : "blog";
-        int safeLimit = Math.max(1, Math.min(limit, 100));
+    }
 
-        java.util.List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT p.id, p.site_id, p.category_id, p.link_rewrite, p.content_type, p.read_count, " +
-                "p.position, p.created_at, p.updated_at, c.link_rewrite AS category_link_rewrite, " +
-                "pl.name, pl.title, pl.description " +
-                "FROM pages p " +
-                "JOIN page_langs pl ON pl.page_id = p.id AND pl.lang_id = ? " +
-                "JOIN categories c ON c.id = p.category_id " +
-                "WHERE p.site_id = ? AND p.content_type = 'blog' AND p.publish_status = 1 " +
-                "AND p.deleted_at IS NULL AND c.link_rewrite = ? " +
-                "AND (p.publish_at IS NULL OR p.publish_at <= NOW()) " +
-                "ORDER BY p.created_at DESC, p.id DESC LIMIT " + safeLimit,
-                langId, siteId, categoryName);
-        return ResponseEntity.ok(rows);
+    private static String firstNonBlank(String a, String b) {
+        return a != null && !a.isBlank() ? a : (b != null && !b.isBlank() ? b : null);
     }
 }

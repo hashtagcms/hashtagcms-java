@@ -32,7 +32,7 @@ import java.util.Optional;
 
 /**
  * Token-based API auth — Java counterpart of the PHP {@code Api/AuthController}
- * (Sanctum). Mounted under {@code <cms.api.prefix>/auth} (default {@code /api/auth})
+ * (Sanctum). Mounted under {@code <htcms.api.prefix>/auth} (default {@code /api/auth})
  * and aliased under {@code /api/public/user/v1} and {@code /api/user/v1}.
  * Tokens are issued/verified by {@link ApiTokenService}. {@code me}/{@code logout}/
  * {@code profile} require a valid {@code Bearer <token>} in {@code Authorization}.
@@ -343,7 +343,7 @@ public class ApiAuthController {
     /**
      * PHP: {@code AuthController::createAccessToken} — the token block of the auth response:
      * {@code access_token}, {@code scope} and {@code expires_at} (issue time plus
-     * {@code cms.api.login-session}, formatted with {@code cms.api.login-session-expiry-format}).
+     * {@code htcms.api.login-session}, formatted with {@code htcms.api.login-session-expiry-format}).
      */
     Map<String, Object> tokenPayload(String token) {
         Map<String, Object> m = new LinkedHashMap<>();

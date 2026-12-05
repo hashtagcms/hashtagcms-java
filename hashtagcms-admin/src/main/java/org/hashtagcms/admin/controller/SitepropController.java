@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -60,39 +61,71 @@ public class SitepropController extends BaseController<SiteProp, Long> {
         bindData("siteGroups", () -> List.of("common", "social", "contact", "meta", "config"));
     }
 
+    /** PHP's messages for a blank key or value. */
+    private static final Map<String, String> MESSAGES = Map.of(
+            "name.required", "The property key (name) cannot be blank.",
+            "value.required", "The property value cannot be blank.");
+
+    /**
+     * Saves a site property as PHP does. The add form takes several platforms and makes one property for
+     * each; the name must be unique per site, platform and group.
+     */
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
         var validation = validator.validate(request, Map.of(
                 "name", "required|max:100",
-                "group_name", "required|max:100"
-        ));
+                "value", "required",
+                "group_name", "max:100"), MESSAGES);
         if (validation.fails()) return validationError(validation, request, model);
+        List<String> platforms = submittedValues("platform_id", request);
+        if (platforms.isEmpty()) return renderSaveInfo(request, model, "Please select a platform.");
 
-        Map<String, Object> saveData = pick(request, "id", "name", "value", "group_name", "platform_id", "is_public", "site_id");
-        if ("1".equals(String.valueOf(request.get("convert_camelcase"))) || "true".equalsIgnoreCase(String.valueOf(request.get("convert_camelcase")))) {
-            String rawName = String.valueOf(saveData.get("name"));
-            saveData.put("name", toCamelCase(rawName));
-        }
+        boolean isEdit = isEdit(request);
+        Long editId = isEdit ? parseId(request) : null;
+        Long siteId = Long.valueOf(request.get("site_id").toString().trim());
+        String group = request.get("group_name") == null ? "" : request.get("group_name").toString().trim();
+        String name = request.get("name").toString().trim();
+        Object camel = lastSubmittedValue("convert_camelcase", request.get("convert_camelcase"));
+        if (camel != null && !camel.toString().isBlank() && !"0".equals(camel.toString())) name = toCamelCase(name);
 
-        Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
-        boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
-        if (isCreate) saveData.put("insert_by", userId);
-        saveData.put("update_by", userId);
-
-        return saveEntityData(request, saveData, model);
-    }
-
-    private String toCamelCase(String s) {
-        if (s == null || s.isBlank()) return s;
-        String[] parts = s.trim().split("[\\s_\\-]+");
-        if (parts.length == 0) return s;
-        StringBuilder sb = new StringBuilder(parts[0].toLowerCase());
-        for (int i = 1; i < parts.length; i++) {
-            if (!parts[i].isEmpty()) {
-                sb.append(Character.toUpperCase(parts[i].charAt(0)))
-                  .append(parts[i].substring(1).toLowerCase());
+        for (String platformId : platforms) {
+            if (propTaken(siteId, Long.valueOf(platformId), name, group, editId)) {
+                return renderSaveInfo(request, model, "A property named \"" + name
+                        + "\" already exists for this site / platform / group combination.");
             }
         }
-        return sb.toString();
+
+        Object isPublic = lastSubmittedValue("is_public", request.get("is_public"));
+        Map<String, Object> saveData = new HashMap<>();
+        saveData.put("name", name);
+        saveData.put("value", request.get("value"));
+        saveData.put("site_id", siteId);
+        saveData.put("group_name", group);
+        saveData.put("is_public", isPublic == null || isPublic.toString().isBlank() ? 0 : isPublic);
+        try {
+            if (isEdit) {
+                saveData.put("platform_id", Long.valueOf(platforms.get(0)));
+                saveData(saveData, editId);
+            } else {
+                for (String platformId : platforms) {
+                    Map<String, Object> row = new HashMap<>(saveData);
+                    row.put("platform_id", Long.valueOf(platformId));
+                    saveData(row);
+                }
+            }
+            clearSiteConfigCache(siteId);
+            return renderSaveInfo(request, model, null);
+        } catch (Exception e) {
+            return renderSaveInfo(request, model, saveErrorMessage(e));
+        }
+    }
+
+    /** True when a live property with this name and group exists for the site and platform. */
+    boolean propTaken(Long siteId, Long platformId, String name, String group, Long ownId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM site_props WHERE site_id = ? AND platform_id = ? AND name = ? "
+                        + "AND COALESCE(group_name, '') = ? AND deleted_at IS NULL AND id <> ?",
+                Integer.class, siteId, platformId, name, group, ownId == null ? 0L : ownId);
+        return count != null && count > 0;
     }
 }

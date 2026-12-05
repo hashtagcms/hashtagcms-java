@@ -108,8 +108,8 @@ Configuration files are located in `hashtagcms-app/src/main/resources/`:
 - See [`.env.example`](.env.example) at the repository root for a complete reference of all environment variables.
 
 ### Admin Configuration (`config/hashtagcmsadmin.properties`)
-- `cms.admin.prefix=/admin` — Admin panel URL prefix.
-- The admin frontend automatically joins `server.servlet.context-path` + `cms.admin.prefix` to form the admin `base_path` (e.g. `/hashtag-cms/admin`).
+- `htcms.admin.prefix=/admin` — Admin panel URL prefix.
+- The admin frontend automatically joins `server.servlet.context-path` + `htcms.admin.prefix` to form the admin `base_path` (e.g. `/hashtag-cms/admin`).
 - Database tables (such as `sites`) do **not** store hardcoded paths, keeping deployments portable across any subfolder or root domain.
 
 ---

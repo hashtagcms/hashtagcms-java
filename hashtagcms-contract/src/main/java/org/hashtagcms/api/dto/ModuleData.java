@@ -95,4 +95,7 @@ public class ModuleData implements Serializable {
     /** Flag (0/1): this module's first row supplies the page's SEO meta and page info. */
     private byte isSeoModule;
 
+    /** Flag (0/1): other modules on the page can read this module's data (PHP {@code htcms_get_shared_data}). */
+    private byte shared;
+
 }

@@ -26,7 +26,7 @@ public class ConfigController {
     private SiteConfigService siteConfigService;
 
 
-    @Value("${cache.enabled:true}")
+    @Value("${htcms.cache.enabled:true}")
     private boolean cacheEnabled;
 
     /**

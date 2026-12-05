@@ -1,5 +1,7 @@
 package org.hashtagcms.api.spi;
 
+import org.hashtagcms.api.dto.ModuleData;
+
 import org.hashtagcms.api.dto.ConfigData;
 import org.hashtagcms.api.dto.ContentResponse;
 import org.hashtagcms.api.dto.LoadDataRequest;
@@ -46,4 +48,20 @@ public interface LoadDataProvider {
      * @return the site configuration
      */
     ConfigData getSiteConfig(LoadDataRequest request, boolean isCacheDown);
+
+    /**
+     * Loads modules by alias for the page a request selects, with their data. The frontend uses it for a
+     * {@code %{cms.module.<alias>}%} placeholder printed inside a module's view (PHP
+     * {@code LayoutManager::getParsedViewData}). The default loads nothing, so the placeholder renders empty.
+     *
+     * @param request         the site/platform/lang/category selector of the page
+     * @param headerList      inbound HTTP headers
+     * @param queryParameters request query parameters
+     * @param aliases         the module aliases
+     * @return the loaded modules; empty when none is found
+     */
+    default List<ModuleData> loadModules(LoadDataRequest request, List<Header> headerList,
+                                         Map<String, Object> queryParameters, List<String> aliases) throws Exception {
+        return List.of();
+    }
 }

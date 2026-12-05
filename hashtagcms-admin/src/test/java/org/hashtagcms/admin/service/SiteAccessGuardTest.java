@@ -50,12 +50,14 @@ class SiteAccessGuardTest {
     }
 
     @Test
-    void recordsWithoutSiteAndUsersWithoutGrantsAreNotLimited() {
+    void recordsWithoutSiteAreNotLimitedButUsersWithoutGrantsManageNoSite() {
         when(userOps.getUserId()).thenReturn(7L);
         when(siteRepo.findSitesByUserId(7L)).thenReturn(List.of());
 
         assertThat(guard.canAccessRecord(Map.of("name", "x"))).isTrue();
-        assertThat(guard.canAccessSite(5L)).isTrue();
+        // PHP Site::getSupportedSitesForUser: no grants, no sites
+        assertThat(guard.canAccessSite(5L)).isFalse();
+        assertThat(guard.canAccessRecord(Map.of("site_id", 1))).isFalse();
     }
 
     @Test

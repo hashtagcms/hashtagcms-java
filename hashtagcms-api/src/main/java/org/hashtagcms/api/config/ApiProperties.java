@@ -6,16 +6,16 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
 /**
  * Typed API configuration — the Java counterpart of the PHP
- * {@code config/hashtagcmsapi.php}. Bound from {@code cms.api.*} (see
+ * {@code config/hashtagcmsapi.php}. Bound from {@code htcms.api.*} (see
  * {@code config/hashtagcmsapi.properties}).
  *
- * <p>The existing {@code @Value("${cms.api.prefix}")} lookups keep working; this
+ * <p>The existing {@code @Value("${htcms.api.prefix}")} lookups keep working; this
  * class gives the same key a typed home and surfaces the rest of the PHP API
  * config (route prefix, login-session lifetime, cache TTLs) as
  * editable properties.
  */
 @Data
-@ConfigurationProperties(prefix = "cms.api")
+@ConfigurationProperties(prefix = "htcms.api")
 public class ApiProperties {
 
     /** Spring MVC path prefix applied to API controllers (Java-specific), e.g. {@code /api}. */

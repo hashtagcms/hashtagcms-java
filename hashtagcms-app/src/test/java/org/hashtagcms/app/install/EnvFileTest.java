@@ -12,10 +12,10 @@ class EnvFileTest {
     @Test
     void replacesExistingKeysInPlaceAndAppendsNewOnes() {
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("CMS_FRONTEND_DATA_MODE", "remote");
-        values.put("CMS_FRONTEND_DATA_API_BASE_URL", "https://api.example.com");
-        String out = EnvFile.update("# comment\nCMS_FRONTEND_DATA_MODE=local\nOTHER=1\n\n", values);
-        assertThat(out).isEqualTo("# comment\nCMS_FRONTEND_DATA_MODE=remote\nOTHER=1\nCMS_FRONTEND_DATA_API_BASE_URL=https://api.example.com\n");
+        values.put("HTCMS_FRONTEND_DATA_MODE", "remote");
+        values.put("HTCMS_FRONTEND_DATA_API_BASE_URL", "https://api.example.com");
+        String out = EnvFile.update("# comment\nHTCMS_FRONTEND_DATA_MODE=local\nOTHER=1\n\n", values);
+        assertThat(out).isEqualTo("# comment\nHTCMS_FRONTEND_DATA_MODE=remote\nOTHER=1\nHTCMS_FRONTEND_DATA_API_BASE_URL=https://api.example.com\n");
     }
 
     @Test

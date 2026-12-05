@@ -25,6 +25,11 @@ public class PrefixAwareLogoutSuccessHandler implements LogoutSuccessHandler {
     @Override
     public void onLogoutSuccess(HttpServletRequest request, HttpServletResponse response,
                                 Authentication authentication) throws IOException, ServletException {
+        // PHP logout: a JSON caller gets 204 No Content instead of a redirect.
+        if (org.hashtagcms.core.web.RequestKinds.wantsJson(request)) {
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
         String ctx = request.getContextPath() == null ? "" : request.getContextPath();
         response.sendRedirect(ctx + LangPlatformRedirects.apply(request, defaultTargetUrl));
     }

@@ -53,7 +53,7 @@ public class SiteController extends BaseController<Site, Long> {
     @Autowired private org.hashtagcms.admin.service.SiteClonerService siteClonerService;
     @Autowired private org.hashtagcms.admin.jobs.BackgroundJobs backgroundJobs;
     @org.springframework.beans.factory.annotation.Value("${server.servlet.context-path:}") private String contextPath;
-    @org.springframework.beans.factory.annotation.Value("${cms.admin.prefix}") private String adminPrefix;
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix}") private String adminPrefix;
 
     private String getAdminPath() {
         return org.hashtagcms.core.web.ContextPaths.join(contextPath, adminPrefix != null ? adminPrefix : "/admin");
@@ -100,7 +100,11 @@ public class SiteController extends BaseController<Site, Long> {
     }
 
     @PostMapping("/save")
-    public String store(@RequestParam Map<String, Object> request, Model model) {
+    public String store(@RequestParam Map<String, Object> request,
+                        @RequestParam(value = "favicon", required = false) org.springframework.web.multipart.MultipartFile favicon,
+                        Model model) {
+        request = new java.util.HashMap<>(request);
+        request.remove("favicon"); // only an uploaded file may set it
 
         var validation = validator.validate(request, Map.of(
                 "name",       "required|max:100",
@@ -112,9 +116,17 @@ public class SiteController extends BaseController<Site, Long> {
             String errorMsg = String.join("<br/>", validation.getErrors().values());
             return renderSaveInfo(request, model, errorMsg);
         }
+        // PHP: domain and context are unique among live sites.
+        Long ownId = isEdit(request) ? parseId(request) : 0L;
+        for (String column : List.of("domain", "context")) {
+            String value = String.valueOf(request.get(column)).trim();
+            if (siteValueTaken(column, value, ownId)) {
+                return renderSaveInfo(request, model, "The " + column + " \"" + value + "\" is already used by another site.");
+            }
+        }
 
         Map<String, Object> saveData = pick(request,
-                "name", "domain", "context", "id", "favicon", "under_maintenance",
+                "name", "domain", "context", "id", "under_maintenance",
                 "category_id", "theme_id", "lang_id", "platform_id", "country_id", "currency_id");
 
         saveData.putIfAbsent("under_maintenance", 0);
@@ -126,6 +138,14 @@ public class SiteController extends BaseController<Site, Long> {
         saveData.putIfAbsent("currency_id",        0);
 
         Map<String, Object> langData = Map.of("title", request.get("lang_title"));
+
+        // PHP: an uploaded favicon replaces the old one; the remove box empties it.
+        try {
+            String faviconPath = imageFieldValue("site", favicon, "favicon", request);
+            if (faviconPath != null) saveData.put("favicon", faviconPath);
+        } catch (IllegalArgumentException e) {
+            return renderSaveInfo(request, model, e.getMessage());
+        }
 
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
         boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
@@ -141,6 +161,15 @@ public class SiteController extends BaseController<Site, Long> {
             }
         }
         return view;
+    }
+
+    /** True when another live site already uses {@code value} in {@code column} (domain or context). */
+    boolean siteValueTaken(String column, String value, Long ownId) {
+        if (!"domain".equals(column) && !"context".equals(column)) throw new IllegalArgumentException(column);
+        Integer n = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM sites WHERE " + column + " = ? AND deleted_at IS NULL AND id <> ?",
+                Integer.class, value, ownId != null ? ownId : 0L);
+        return n != null && n > 0;
     }
 
     // ── Settings panel ───────────────────────────────────────────────────────────
@@ -523,10 +552,8 @@ public class SiteController extends BaseController<Site, Long> {
                 sites = optUser.get().getUser().getSites();
             }
         }
-        if (sites == null || sites.isEmpty()) {
-            sites = siteRepository.findAll();
-        }
-        return ResponseEntity.ok(sites);
+        // PHP Site::getSupportedSitesForUser: only the granted sites, so no grants means no sites.
+        return ResponseEntity.ok(sites != null ? sites : List.of());
     }
 
     @GetMapping({"/getAllSite", "/allsites"})

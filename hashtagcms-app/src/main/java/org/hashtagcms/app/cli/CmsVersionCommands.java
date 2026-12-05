@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * PHP: {@code cms:version-bump}. Bumps the asset versions that are added to CSS, JS and image
  * URLs as {@code ?v=}, so browsers and CDNs fetch the new files after a release:
  * <ul>
- *   <li>{@code FE_RESOURCE_VERSION} ({@code htcms.fe.version}): theme assets, {@code %{version}%}
+ *   <li>{@code FE_RESOURCE_VERSION} ({@code htcms.frontend.version}): theme assets, {@code %{version}%}
  *       and {@code h.css()/h.js()/h.image()/h.asset()}</li>
  *   <li>{@code BE_RESOURCE_VERSION} ({@code htcms.admin.version}): admin assets, {@code #adminAssets.asset()}</li>
  * </ul>

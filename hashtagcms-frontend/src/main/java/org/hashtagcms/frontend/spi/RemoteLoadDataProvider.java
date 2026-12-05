@@ -25,8 +25,8 @@ import java.util.Map;
  *
  * <p>Activate by setting:
  * <pre>
- * cms.frontend.data.mode=remote
- * cms.frontend.data.api-base-url=http://api-host:8080/api
+ * htcms.frontend.data.mode=remote
+ * htcms.frontend.data.api-base-url=http://api-host:8080/api
  * </pre>
  */
 @Slf4j
@@ -38,15 +38,23 @@ public class RemoteLoadDataProvider implements LoadDataProvider {
     private final CloseableHttpClient httpClient;
     private final FrontendDataProperties props;
     private final ObjectMapper objectMapper;
+    /**
+     * Shared secret sent to the API as {@code X-Htcms-Internal-Key} so it returns login-required content (this
+     * frontend enforces login itself). It is {@code htcms.api.internal-key}, the same key the API checks. Without it
+     * the API strips module data from login-required pages.
+     */
+    private final String internalKey;
 
     public RemoteLoadDataProvider(HttpClientRequestExecutor httpExecutor,
                                   @Qualifier(Constants.HTTP_CLIENT_BEAN) CloseableHttpClient httpClient,
                                   FrontendDataProperties props,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  String internalKey) {
         this.httpExecutor = httpExecutor;
         this.httpClient = httpClient;
         this.props = props;
         this.objectMapper = objectMapper;
+        this.internalKey = internalKey;
     }
 
     @Override
@@ -65,9 +73,9 @@ public class RemoteLoadDataProvider implements LoadDataProvider {
         }
 
         List<Header> headers = headerList;
-        if (props.getInternalKey() != null && !props.getInternalKey().isBlank()) {
+        if (internalKey != null && !internalKey.isBlank()) {
             headers = new java.util.ArrayList<>(headerList != null ? headerList : List.of());
-            headers.add(new org.apache.http.message.BasicHeader("X-Htcms-Internal-Key", props.getInternalKey()));
+            headers.add(new org.apache.http.message.BasicHeader("X-Htcms-Internal-Key", internalKey));
         }
         log.debug("RemoteLoadDataProvider → GET {}", url);
         String json = httpExecutor.execute(CB_NAME, HttpMethod.GET, url, headers, params, null, httpClient);

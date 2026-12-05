@@ -8,7 +8,7 @@ import java.lang.annotation.*;
 /**
  * Marks a class as a HashtagCMS <b>API</b> controller. It is a stereotype
  * ({@link RestController}) plus a marker used by the API module's path-prefix
- * configurer, so the handler receives the configured {@code cms.api.prefix}
+ * configurer, so the handler receives the configured {@code htcms.api.prefix}
  * (default {@code /api}) <em>regardless of which package it lives in</em>.
  *
  * <p>Use this in place of {@code @RestController} for API endpoints (including

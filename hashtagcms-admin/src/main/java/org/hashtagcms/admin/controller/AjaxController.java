@@ -77,20 +77,21 @@ public class AjaxController {
      * ({@code <model>Controller}) and return its {@code getById($id)} result
      * ({@code {"results": <record>}}). Mirrors the PHP behaviour of resolving the
      * controller by convention and delegating, so overriding a model's controller
-     * automatically changes what {@code getInfo} returns for it.
+     * automatically changes what {@code getInfo} returns for it. No read permission answers 403 and an unknown
+     * model 404, as in PHP.
      */
     @GetMapping({"/getInfo/{model}/{id}", "/getInfo/{model}"})
     @ResponseBody
     public ResponseEntity<Map<String, Object>> getInfo(@PathVariable("model") String model,
                                                        @PathVariable(value = "id", required = false) Long id) {
         if (model == null || model.isBlank()) {
-            return ResponseEntity.ok(Map.of("error", true, "message", "No model specified"));
+            return ResponseEntity.status(404).body(Map.of("error", true, "message", "Controller not found."));
         }
 
         // Read policy, keyed by the model/module name (PHP: checkPolicy('read', null, $model)).
         Long userId = userOperations != null ? userOperations.getUserId() : null;
         if (!permissionService.canAccess(userId, model)) {
-            return ResponseEntity.ok(Map.of("error", true, "message", "Sorry! You don't have permission to read"));
+            return ResponseEntity.status(403).body(Map.of("error", true, "message", "Sorry! You don't have permission to read"));
         }
 
         // Resolve the model's admin controller by convention: "<model>Controller".
@@ -99,12 +100,11 @@ public class AjaxController {
         try {
             controller = applicationContext.getBean(beanName);
         } catch (NoSuchBeanDefinitionException e) {
-            return ResponseEntity.ok(Map.of("error", true, "message", "Unknown model: " + model));
+            return ResponseEntity.status(404).body(Map.of("error", true, "message", "Controller not found."));
         }
 
         if (!(controller instanceof BaseController<?, ?> base)) {
-            return ResponseEntity.ok(Map.of("error", true,
-                    "message", "Model '" + model + "' does not support getInfo"));
+            return ResponseEntity.status(404).body(Map.of("error", true, "message", "Controller not found."));
         }
 
         return ResponseEntity.ok(base.getByIdData(id));

@@ -18,19 +18,19 @@ class CmsStandaloneCommandsTest {
         String out = commands.setupStandalone("https://admin.example.com/hashtag-cms/", "k3y", env.toString(), false);
         assertThat(out).contains("Updated");
         assertThat(Files.readString(env))
-                .contains("CMS_FRONTEND_DATA_MODE=remote")
-                .contains("CMS_FRONTEND_DATA_API_BASE_URL=https://admin.example.com/hashtag-cms\n")
-                .contains("CMS_FRONTEND_DATA_INTERNAL_KEY=k3y");
+                .contains("HTCMS_FRONTEND_DATA_MODE=remote")
+                .contains("HTCMS_FRONTEND_DATA_API_BASE_URL=https://admin.example.com/hashtag-cms\n")
+                .contains("HTCMS_API_INTERNAL_KEY=k3y");
         assertThat(out).doesNotContain("k3y");
     }
 
     @Test
     void refusesToOverwriteWithoutForce(@TempDir Path dir) throws Exception {
-        Path env = Files.writeString(dir.resolve(".env"), "CMS_FRONTEND_DATA_MODE=local\n");
+        Path env = Files.writeString(dir.resolve(".env"), "HTCMS_FRONTEND_DATA_MODE=local\n");
         assertThat(commands.setupStandalone("https://a.example.com", null, env.toString(), false)).contains("--force");
-        assertThat(Files.readString(env)).isEqualTo("CMS_FRONTEND_DATA_MODE=local\n");
+        assertThat(Files.readString(env)).isEqualTo("HTCMS_FRONTEND_DATA_MODE=local\n");
         commands.setupStandalone("https://a.example.com", null, env.toString(), true);
-        assertThat(Files.readString(env)).contains("CMS_FRONTEND_DATA_MODE=remote");
+        assertThat(Files.readString(env)).contains("HTCMS_FRONTEND_DATA_MODE=remote");
     }
 
     @Test

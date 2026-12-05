@@ -50,13 +50,27 @@ public class CityController extends BaseController<City, Long> {
 
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
+        // PHP CityController::store rules.
         var validation = validator.validate(request, Map.of(
                 "name", "required|max:100",
-                "country_id", "required|numeric"
+                "country_id", "required|numeric",
+                "zone_id", "numeric",
+                "iso_code", "max:7",
+                "tax_behavior", "integer",
+                "airport_name", "max:256",
+                "airport_code", "max:20",
+                "latitude", "numeric|between:-90,90",
+                "longitude", "numeric|between:-180,180"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
         Map<String, Object> saveData = pick(request, "id", "name", "country_id", "zone_id", "iso_code", "airport_code", "airport_name", "tax_behavior", "latitude", "longitude");
+        // PHP: the city's zone is always its country's zone; the posted zone_id is not used.
+        Long zoneId = countryZoneId(request.get("country_id"));
+        if (zoneId != null) saveData.put("zone_id", zoneId);
+        if (saveData.get("tax_behavior") == null || String.valueOf(saveData.get("tax_behavior")).isBlank()) {
+            saveData.put("tax_behavior", 0);
+        }
 
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
         boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
@@ -64,5 +78,18 @@ public class CityController extends BaseController<City, Long> {
         saveData.put("update_by", userId);
 
         return saveEntityData(request, saveData, model);
+    }
+
+    /** The zone of the country, or null when the country is unknown. */
+    Long countryZoneId(Object countryId) {
+        if (countryId == null) return null;
+        try {
+            long id = Long.parseLong(countryId.toString().trim());
+            return countryRepository.findById(id)
+                    .map(c -> c.getZone() != null ? c.getZone().getId() : null)
+                    .orElse(null);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

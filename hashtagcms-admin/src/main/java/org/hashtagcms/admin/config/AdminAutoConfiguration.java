@@ -42,6 +42,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
                 type = FilterType.ASSIGNABLE_TYPE,
                 classes = {
                         AdminAutoConfiguration.class,
+                        ErrorPageAutoConfiguration.class,
                         BaseController.class,
                         // Overridable controllers — registered via @Bean below
                         LocalizationController.class,

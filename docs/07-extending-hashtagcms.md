@@ -56,7 +56,7 @@ public class ConsumerApplication { … }
 - `@EnableJpaRepositories` points at your repository package.
 
 ### 3. Configuration — [`application.properties`](../examples/consumer-app/src/main/resources/application.properties)
-Datasource, `cms.admin.prefix` / `cms.api.prefix`, pagination, and any `htcms.*`
+Datasource, `htcms.admin.prefix` / `htcms.api.prefix`, pagination, and any `htcms.*`
 overrides (theme, labels, etc.). See [Configuration](03-configuration.md) and the
 [Configuration Reference](04-config-reference.md).
 
@@ -89,7 +89,7 @@ shape the `cms:module` generator produces (see [Creating an Admin Module](06-cre
       }
   }
   ```
-  `@HashtagAdminController` is a `@Controller` stereotype **plus** the marker that maps the class under `cms.admin.prefix` (→ `/admin/article`). Because it lives in your scanned package and isn't in the core exclude list, it's picked up automatically — **no `AdminAutoConfiguration` edit**.
+  `@HashtagAdminController` is a `@Controller` stereotype **plus** the marker that maps the class under `htcms.admin.prefix` (→ `/admin/article`). Because it lives in your scanned package and isn't in the core exclude list, it's picked up automatically — **no `AdminAutoConfiguration` edit**.
 
 To surface it in the left-nav, add a `cms_modules` row (via `./htcms cms:module …`,
 see [Console Commands](02-console-commands.md)).

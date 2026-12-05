@@ -210,6 +210,7 @@ class AdminControllersConfigurationTest {
         when(permissionService.canAccess(7L, "category")).thenReturn(false);
         var deniedResp = ajaxController.getInfo("category", 42L);
         assertThat(deniedResp.getBody()).containsEntry("error", true);
+        assertThat(deniedResp.getStatusCode().value()).isEqualTo(403);
 
         // getInfo: with permission, dispatches to <model>Controller.getByIdData(id).
         when(permissionService.canAccess(7L, "category")).thenReturn(true);
@@ -231,6 +232,7 @@ class AdminControllersConfigurationTest {
                 .thenThrow(new org.springframework.beans.factory.NoSuchBeanDefinitionException("widgetController"));
         var unknownResp = ajaxController.getInfo("widget", 1L);
         assertThat(unknownResp.getBody()).containsEntry("error", true);
+        assertThat(unknownResp.getStatusCode().value()).isEqualTo(404);
 
         Model model = new ConcurrentModel();
         when(viewRenderer.view(anyString())).thenAnswer(inv -> "views/be/modern/" + inv.getArgument(0));

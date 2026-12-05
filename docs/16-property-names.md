@@ -1,13 +1,14 @@
 # Property Names: One `htcms.` Prefix
 
-> **Status: agreed, not implemented yet.** Every HashtagCMS setting moves under the
-> `htcms.` prefix. HashtagCMS Java has not been released publicly yet, so this is a clean
-> rename: the old names are removed, not kept as aliases.
+> **Status: done.** Every HashtagCMS setting is under the `htcms.` prefix. HashtagCMS Java
+> had not been released publicly yet, so this was a clean rename: the old names were
+> removed, not kept as aliases. The tables below list them for anyone with an old
+> `.env` or properties file.
 
 ## Why
 
-Today HashtagCMS settings use five prefix styles: `htcms.`, `cms.`, `hashtagcms.`,
-`hashtagcmsapi.`, and keys with no prefix at all. This causes three problems:
+Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.`, `hashtagcms.`,
+`hashtagcmsapi.`, and keys with no prefix at all. This caused three problems:
 
 - **One area is split across prefixes.** The admin URL is `cms.admin.prefix`, while
   everything else for the admin is under `htcms.admin.*`.
@@ -66,7 +67,6 @@ Today HashtagCMS settings use five prefix styles: `htcms.`, `cms.`, `hashtagcms.
 | `htcms.admin.*` | Unchanged |
 | `htcms.admin.media_path` | `htcms.admin.media-path` |
 | `cms.admin.prefix` | `htcms.admin.prefix` |
-| `app.url` | `htcms.admin.app-url` |
 | `pagination.items-per-page`, `pagination.prev-sign`, `pagination.next-sign` | `htcms.admin.pagination.*` |
 | `cms.site-cloner.timeout-seconds` | `htcms.admin.site-cloner.timeout-seconds` |
 
@@ -78,7 +78,7 @@ Today HashtagCMS settings use five prefix styles: `htcms.`, `cms.`, `hashtagcms.
 | `cms.api.route-prefix`, `cms.api.routePrefix`, `hashtagcmsapi.route-prefix`, `hashtagcmsapi.route_prefix`, env `HASHTAGCMS_API_PREFIX` | `htcms.api.route-prefix` |
 | `cms.api.login-session`, `cms.api.login-session-expiry-format` | `htcms.api.login-session`, `htcms.api.login-session-expiry-format` |
 | `cms.api.cache.*` | `htcms.api.cache.*` |
-| `htcms.api.internal-key` | Unchanged |
+| `htcms.api.internal-key` | Unchanged (env `HTCMS_API_INTERNAL_KEY`) |
 | `base.android.version`, `base.ios.version` | `htcms.api.client-version.android`, `htcms.api.client-version.ios` |
 
 ### Security
@@ -104,6 +104,7 @@ Today HashtagCMS settings use five prefix styles: `htcms.`, `cms.`, `hashtagcms.
 | `resilience4j.config.*` | `htcms.resilience.*` |
 | `executor.service.thread.size` | `htcms.executor.threads` |
 | `dist.dir.path` | Removed: set in `application.properties` but not read anywhere |
+| `app.url` (env `APP_URL`) | Removed: set in `config/hashtagcms.properties` but not read anywhere. The admin's own `htcms.admin.app-url` is unchanged |
 | `cms.consumer.custom-provider.enabled` | Not a HashtagCMS setting. It belongs to the example consumer app and stays there |
 
 ## No aliases
@@ -113,20 +114,28 @@ The rename happens before the first public release, so the old names are dropped
 - **Code.** The code reads only the new names. The fallbacks that read several names
   for one setting are removed: for example, `ApiWebConfig` no longer checks
   `cms.api.routePrefix`, `hashtagcmsapi.*` or `HASHTAGCMS_API_PREFIX`.
-- **Environment variables.** HashtagCMS variables follow the new keys, using Spring's
-  standard mapping: `htcms.frontend.data.mode` is set with `HTCMS_FRONTEND_DATA_MODE`,
-  and `htcms.api.prefix` with `HTCMS_API_PREFIX`. Placeholders such as
-  `${CMS_FRONTEND_DATA_MODE:...}` and `${CMS_LOG_EXPORT_ENABLED:...}` are removed from the
-  shipped files.
-- **Other places that use the names** are updated in the same step:
-  - the `./cms` and `./htcms` launchers and the `.env` writer used by
-    `cms:setup-standalone`
-  - `docker-compose.yml` and the `Dockerfile`
-  - tests, the testkit and the example consumer app
-  - every doc page
+- **Environment variables.** HashtagCMS variables are named after the new keys, with an
+  `HTCMS_` prefix. The shipped properties files name them in placeholders, for example
+  `htcms.frontend.data.api-base-url=${HTCMS_FRONTEND_DATA_API_BASE_URL:...}`, because
+  Spring's automatic mapping drops the dashes (`...APIBASEURL`), which is hard to read.
+
+  | Old | New |
+  |---|---|
+  | `CMS_ADMIN_PREFIX`, `CMS_API_PREFIX` | `HTCMS_ADMIN_PREFIX`, `HTCMS_API_PREFIX` |
+  | `CMS_FRONTEND_DATA_MODE`, `CMS_FRONTEND_DATA_API_BASE_URL` | `HTCMS_FRONTEND_DATA_MODE`, `HTCMS_FRONTEND_DATA_API_BASE_URL` |
+  | `CMS_FRONTEND_DATA_INTERNAL_KEY` (written by `cms:setup-standalone`) | `HTCMS_API_INTERNAL_KEY` |
+  | `CMS_LOG_EXPORT_*` | `HTCMS_LOG_EXPORT_*` |
+  | `CMS_REGISTRATION_ENABLED` | `HTCMS_SECURITY_REGISTRATION_ENABLED` |
+  | `CMS_SECURITY_RATE_LIMIT_*` | `HTCMS_SECURITY_RATE_LIMIT_*` |
+  | `CACHE_ENABLED` | `HTCMS_CACHE_ENABLED` |
+  | `HTCMS_FE_*` (for example `HTCMS_FE_DOMAINS`, `HTCMS_FE_SITE`) | `HTCMS_FRONTEND_*` |
+- **Updated in the same change:** `.env.example`, the `.env` writer used by
+  `cms:setup-standalone`, the web installer's notes, tests, the example consumer app and
+  every doc page. The Flyway migration comments still name `cms.jobs.retention-days`,
+  because changing a migration file would change its checksum.
 - **Exception:** variables that follow a vendor's convention stay as they are: `AWS_*`, `GCS_*`,
-  `GRAYLOG_*`, `LAST9_*`, `APP_URL`, `REDIS_ENABLED`, `FE_RESOURCE_VERSION`,
-  `BE_RESOURCE_VERSION`.
+  `GRAYLOG_*`, `LAST9_*`, `REDIS_ENABLED`, `FE_RESOURCE_VERSION`, `BE_RESOURCE_VERSION`,
+  `HTCMS_MEDIA_PATH`.
 
 ## Where they live
 
@@ -145,5 +154,5 @@ environment variable, or with a `--htcms....=` command-line argument.
 
 ## See also
 
-- [Configuration Reference](04-config-reference.md): updated with the new names when this is implemented.
+- [Configuration Reference](04-config-reference.md): every key under its new name.
 - [Headless Frontend](15-headless-frontend.md): the first feature that uses the new names.

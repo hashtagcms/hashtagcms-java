@@ -16,25 +16,25 @@ behaviour rather than being read ad hoc.
 
 | PHP config | Java file | Prefix | Typed binding |
 |---|---|---|---|
-| `config/hashtagcms.php` | `config/hashtagcms.properties` | `htcms.fe.*` | `HashtagCmsProperties` |
+| `config/hashtagcms.php` | `config/hashtagcms.properties` | `htcms.frontend.*` | `HashtagCmsProperties` |
 | `config/hashtagcmsadmin.php` | `config/hashtagcmsadmin.properties` | `htcms.admin.*` | `AdminProperties` |
-| `config/hashtagcmsapi.php` | `config/hashtagcmsapi.properties` | `cms.api.*` | `ApiProperties` |
+| `config/hashtagcmsapi.php` | `config/hashtagcmsapi.properties` | `htcms.api.*` | `ApiProperties` |
 
 ## `hashtagcms.properties`
 Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
--   `htcms.fe.site-name`: Public site name.
--   `htcms.fe.theme-assets-base`: Base folder of every theme's assets (default `assets/fe`). Which theme a page uses, and so its template and asset folder, comes from the themes table (`directory`), per category.
--   `htcms.fe.version`: Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=` to theme assets and filled into `%{version}%`. Blank adds nothing.
--   `htcms.fe.site`: Default site context (UUID) used when the host maps to no site.
--   `htcms.fe.platform` / `htcms.fe.lang` / `htcms.fe.store-id`: Default platform, language, store.
--   `htcms.fe.media-path`: Public media base path.
--   `htcms.fe.records-per-page` / `htcms.fe.blog-per-page`: Listing and blog page sizes.
--   Related keys in the same file: `cms.frontend.data.*` (frontend data provider — `local` or `remote`), `app.url`, `pagination.*`, `cache.enabled`.
+-   `htcms.frontend.site-name`: Public site name.
+-   `htcms.frontend.theme-assets-base`: Base folder of every theme's assets (default `assets/fe`). Which theme a page uses, and so its template and asset folder, comes from the themes table (`directory`), per category.
+-   `htcms.frontend.version`: Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=` to theme assets and filled into `%{version}%`. Blank adds nothing.
+-   `htcms.frontend.site`: Default site context (UUID) used when the host maps to no site.
+-   `htcms.frontend.platform` / `htcms.frontend.lang` / `htcms.frontend.store-id`: Default platform, language, store.
+-   `htcms.frontend.media-path`: Public media base path.
+-   `htcms.frontend.records-per-page` / `htcms.frontend.blog-per-page`: Listing and blog page sizes.
+-   Related keys in the same file: `htcms.frontend.data.*` (frontend data provider — `local` or `remote`), `htcms.admin.pagination.*`, `htcms.cache.enabled`.
 
 ## `hashtagcmsadmin.properties`
 Controls the admin (backend panel) behaviour (mirrors PHP `hashtagcmsadmin.php` `cmsInfo`).
 These feed the admin UI's `adminConfig` object (assembled by `AdminUiConfig`).
--   `cms.admin.prefix`: Admin path prefix (`/admin`).
+-   `htcms.admin.prefix`: Admin path prefix (`/admin`).
 -   `htcms.admin.default-page`: Landing controller (`dashboard`).
 -   `htcms.admin.site_label`: Admin panel title.
 -   `htcms.admin.theme` / `htcms.admin.theme_assets` / `htcms.admin.resource_dir`: Admin theme + asset/view directories.
@@ -50,10 +50,10 @@ Every URL is `<context path><prefix><route>`. All three parts are settings:
 | Setting | Env var | Default (bundle) | Example |
 |---|---|---|---|
 | `server.servlet.context-path` | `SERVER_SERVLET_CONTEXT_PATH` | `/hashtag-cms` | `/` to serve from the root |
-| `cms.admin.prefix` | `CMS_ADMIN_PREFIX` | `/admin` | `/cms-admin` |
-| `cms.api.prefix` | `CMS_API_PREFIX` | `/api` | `/api/v1` |
+| `htcms.admin.prefix` | `HTCMS_ADMIN_PREFIX` | `/admin` | `/cms-admin` |
+| `htcms.api.prefix` | `HTCMS_API_PREFIX` | `/api` | `/api/v1` |
 
-For example, `SERVER_SERVLET_CONTEXT_PATH=/` and `CMS_API_PREFIX=/api/v1` give
+For example, `SERVER_SERVLET_CONTEXT_PATH=/` and `HTCMS_API_PREFIX=/api/v1` give
 `http://localhost:8082/`, `http://localhost:8082/admin/dashboard` and
 `http://localhost:8082/api/v1/`. Links, redirects and asset URLs follow these values;
 a root context never produces `//` links. The library modules don't set a context
@@ -61,11 +61,11 @@ path, so a consumer app keeps its own.
 
 ## `hashtagcmsapi.properties`
 API-specific settings (mirrors PHP `hashtagcmsapi.php`).
--   `cms.api.prefix`: Spring MVC path prefix for API controllers (`/api`).
--   `cms.api.route-prefix`: Base prefix for API routes (`api/hashtagcms`).
--   `cms.api.login-session`: Login session lifetime (e.g. `+ 1 year`).
--   `cms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-config-ttl`).
--   `cms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).
+-   `htcms.api.prefix`: Spring MVC path prefix for API controllers (`/api`).
+-   `htcms.api.route-prefix`: Base prefix for API routes (`api/hashtagcms`).
+-   `htcms.api.login-session`: Login session lifetime (e.g. `+ 1 year`).
+-   `htcms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-config-ttl`).
+-   `htcms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).
 
 ## Media & File Storage (Pluggable Drivers)
 HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local disk, Amazon S3 / MinIO, and Google Cloud Storage (GCS).
@@ -196,17 +196,17 @@ database, not a thread in one server's memory, so:
 
 The jobs use two tables, `scheduled_tasks` (the queue) and `background_jobs` (status), from the
 `V2__background_jobs` migration. An install that has not run it gets them on startup. Finished
-jobs are deleted after `cms.jobs.retention-days`.
+jobs are deleted after `htcms.jobs.retention-days`.
 
 | Key | Default | What it does |
 | :--- | :--- | :--- |
-| `cms.jobs.threads` | `2` | Jobs one server runs at the same time. |
-| `cms.jobs.polling-interval-seconds` | `5` | How often a server checks for due jobs. Jobs queued on a server start there at once. |
-| `cms.jobs.heartbeat-seconds` | `30` | Heartbeat of a running job. A job whose server missed 4 heartbeats is taken over. |
-| `cms.jobs.tries` | `3` | Attempts before a job is marked failed. |
-| `cms.jobs.retry-delay-seconds` | `5` | Wait before retry *n* is this × *n*. |
-| `cms.jobs.retention-days` | `7` | Days finished jobs are kept. |
-| `cms.site-cloner.timeout-seconds` | `3600` | A clone still running this long after its first attempt fails. |
+| `htcms.jobs.threads` | `2` | Jobs one server runs at the same time. |
+| `htcms.jobs.polling-interval-seconds` | `5` | How often a server checks for due jobs. Jobs queued on a server start there at once. |
+| `htcms.jobs.heartbeat-seconds` | `30` | Heartbeat of a running job. A job whose server missed 4 heartbeats is taken over. |
+| `htcms.jobs.tries` | `3` | Attempts before a job is marked failed. |
+| `htcms.jobs.retry-delay-seconds` | `5` | Wait before retry *n* is this × *n*. |
+| `htcms.jobs.retention-days` | `7` | Days finished jobs are kept. |
+| `htcms.admin.site-cloner.timeout-seconds` | `3600` | A clone still running this long after its first attempt fails. |
 
 ## Schema & seed
 Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall).

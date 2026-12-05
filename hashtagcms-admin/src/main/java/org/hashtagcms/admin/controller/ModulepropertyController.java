@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -62,44 +64,89 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         bindData("platforms", () -> platformRepository.findAll());
     }
 
+    /** PHP's messages for a blank key or value. */
+    private static final Map<String, String> MESSAGES = Map.of(
+            "name.required", "The property key (name) cannot be blank.",
+            "value.required", "The property value cannot be blank.");
+
+    /**
+     * Saves a module property as PHP does. The add form takes several modules and platforms and makes
+     * one property for each pair; the name must be unique per module, site, platform and group; "update
+     * in all languages" writes the value to every language of the property when editing.
+     */
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
         var validation = validator.validate(request, Map.of(
-                "name", "required|max:100"
-        ));
+                "name", "required|max:100",
+                "value", "required|max:500",
+                "group", "max:100"), MESSAGES);
         if (validation.fails()) return validationError(validation, request, model);
+        List<String> modules = submittedValues("module_id", request);
+        List<String> platforms = submittedValues("platform_id", request);
+        if (modules.isEmpty()) return renderSaveInfo(request, model, "Please select a module.");
+        if (platforms.isEmpty()) return renderSaveInfo(request, model, "Please select a platform.");
 
-        Map<String, Object> saveData = pick(request, "id", "name", "group", "module_id", "platform_id", "site_id");
-        if (request.containsKey("group_name") && (!saveData.containsKey("group") || saveData.get("group") == null || saveData.get("group").toString().isBlank())) {
-            saveData.put("group", request.get("group_name"));
-        }
+        boolean isEdit = isEdit(request);
+        Long editId = isEdit ? parseId(request) : null;
+        Long siteId = Long.valueOf(request.get("site_id").toString().trim());
+        Object rawGroup = request.get("group") != null && !request.get("group").toString().isBlank()
+                ? request.get("group") : request.get("group_name");
+        String group = rawGroup == null ? "" : rawGroup.toString().trim();
+        String name = request.get("name").toString().trim();
+        if (isTicked(lastSubmittedValue("convert_camelcase", request.get("convert_camelcase")))) name = toCamelCase(name);
 
-        if ("1".equals(String.valueOf(request.get("convert_camelcase"))) || "true".equalsIgnoreCase(String.valueOf(request.get("convert_camelcase")))) {
-            String rawName = String.valueOf(saveData.get("name"));
-            saveData.put("name", toCamelCase(rawName));
-        }
-
-        Object val = request.containsKey("lang_value") ? request.get("lang_value") : request.get("value");
-        Map<String, Object> langData = Map.of("value", val != null ? val : "");
-        Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
-        boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
-        if (isCreate) saveData.put("insert_by", userId);
-        saveData.put("update_by", userId);
-
-        return saveWithLang(request, saveData, langData, model);
-    }
-
-    private String toCamelCase(String s) {
-        if (s == null || s.isBlank()) return s;
-        String[] parts = s.trim().split("[\\s_\\-]+");
-        if (parts.length == 0) return s;
-        StringBuilder sb = new StringBuilder(parts[0].toLowerCase());
-        for (int i = 1; i < parts.length; i++) {
-            if (!parts[i].isEmpty()) {
-                sb.append(Character.toUpperCase(parts[i].charAt(0)))
-                  .append(parts[i].substring(1).toLowerCase());
+        for (String moduleId : modules) {
+            for (String platformId : platforms) {
+                if (propTaken(Long.valueOf(moduleId), siteId, Long.valueOf(platformId), name, group, editId)) {
+                    return renderSaveInfo(request, model, "A property named \"" + name
+                            + "\" already exists for this module / site / platform / group combination.");
+                }
             }
         }
-        return sb.toString();
+
+        Map<String, Object> saveData = new HashMap<>();
+        saveData.put("name", name);
+        saveData.put("group", group);
+        saveData.put("site_id", siteId);
+        Map<String, Object> langData = new HashMap<>();
+        langData.put("value", request.get("value"));
+        ensureLangId(request, langData);
+        try {
+            if (isEdit) {
+                saveData.put("module_id", Long.valueOf(modules.get(0)));
+                saveData.put("platform_id", Long.valueOf(platforms.get(0)));
+                saveDataWithLang(saveData, langData, editId);
+                if (isTicked(lastSubmittedValue("update_in_all_language", request.get("update_in_all_language")))) {
+                    jdbcTemplate.update("UPDATE module_prop_langs SET value = ?, updated_at = ? WHERE module_prop_id = ?",
+                            request.get("value"), new java.sql.Timestamp(System.currentTimeMillis()), editId);
+                }
+            } else {
+                for (String platformId : platforms) {
+                    for (String moduleId : modules) {
+                        Map<String, Object> row = new HashMap<>(saveData);
+                        row.put("platform_id", Long.valueOf(platformId));
+                        row.put("module_id", Long.valueOf(moduleId));
+                        saveDataWithLang(row, new HashMap<>(langData));
+                    }
+                }
+            }
+            return renderSaveInfo(request, model, null);
+        } catch (Exception e) {
+            return renderSaveInfo(request, model, saveErrorMessage(e));
+        }
+    }
+
+    /** True when a live property with this name and group exists for the module, site and platform. */
+    boolean propTaken(Long moduleId, Long siteId, Long platformId, String name, String group, Long ownId) {
+        String col = org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).quote("group");
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM module_props WHERE module_id = ? AND site_id = ? AND platform_id = ? AND name = ? "
+                        + "AND COALESCE(" + col + ", '') = ? AND deleted_at IS NULL AND id <> ?",
+                Integer.class, moduleId, siteId, platformId, name, group, ownId == null ? 0L : ownId);
+        return count != null && count > 0;
+    }
+
+    private static boolean isTicked(Object value) {
+        return value != null && !value.toString().isBlank() && !"0".equals(value.toString());
     }
 }

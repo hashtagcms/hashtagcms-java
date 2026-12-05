@@ -77,7 +77,7 @@
             <artifactId>jackson-datatype-hibernate7</artifactId>
             <version>${jackson-bom.version}</version>
         </dependency>
-        <!-- External log export (cms.log-export.*): an appender is attached to whichever
+        <!-- External log export (htcms.log-export.*): an appender is attached to whichever
              backend the host app runs. Logback arrives with spring-boot-starter; Log4j2 is
              optional so library users who don't use it don't get it. -->
         <dependency>

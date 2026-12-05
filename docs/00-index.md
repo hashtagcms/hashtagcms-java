@@ -12,7 +12,7 @@ pages are added here as topics are ported.
 - ⭐ [Consumer Setup Guide](10-consumer-setup-guide.md) — **start here to build your own app**: Maven dependency → database → run, end to end.
 1. [Installation Guide](01-installation.md) — run the bundle or add modules to your app; schema + seed.
    - [Running Without a Database](09-running-without-a-database.md) — in-memory H2 for evaluation, dev, and CI (no DB to create or seed).
-   - [Headless Frontend](15-headless-frontend.md) — run the frontend with no database, on the API alone (`cms.frontend.data.mode=api`). Design and plan.
+   - [Headless Frontend](15-headless-frontend.md) — run the frontend with no database, on the API alone (`htcms.frontend.data.mode=api`). Design and plan.
 
 ### Development
 2. [Console Commands](02-console-commands.md) — the `./htcms` console (`cms:*` commands): install/seed, code generators, the module wizard, and data ops.
@@ -27,7 +27,7 @@ pages are added here as topics are ported.
 
 ### Reference
 4. [Configuration Reference](04-config-reference.md) — every configuration key with type and default.
-   - [Property Names](16-property-names.md) — the single `htcms.` prefix and the old-to-new name table (agreed, not implemented yet).
+   - [Property Names](16-property-names.md) — the single `htcms.` prefix and the old-to-new name table.
 
 ## 🔗 Related
 

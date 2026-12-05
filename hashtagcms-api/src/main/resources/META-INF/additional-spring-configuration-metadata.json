@@ -1,27 +1,22 @@
 {
   "properties": [
     {
-      "name": "cms.api.prefix",
+      "name": "htcms.api.prefix",
       "type": "java.lang.String",
       "description": "URL path prefix for the HashtagCMS REST API (e.g. '/api').",
       "defaultValue": "/api"
     },
     {
-      "name": "cache.enabled",
+      "name": "htcms.cache.enabled",
       "type": "java.lang.Boolean",
       "description": "Enable or disable caching for CMS API and content queries.",
       "defaultValue": true
     },
     {
-      "name": "prop.env",
+      "name": "htcms.cache.key-env",
       "type": "java.lang.String",
       "description": "Environment identifier for caching and asset generation (e.g. 'dev', 'prod').",
       "defaultValue": "dev"
-    },
-    {
-      "name": "dist.dir.path",
-      "type": "java.lang.String",
-      "description": "Filesystem path for static distribution and HTML builder assets."
     }
   ]
 }

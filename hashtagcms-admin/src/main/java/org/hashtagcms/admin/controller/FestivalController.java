@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.Map;
 
 /**
@@ -83,25 +85,75 @@ public class FestivalController extends BaseController<Festival, Long> {
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "indexUpdated", count, "affected", count));
     }
 
+    /**
+     * Saves a festival as PHP does: name and both dates required; the background image and the Lottie
+     * file can be uploaded or removed ({@code image_deleted}, {@code lottie_deleted}); a blank layer is
+     * 9999999 and a missing direction is 1; a new festival goes to the end of the site's order.
+     */
     @PostMapping("/save")
-    public String store(@RequestParam Map<String, Object> request, Model model) {
+    public String store(@RequestParam Map<String, Object> request,
+                        @RequestParam(value = "image", required = false) MultipartFile image,
+                        @RequestParam(value = "lottie", required = false) MultipartFile lottie,
+                        Model model) {
+        request = new java.util.HashMap<>(request);
+        request.remove("image");  // only an uploaded file may set these
+        request.remove("lottie");
+
         var validation = validator.validate(request, Map.of(
-                "name", "required|max:100",
+                "site_id", "required|numeric",
+                "name", "required|max:255",
+                "body_css", "max:255",
                 "start_date", "required",
                 "end_date", "required"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        Map<String, Object> saveData = pick(request, "id", "site_id", "name", "image", "body_css", "lottie",
-                "width", "height", "background", "speed", "position_css", "top", "left", "z_index",
-                "play_mode", "direction", "autoplay", "loop", "hover", "controls", "hide_on_complete",
-                "extra", "start_date", "end_date", "publish_status", "position");
-        Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
-        boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
-        if (isCreate) saveData.put("insert_by", userId);
-        saveData.put("update_by", userId);
+        Map<String, Object> saveData = pick(request, "id", "name", "body_css",
+                "width", "height", "background", "speed", "position_css", "top", "left",
+                "play_mode", "autoplay", "loop", "hover", "controls", "hide_on_complete",
+                "extra", "publish_status");
+        Long siteId = Long.valueOf(request.get("site_id").toString().trim());
+        saveData.put("site_id", siteId);
+        try {
+            saveData.put("start_date", parseDateTime(request.get("start_date")));
+            saveData.put("end_date", parseDateTime(request.get("end_date")));
+        } catch (IllegalArgumentException e) {
+            return renderSaveInfo(request, model, e.getMessage());
+        }
+        saveData.put("z_index", blank(request.get("z_index")) ? 9999999 : request.get("z_index"));
+        saveData.put("direction", blank(request.get("direction")) ? 1 : request.get("direction"));
+        for (String flag : new String[] {"publish_status", "hide_on_complete", "autoplay", "loop", "hover", "controls"}) {
+            saveData.putIfAbsent(flag, 0);
+        }
+        try {
+            String imagePath = imageFieldValue("festival", image, "image", request);
+            if (imagePath != null) saveData.put("image", imagePath);
+            String lottiePath = uploadJson("festival", lottie);
+            if (lottiePath != null) {
+                saveData.put("lottie", lottiePath);
+            } else if (isTicked(lastSubmittedValue("lottie_deleted", request.get("lottie_deleted")))) {
+                saveData.put("lottie", "");
+            }
+        } catch (IllegalArgumentException e) {
+            return renderSaveInfo(request, model, e.getMessage());
+        }
+        if (!isEdit(request)) {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM festivals WHERE site_id = ? AND deleted_at IS NULL", Integer.class, siteId);
+            saveData.put("position", (count == null ? 0 : count) + 1);
+        }
 
-        return saveEntityData(request, saveData, model);
+        String view = saveEntityData(request, saveData, model);
+        clearSiteConfigCache(siteId);
+        return view;
+    }
+
+    private static boolean blank(Object value) {
+        return value == null || value.toString().isBlank();
+    }
+
+    private static boolean isTicked(Object value) {
+        return value != null && !value.toString().isBlank() && !"0".equals(value.toString());
     }
 }
 

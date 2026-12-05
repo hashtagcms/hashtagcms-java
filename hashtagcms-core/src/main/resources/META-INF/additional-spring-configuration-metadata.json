@@ -1,13 +1,13 @@
 {
   "properties": [
     {
-      "name": "cache.enabled",
+      "name": "htcms.cache.enabled",
       "type": "java.lang.Boolean",
       "description": "Enable or disable Redis/local caching for CMS entities and query results.",
       "defaultValue": true
     },
     {
-      "name": "executor.service.thread.size",
+      "name": "htcms.executor.threads",
       "type": "java.lang.Integer",
       "description": "Thread pool size for parallel multi-threading executor service.",
       "defaultValue": 8

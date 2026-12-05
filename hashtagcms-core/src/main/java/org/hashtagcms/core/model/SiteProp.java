@@ -17,6 +17,7 @@ import java.io.Serializable;
 public class SiteProp extends CrudTimeProp implements Serializable {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // the database assigns the id (MySQL AUTO_INCREMENT, PostgreSQL IDENTITY)
     private long id;
 
     @Column(name = "group_name")

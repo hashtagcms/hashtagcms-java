@@ -6,7 +6,9 @@ import org.hashtagcms.api.helpers.ModuleLoaderHelper;
 import org.hashtagcms.api.mappers.LoadedModuleMapper;
 import org.hashtagcms.api.moduleloaders.ModuleLoader;
 import org.hashtagcms.core.model.Module;
+import org.hashtagcms.core.db.SqlDialect;
 import org.hashtagcms.core.repo.GenericQueryRepository;
+import org.hashtagcms.core.util.SmartQuery;
 import io.micrometer.common.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -31,6 +33,10 @@ public class QueryModuleLoader implements ModuleLoader {
 
     @Autowired
     private ModuleLoaderHelper moduleLoaderHelper;
+
+    /** PHP {@code json_query_in_query_module}: a query written as JSON (see {@link SmartQuery}) is turned into SQL. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.json-query-in-query-module:false}")
+    private boolean jsonQueryEnabled;
 
     /**
      * Executes a SQL query specified in the module's data handler and returns the results.
@@ -57,7 +63,13 @@ public class QueryModuleLoader implements ModuleLoader {
 
             final Map<String, Object> args = moduleLoaderHelper.getArgsMap(module, context);
 
-            List<Map<String, Object>> data = genericQueryRepository.runQuery(query, args);
+            List<Map<String, Object>> data;
+            SmartQuery.Sql json = jsonQueryEnabled ? SmartQuery.toSql(query, replacements(context, args), SqlDialect.current()) : null;
+            if (json != null) {
+                data = genericQueryRepository.runQuery(json.sql(), json.params());
+            } else {
+                data = genericQueryRepository.runQuery(query, args);
+            }
             loadedModule.setData(data);
         } catch (Exception ex) {
             loadedModule.setError(ex.getMessage());
@@ -65,5 +77,17 @@ public class QueryModuleLoader implements ModuleLoader {
         }
 
         return loadedModule;
+    }
+
+    /** Values a JSON query can name with {@code :key}: the page's context (site_id, lang_id, ...) and the module's own keys. */
+    static Map<String, Object> replacements(ModuleLoaderContext context, Map<String, Object> args) {
+        Map<String, Object> all = new java.util.HashMap<>();
+        if (context != null && context.getQueryParameters() != null) {
+            all.putAll(context.getQueryParameters());
+        }
+        if (args != null) {
+            all.putAll(args);
+        }
+        return all;
     }
 }

@@ -72,8 +72,8 @@ It first asks for the one-time **install code** that the app writes to the serve
 startup while the site is not installed (`HTCMS_INSTALLER_CODE` sets a fixed one). Then it
 creates the tables, loads the CMS data, and asks for the site title, name, domain and
 context and for the admin's name, email and password. It turns itself off once an admin
-exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the site context there, set `htcms.fe.site` in
-`config/hashtagcms.properties` (or `HTCMS_FE_SITE`) to the same value and restart.
+exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the site context there, set `htcms.frontend.site` in
+`config/hashtagcms.properties` (or `HTCMS_FRONTEND_SITE`) to the same value and restart.
 
 See [`cms:install`](02-console-commands.md#cmsinstall) for options (`--schema-only`,
 `--force`, `--langs`). If you already point at a pre-seeded database (e.g. Orbit),

@@ -28,40 +28,32 @@ class ApiWebConfigTest {
     }
 
     @Test
-    void resolvePrefixPrioritizesCmsApiPrefix() {
+    void resolvePrefixPrioritizesApiPrefix() {
         MockEnvironment env = new MockEnvironment();
-        env.setProperty("cms.api.prefix", "custom/api");
-        env.setProperty("cms.api.route-prefix", "other/api");
+        env.setProperty("htcms.api.prefix", "custom/api");
+        env.setProperty("htcms.api.route-prefix", "other/api");
 
         String resolved = ApiWebConfig.resolvePrefix(env, null);
         assertThat(resolved).isEqualTo("/custom/api");
     }
 
     @Test
-    void resolvePrefixFallsBackToCmsApiRoutePrefix() {
+    void resolvePrefixFallsBackToRoutePrefix() {
         MockEnvironment env = new MockEnvironment();
-        env.setProperty("cms.api.route-prefix", "api/v2");
+        env.setProperty("htcms.api.route-prefix", "api/v2");
 
         String resolved = ApiWebConfig.resolvePrefix(env, null);
         assertThat(resolved).isEqualTo("/api/v2");
     }
 
     @Test
-    void resolvePrefixFallsBackToPhpRoutePrefix() {
+    void oldPrefixNamesAreNotRead() {
         MockEnvironment env = new MockEnvironment();
         env.setProperty("hashtagcmsapi.route_prefix", "api/hashtagcms_custom");
-
-        String resolved = ApiWebConfig.resolvePrefix(env, null);
-        assertThat(resolved).isEqualTo("/api/hashtagcms_custom");
-    }
-
-    @Test
-    void resolvePrefixFallsBackToPhpEnvVar() {
-        MockEnvironment env = new MockEnvironment();
         env.setProperty("HASHTAGCMS_API_PREFIX", "api/env_prefix");
+        env.setProperty("cms.api.prefix", "old/api");
 
-        String resolved = ApiWebConfig.resolvePrefix(env, null);
-        assertThat(resolved).isEqualTo("/api/env_prefix");
+        assertThat(ApiWebConfig.resolvePrefix(env, null)).isEqualTo("/api");
     }
 
     @Test

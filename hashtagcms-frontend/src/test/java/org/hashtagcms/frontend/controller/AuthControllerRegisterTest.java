@@ -54,6 +54,7 @@ class AuthControllerRegisterTest {
     @Test
     void rejectsShortPassword() {
         assertNotNull(AuthController.validate("Jane", "jane@example.com", "short", "short"));
+        assertNull(AuthController.validate("Jane", "jane@example.com", "sixchr", "sixchr")); // PHP min:6
     }
 
     @Test

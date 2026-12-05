@@ -125,8 +125,8 @@ enforced by the build, the frontend can't reach a database by accident.
 
 ### One request in `api` mode
 
-1. **Site.** The request host is looked up in `htcms.frontend.domains` (today
-   `htcms.fe.domains`, like PHP's `hashtagcms.domains`) to find the site context. This
+1. **Site.** The request host is looked up in `htcms.frontend.domains` (like PHP's
+   `hashtagcms.domains`) to find the site context. This
    needs no call. In `database` mode, a host that isn't in the map falls back to the
    sites' own domains in the database. In `api` mode there is no such fallback, so every
    host the frontend serves must be in the map.
@@ -157,7 +157,7 @@ the trip. So the frontend keeps its own copy, as PHP does:
   memory is used otherwise.
 - Only successful answers are cached. Errors and timeouts are never cached.
 - Signed-in users and form posts are never served from the page cache.
-- The `htcms.cache.enabled=false` switch (today `cache.enabled`) turns it off too (PHP: `enable_cache=false`).
+- The `htcms.cache.enabled=false` switch turns it off too (PHP: `enable_cache=false`).
 
 **Freshness.** An edit in the admin clears the API's cache straight away, but a
 frontend running elsewhere doesn't know about the edit until its copy expires. There
@@ -209,7 +209,7 @@ Each step is its own commit, and the bundle keeps working after every step.
 
 | # | Step | Status |
 |---|---|---|
-| 0 | **One `htcms.` prefix for every setting.** Rename the keys as listed in [Property Names](16-property-names.md), remove the old names and their fallbacks (no aliases, since nothing is released yet), and switch the code, shipped properties files, environment variables, launchers, Docker files, tests and examples to the new names, and update the config reference. No behaviour changes. | Not started |
+| 0 | **One `htcms.` prefix for every setting.** Rename the keys as listed in [Property Names](16-property-names.md), remove the old names and their fallbacks (no aliases, since nothing is released yet), and switch the code, shipped properties files, environment variables, launchers, Docker files, tests and examples to the new names, and update the config reference. No behaviour changes. | Done |
 | 1 | **Mode values and the ordering fix.** Accept `database`/`local` and `api`/`remote`, default `database`, and refuse to start in `api` mode without a URL. Fix today's bug where the bundle ignores remote mode, because two `LoadDataProvider` beans compete with no set order. Update `cms:setup-standalone` to write `api`. | Not started |
 | 2 | **Contract cleanup.** Make `hashtagcms-contract` independent of core (for example, `ConfigData` stops holding the JPA `Lang` entity) and add the three gateway interfaces. | Not started |
 | 3 | **Database gateways in `hashtagcms-api`.** Move the frontend's repository and JDBC code into API services and switch the controllers to the gateways. The bundle behaves exactly as before, and the existing tests prove it. | Not started |

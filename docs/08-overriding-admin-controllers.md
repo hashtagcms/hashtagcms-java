@@ -112,7 +112,7 @@ any inherited behaviour — all while reusing `BaseController` and the shipped
 ### Requirements checklist
 - **Extend `BaseController<Entity, Id>`** — not the shipped controller (you never import it).
 - **Carry `@HashtagAdminController`** — it is `@Controller` **plus** the marker that maps
-  the class under `cms.admin.prefix` (`/admin`) regardless of your package. A plain
+  the class under `htcms.admin.prefix` (`/admin`) regardless of your package. A plain
   `@Controller` would map at the wrong path.
 - **Bean name = the override key** (see the table above).
 - Live in a package covered by your app's component scan.

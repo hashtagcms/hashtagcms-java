@@ -1,25 +1,25 @@
 {
   "properties": [
     {
-      "name": "cms.admin.prefix",
+      "name": "htcms.admin.prefix",
       "type": "java.lang.String",
       "description": "URL path prefix for the HashtagCMS Admin UI (e.g. '/admin').",
       "defaultValue": "/admin"
     },
     {
-      "name": "pagination.items-per-page",
+      "name": "htcms.admin.pagination.items-per-page",
       "type": "java.lang.Long",
       "description": "Default number of records per page in admin listing views.",
       "defaultValue": 20
     },
     {
-      "name": "pagination.prev-sign",
+      "name": "htcms.admin.pagination.prev-sign",
       "type": "java.lang.String",
       "description": "Symbol or HTML character used for previous page link in pagination.",
       "defaultValue": "<"
     },
     {
-      "name": "pagination.next-sign",
+      "name": "htcms.admin.pagination.next-sign",
       "type": "java.lang.String",
       "description": "Symbol or HTML character used for next page link in pagination.",
       "defaultValue": ">"
@@ -43,7 +43,7 @@
       "defaultValue": "assets/be/modern"
     },
     {
-      "name": "htcms.admin.media_path",
+      "name": "htcms.admin.media-path",
       "type": "java.lang.String",
       "description": "Base filesystem or URL path for uploaded media files in admin.",
       "defaultValue": "/storage/media"

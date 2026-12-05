@@ -28,6 +28,10 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class PasswordController {
 
     private final PasswordResetService passwordResetService;
+    private final org.springframework.security.authentication.AuthenticationManager authenticationManager;
+
+    private final org.springframework.security.web.context.SecurityContextRepository securityContextRepository =
+            new org.springframework.security.web.context.HttpSessionSecurityContextRepository();
 
     /** PHP: {@code password.request} — the forgot-password form. */
     @GetMapping("/password/reset")
@@ -77,6 +81,7 @@ public class PasswordController {
                          @RequestParam(required = false) String password,
                          @RequestParam(name = "password_confirmation", required = false) String passwordConfirmation,
                          HttpServletRequest request,
+                         jakarta.servlet.http.HttpServletResponse response,
                          RedirectAttributes ra) {
         if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
 
@@ -97,6 +102,11 @@ public class PasswordController {
         PasswordResetService.ResetResult result = passwordResetService.reset(email, token, password);
         switch (result) {
             case SUCCESS:
+                // PHP resetPassword(): the user is signed in and sent home with the message in the page banner.
+                if (signIn(email, password, request, response)) {
+                    ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, "Your password has been reset!");
+                    return "redirect:" + LangPlatformRedirects.apply(request, "/");
+                }
                 ra.addFlashAttribute("status", "Your password has been reset! You can now sign in.");
                 return "redirect:" + LangPlatformRedirects.apply(request, "/login");
             case EXPIRED:
@@ -109,6 +119,23 @@ public class PasswordController {
             default:
                 ra.addFlashAttribute("error", "This password reset token is invalid.");
                 return backToForm;
+        }
+    }
+
+    /** Signs the user in with the new password, in a fresh session id; false if that fails. */
+    boolean signIn(String email, String password, HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response) {
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(email, password));
+            org.springframework.security.core.context.SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authentication);
+            SecurityContextHolder.setContext(context);
+            request.getSession(true);
+            request.changeSessionId(); // session-fixation protection
+            securityContextRepository.saveContext(context, request, response);
+            return true;
+        } catch (org.springframework.security.core.AuthenticationException e) {
+            return false;
         }
     }
 

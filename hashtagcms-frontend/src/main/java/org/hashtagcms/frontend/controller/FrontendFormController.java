@@ -18,13 +18,20 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.hashtagcms.core.security.CustomUserDetails;
+import org.hashtagcms.frontend.render.PageRenderer;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Map;
 
 /**
  * Public (non-auth) frontend form submissions — contact, newsletter and blog
- * comments — mirroring the PHP HashtagCMS endpoints. AJAX submissions (the web-sdk
- * components) receive JSON; plain form posts are redirected back.
+ * comments — mirroring the PHP HashtagCMS endpoints. AJAX / JSON submissions (the web-sdk
+ * components) receive JSON; plain form posts are redirected back with flash attributes
+ * ({@code success}, {@code errors}, {@code old}, {@code results}).
  */
 @Slf4j
 @Controller
@@ -37,61 +44,95 @@ public class FrontendFormController {
     private final SiteRepository siteRepository;
     private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
-    @Value("${htcms.fe.site:}")
+    @Value("${htcms.frontend.site:}")
     private String siteContext;
 
     private volatile Long cachedSiteId;
 
+    /** PHP {@code CommonController::contact}. */
     @PostMapping("/common/contact")
-    @ResponseBody
-    public ResponseEntity<?> contact(@RequestParam(required = false) String name,
-                                     @RequestParam(required = false) String email,
-                                     @RequestParam(required = false) String phone,
-                                     @RequestParam(required = false) String comment) {
+    public Object contact(@RequestParam(required = false) String name,
+                          @RequestParam(required = false) String email,
+                          @RequestParam(required = false) String phone,
+                          @RequestParam(required = false) String comment,
+                          HttpServletRequest request, RedirectAttributes ra) {
+        return respond(request, ra, contactResult(name, email, phone, comment), old(request, "name", "email", "phone", "comment"));
+    }
+
+    /** The JSON answer of {@link #contact}. */
+    public ResponseEntity<?> contact(String name, String email, String phone, String comment) {
+        return json(contactResult(name, email, phone, comment));
+    }
+
+    private Map<String, Object> contactResult(String name, String email, String phone, String comment) {
         name = trim(name); email = trim(email); phone = trim(phone);
         Map<String, java.util.List<String>> errors = PublicFormRules.validateContact(name, email, phone, comment);
-        if (!errors.isEmpty()) return invalid(errors);
-        Contact c = Contact.builder()
-                .siteId(siteId()).name(name).email(email).phone(phone).comment(PublicFormRules.sanitize(comment))
-                .build();
-        contactRepository.save(c);
-        return ResponseEntity.ok(Map.of("success", true, "isSaved", true, "status", 200,
-                "message", "Thank you! Your message has been received."));
-    }
-
-    @PostMapping("/common/newsletter")
-    @ResponseBody
-    public ResponseEntity<?> newsletter(@RequestParam(required = false) String email) {
-        email = trim(email);
-        Map<String, java.util.List<String>> errors = PublicFormRules.validateSubscriber(email);
-        if (!errors.isEmpty()) return invalid(errors);
-        // PHP saveSubscriber: one subscription per (email, site).
-        if (subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull(email, siteId()) > 0) {
-            return ResponseEntity.ok(Map.of("success", true, "isSaved", false, "status", 200,
-                    "message", "You are already subscribed with us."));
+        if (!errors.isEmpty()) return result(false, errors, 422);
+        try {
+            contactRepository.save(Contact.builder()
+                    .siteId(siteId()).name(name).email(email).phone(phone).comment(PublicFormRules.sanitize(comment))
+                    .build());
+        } catch (RuntimeException e) {
+            log.error("Contact form could not be saved: {}", e.getMessage());
+            return result(false, e.getMessage(), 500);
         }
-        Subscriber s = Subscriber.builder()
-                .siteId(siteId()).email(email).subscribedFor("newsletter")
-                .build();
-        subscriberRepository.save(s);
-        return ResponseEntity.ok(Map.of("success", true, "isSaved", true, "status", 200,
-                "message", "You're subscribed. Thank you!"));
+        return result(true, CONTACT_SAVED, 200);
     }
 
-    /** PHP-parity: {@code CommonController::newsletter} aliases (subscribe/configure). */
-    @PostMapping({"/common/subscribe", "/common/configure"})
-    @ResponseBody
-    public ResponseEntity<?> subscribe(@RequestParam(required = false) String email) {
+    /** PHP {@code CommonController::newsletter}. */
+    @PostMapping({"/common/newsletter", "/common/subscribe", "/common/configure"})
+    public Object newsletter(@RequestParam(required = false) String email, HttpServletRequest request, RedirectAttributes ra) {
+        return respond(request, ra, newsletterResult(email), old(request, "email"));
+    }
+
+    /** The JSON answer of {@link #newsletter}. */
+    public ResponseEntity<?> newsletter(String email) {
+        return json(newsletterResult(email));
+    }
+
+    /** PHP-parity alias of {@link #newsletter(String)}. */
+    public ResponseEntity<?> subscribe(String email) {
         return newsletter(email);
     }
 
-    /** PHP-parity: {@code CommonController::test} — simple health/echo endpoint. */
+    /**
+     * PHP {@code saveSubscriber}: one subscription per (email, site). A repeat sign-up gets the same thank-you as a new
+     * one (PHP overwrites the "already subscribed" text), so the form does not tell who is subscribed.
+     */
+    private Map<String, Object> newsletterResult(String email) {
+        email = trim(email);
+        Map<String, java.util.List<String>> errors = PublicFormRules.validateSubscriber(email);
+        if (!errors.isEmpty()) return result(false, errors, 422);
+        try {
+            if (subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull(email, siteId()) == 0) {
+                subscriberRepository.save(Subscriber.builder()
+                        .siteId(siteId()).email(email).subscribedFor("newsletter")
+                        .build());
+            }
+        } catch (RuntimeException e) {
+            log.error("Newsletter sign-up could not be saved: {}", e.getMessage());
+            return result(false, e.getMessage(), 500);
+        }
+        return result(true, SUBSCRIBED, 200);
+    }
+
+    /**
+     * PHP {@code CommonController::test}: back to the home page with a flash message ({@code ?message=}), shown in the
+     * page's message banner; {@code ?error=1} shows it as an error.
+     */
     @org.springframework.web.bind.annotation.RequestMapping(value = "/common/test",
             method = {org.springframework.web.bind.annotation.RequestMethod.GET,
                       org.springframework.web.bind.annotation.RequestMethod.POST})
-    @ResponseBody
-    public ResponseEntity<?> test() {
-        return ResponseEntity.ok(Map.of("status", 200, "message", "ok"));
+    public String test(@RequestParam(required = false) String error,
+                       @RequestParam(required = false) String message,
+                       RedirectAttributes ra) {
+        boolean isError = error != null && !error.isBlank() && !"0".equals(error) && !"false".equalsIgnoreCase(error);
+        if (isError) {
+            ra.addFlashAttribute(PageRenderer.CMS_MESSAGE_ERROR, message != null ? message : "This is error message coming from common/test");
+        } else {
+            ra.addFlashAttribute(PageRenderer.CMS_MESSAGE, message != null ? message : "This is success message coming from common/test");
+        }
+        return "redirect:/";
     }
 
     /**
@@ -122,31 +163,132 @@ public class FrontendFormController {
         return jdbcTemplate.queryForList(sql.toString(), args.toArray());
     }
 
+    /**
+     * PHP {@code CommentController::saveComment}: name, email and comment are required. AJAX gets JSON (400 with
+     * {@code errors} when invalid; otherwise {@code success}, {@code message}, {@code data}, {@code count}); a plain
+     * form post goes back to the page with the errors or the result flashed.
+     */
     @PostMapping("/comment/saveComment")
-    public String saveComment(@RequestParam String name,
-                              @RequestParam String email,
-                              @RequestParam String comment,
+    public Object saveComment(@RequestParam(required = false) String name,
+                              @RequestParam(required = false) String email,
+                              @RequestParam(required = false) String comment,
                               @RequestParam(name = "category_id", required = false) Long categoryId,
                               @RequestParam(name = "page_id", required = false) Long pageId,
-                              HttpServletRequest request) {
-        Comment c = Comment.builder()
-                .siteId(siteId()).name(name).email(email).comment(PublicFormRules.sanitize(comment))
-                .categoryId(categoryId).pageId(pageId)
-                .build();
-        commentRepository.save(c);
-        // Referer is an absolute URL (no context re-prepend); the fallback "/" is
-        // context-relative so Spring adds the context path once. Only trust it when
-        // it's same-origin: the header is attacker-controlled (a cross-site form POST
-        // to this endpoint carries the attacker's own page as Referer), so redirecting
-        // to it unchecked is an open redirect — e.g. a phishing page right after a
-        // legitimate-looking "comment saved" action.
+                              @RequestParam(name = "parent_id", required = false) Long parentId,
+                              HttpServletRequest request, RedirectAttributes ra) {
+        name = trim(name); email = trim(email);
+        boolean ajax = wantsJson(request);
+        Map<String, java.util.List<String>> errors = commentErrors(name, email, comment);
+        if (!errors.isEmpty()) {
+            if (ajax) return ResponseEntity.status(400).body(Map.of("success", false, "errors", errors));
+            ra.addFlashAttribute("errors", errors);
+            ra.addFlashAttribute("old", old(request, "name", "email", "comment"));
+            return redirectBack(request);
+        }
+        Long userId = currentUserId();
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("name", name);
+        data.put("email", email);
+        data.put("comment", comment);
+        data.put("category_id", categoryId);
+        data.put("page_id", pageId);
+        if (parentId != null) data.put("parent_id", parentId);
+        data.put("site_id", siteId());
+        if (userId != null) data.put("user_id", userId);
+
+        String message = "Comment has been posted.";
+        boolean success = true;
+        try {
+            commentRepository.save(Comment.builder()
+                    .siteId(siteId()).name(name).email(email).comment(PublicFormRules.sanitize(comment))
+                    .categoryId(categoryId).pageId(pageId).parentId(parentId).userId(userId)
+                    .build());
+        } catch (RuntimeException e) {
+            log.error("Comment could not be saved: {}", e.getMessage());
+            message = e.getMessage();
+            success = false;
+        }
+        Map<String, Object> results = new java.util.LinkedHashMap<>();
+        results.put("success", success);
+        results.put("message", message);
+        results.put("data", data);
+        results.put("count", commentRepository.count());
+        if (ajax) return ResponseEntity.ok(results);
+        ra.addFlashAttribute("results", results);
+        return redirectBack(request);
+    }
+
+    /** PHP comment rules: name required|max:255, email required|max:255|email, comment required. */
+    static Map<String, java.util.List<String>> commentErrors(String name, String email, String comment) {
+        return PublicFormRules.validateContact(name, email, null, comment);
+    }
+
+    private static final String CONTACT_SAVED = "Information have been saved successfully.";
+    private static final String SUBSCRIBED = "Thank you! You have been subscribed to our newsletter.";
+
+    /** PHP's result array: {@code success}, {@code message} (text or field errors) and {@code status}. */
+    private static Map<String, Object> result(boolean success, Object message, int status) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("success", success);
+        m.put("message", message);
+        m.put("status", status);
+        return m;
+    }
+
+    private static ResponseEntity<?> json(Map<String, Object> result) {
+        return ResponseEntity.status((Integer) result.get("status")).body(result);
+    }
+
+    /**
+     * PHP {@code actionResponse}: JSON for AJAX / JSON requests; otherwise back to the page, with {@code success}
+     * flashed, or {@code errors} (field errors, or {@code {error: [message]}}) and the submitted values as {@code old}.
+     */
+    @SuppressWarnings("unchecked")
+    private Object respond(HttpServletRequest request, RedirectAttributes ra, Map<String, Object> result, Map<String, String> old) {
+        if (wantsJson(request)) return json(result);
+        if (Boolean.TRUE.equals(result.get("success"))) {
+            ra.addFlashAttribute("success", result.get("message"));
+        } else {
+            Object message = result.get("message");
+            ra.addFlashAttribute("errors", message instanceof Map<?, ?> map ? map
+                    : Map.of("error", java.util.List.of(String.valueOf(message))));
+            ra.addFlashAttribute("old", old);
+        }
+        return redirectBack(request);
+    }
+
+    /** Laravel {@code ajax() || expectsJson() || wantsJson()}: an XHR, or JSON as the first accepted type. */
+    static boolean wantsJson(HttpServletRequest request) {
+        if ("XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With"))) return true;
+        String accept = request.getHeader("Accept");
+        if (accept == null || accept.isBlank()) return false;
+        String first = accept.split(",")[0].trim().toLowerCase();
+        return first.contains("/json") || first.contains("+json");
+    }
+
+    private static Map<String, String> old(HttpServletRequest request, String... fields) {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        for (String f : fields) {
+            String v = request.getParameter(f);
+            if (v != null) m.put(f, v);
+        }
+        return m;
+    }
+
+    /**
+     * Back to the page the form was on. The Referer is used only when it is same-origin: the header is
+     * attacker-controlled (a cross-site form POST carries the attacker's page), so trusting it unchecked would be an
+     * open redirect. The fallback "/" is context-relative, so Spring adds the context path once.
+     */
+    static String redirectBack(HttpServletRequest request) {
         String ref = sameOriginOrNull(request, request.getHeader("referer"));
         return "redirect:" + (ref != null ? ref : "/");
     }
 
-    /** PHP processAction: a failed validation answers 422 with the field errors. */
-    private static ResponseEntity<?> invalid(Map<String, java.util.List<String>> errors) {
-        return ResponseEntity.status(422).body(Map.of("success", false, "isSaved", false, "status", 422, "message", errors));
+    private static Long currentUserId() {
+        Authentication a = SecurityContextHolder.getContext().getAuthentication();
+        if (a == null || !a.isAuthenticated() || a instanceof AnonymousAuthenticationToken) return null;
+        return a.getPrincipal() instanceof CustomUserDetails cud && cud.getUser() != null ? cud.getUser().getId() : null;
     }
 
     private static String trim(String value) {

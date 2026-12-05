@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.LongAdder;
  * extra analytics.
  *
  * <p>Visits are not written on the request thread. They are counted in memory and
- * flushed every {@code cms.analytics.flush-interval-seconds} (default 10) as one
+ * flushed every {@code htcms.analytics.flush-interval-seconds} (default 10) as one
  * {@code UPDATE ... read_count = read_count + n} per visited row, so a busy page costs
  * one write per interval instead of one per request. Pending counts are flushed on
  * shutdown. Set the interval to {@code 0} to write synchronously.</p>
@@ -49,7 +49,7 @@ public class RecordUserVisitListener {
 
     @org.springframework.beans.factory.annotation.Autowired
     public RecordUserVisitListener(JdbcTemplate jdbcTemplate,
-                                   @Value("${cms.analytics.flush-interval-seconds:10}") long flushIntervalSeconds) {
+                                   @Value("${htcms.analytics.flush-interval-seconds:10}") long flushIntervalSeconds) {
         this.jdbcTemplate = jdbcTemplate;
         if (flushIntervalSeconds > 0) {
             this.flusher = Executors.newSingleThreadScheduledExecutor(r -> {

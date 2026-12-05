@@ -42,7 +42,7 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     private final ApiTokenService apiTokenService;
     private final UserRepository userRepository;
 
-    /** The API URL prefix with a trailing slash, e.g. {@code /api/}; follows {@code cms.api.prefix}. */
+    /** The API URL prefix with a trailing slash, e.g. {@code /api/}; follows {@code htcms.api.prefix}. */
     private String apiPrefix = "/api/";
 
     public BearerTokenAuthenticationFilter(ApiTokenService apiTokenService, UserRepository userRepository) {

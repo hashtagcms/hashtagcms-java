@@ -69,6 +69,10 @@ public class HookInfoService {
         List<Long> hookIds = hooks.stream().map(Hook::getId).toList();
         List<ModuleSite> moduleSites = moduleInfoService.getModuleSitesForHookIds(site, platform, categoryData, hookIds, isCacheDown);
         List<Long> moduleIds = moduleSites.stream().map(ms -> ms.getModuleSitePk().getModuleId()).toList();
+        if (moduleIds.isEmpty()) {
+            // PHP DataLoader: a category with no modules on its hooks still renders (empty hooks), it is not a 404.
+            return createHookData(List.of(), moduleSites, hooks);
+        }
         List<Module> modules  = moduleInfoService.getModules(site, platform, categoryData, moduleIds, isCacheDown);
         log.debug("Loaded modules: {}", modules);
 

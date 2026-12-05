@@ -21,6 +21,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -48,39 +49,57 @@ public class HomeController {
     private final org.hashtagcms.core.repo.jparepos.LangRepository langRepository;
     private final org.hashtagcms.core.repo.jparepos.PlatformRepository platformRepository;
 
-    @Value("${htcms.fe.site:}")
+    @Value("${htcms.frontend.site:}")
     private String defaultSite;
-    @Value("${htcms.fe.platform:web}")
+    @Value("${htcms.frontend.platform:web}")
     private String defaultPlatform;
-    @Value("${htcms.fe.lang:en}")
+    @Value("${htcms.frontend.lang:en}")
     private String defaultLang;
-    @Value("${htcms.fe.store-id:1}")
+    @Value("${htcms.frontend.store-id:1}")
     private String defaultStoreId;
     /**
      * PHP {@code LayoutManager::setMandatoryCheck}: when true (default), a page whose mandatory
      * module returned nothing ({@code isContentFound = false}) answers 404.
      */
-    @Value("${htcms.fe.mandatory-module-check:true}")
+    @Value("${htcms.frontend.mandatory-module-check:true}")
     private boolean mandatoryModuleCheck = true;
 
     /** Posts on the blog home (PHP: blog_per_page). */
-    @Value("${htcms.fe.blog-per-page:10}")
+    @Value("${htcms.frontend.blog-per-page:10}")
     private int blogPerPage = 10;
 
     /** Body of the 503 page while a site is under maintenance; plain text is wrapped in a page. */
-    @org.springframework.beans.factory.annotation.Value("${htcms.fe.maintenance-html:Site is under maintenance}")
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.maintenance-html:Site is under maintenance}")
     private String maintenanceHtml = "Site is under maintenance";
 
     /** The site's theme (for its 404 page); absent in setups with no local database. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.hashtagcms.core.repo.jparepos.ThemeRepository themeRepository;
 
+    /**
+     * Fixed host to site-context pairs, checked before the sites' domains (PHP {@code hashtagcms.domains}), as
+     * {@code host=context} separated by commas: {@code dev.example.com=htcms,www.example.com=htcms}.
+     */
+    @Value("${htcms.frontend.domains:}")
+    private String domainsSpec = "";
+
+    /** Extra categories whose posts the blog home lists too (PHP {@code more_categories_on_blog_listing}). */
+    @Value("${htcms.frontend.more-categories-on-blog-listing:}")
+    private List<String> moreBlogCategories = List.of();
+
+    /** The application's page controllers by bean name (PHP per-category controllers). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private Map<String, CmsPageController> pageControllers;
+
+    /** Set while a {@link CmsPageController} handles a request, so its own {@code renderCategory} call renders the page. */
+    static final String ATTR_DISPATCHED = "htcms.pageControllerDispatched";
+
     /** Reads the latest posts for the blog home; absent in setups with no local database. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     /** Home page (category "/"). */
-    @GetMapping("/")
+    @org.springframework.web.bind.annotation.RequestMapping(value = "/", method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE})
     @ResponseBody
     public ResponseEntity<String> home(@RequestParam(name = "error_message", required = false) String errorMessage,
                                        HttpServletRequest httpRequest) {
@@ -102,7 +121,9 @@ public class HomeController {
      * handler; admin ({@code /admin/**}) and API ({@code /api/**}) already own their more
      * specific prefixes. {@code {*rest}} captures the remaining segments at any depth.</p>
      */
-    @GetMapping({"/{p1:(?!assets$|webjars$|uploads$|media$|storage$).+}", "/{p1:(?!assets$|webjars$|uploads$|media$|storage$).+}/{*rest}"})
+    @org.springframework.web.bind.annotation.RequestMapping(
+            value = {"/{p1:(?!assets$|webjars$|uploads$|media$|storage$).+}", "/{p1:(?!assets$|webjars$|uploads$|media$|storage$).+}/{*rest}"},
+            method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE})
     @ResponseBody
     public ResponseEntity<String> path(@PathVariable String p1,
                                        @PathVariable(name = "rest", required = false) String rest,
@@ -172,8 +193,13 @@ public class HomeController {
         }
         String siteParam = httpRequest.getParameter("site");
         String site = (siteParam != null && !siteParam.isBlank()) ? siteParam : resolveSiteContext(httpRequest);
-        String platform = firstNonBlank(httpRequest.getParameter("platform"), attrPlatform, urlPlatform, defaultPlatform);
-        String lang = firstNonBlank(httpRequest.getParameter("lang"), attrLang, urlLang, defaultLang);
+        // PHP LanguageResolver / PlatformResolver: a known x-lang / x-platform header picks the language and platform.
+        String headerLang = httpRequest.getHeader("x-lang");
+        headerLang = headerLang != null && !headerLang.isBlank() && isKnownLang(headerLang.trim()) ? headerLang.trim() : null;
+        String headerPlatform = httpRequest.getHeader("x-platform");
+        headerPlatform = headerPlatform != null && !headerPlatform.isBlank() && isKnownPlatform(headerPlatform.trim()) ? headerPlatform.trim() : null;
+        String platform = firstNonBlank(httpRequest.getParameter("platform"), headerPlatform, attrPlatform, urlPlatform, defaultPlatform);
+        String lang = firstNonBlank(httpRequest.getParameter("lang"), headerLang, attrLang, urlLang, defaultLang);
         String storeId = firstNonBlank(httpRequest.getParameter("storeId"), defaultStoreId);
 
         LoadDataRequest request = LoadDataRequest.builder()
@@ -193,6 +219,14 @@ public class HomeController {
             if (data != null && data.getMetaData() != null && data.getMetaData().getSite() != null
                     && data.getMetaData().getSite().getUnderMaintenance() == 1) {
                 return maintenance();
+            }
+
+            // The application's controller for this category, if it has one (PHP per-category controllers).
+            CategoryData resolved = data != null && data.getMetaData() != null ? data.getMetaData().getCategory() : null;
+            ResponseEntity<String> handled = dispatch(segments, category, resolved != null ? resolved.getControllerName() : null,
+                    true, httpRequest);
+            if (handled != null) {
+                return handled;
             }
 
             // Blog home (PHP BlogController::index): /blog with no post in the URL lists the
@@ -228,12 +262,36 @@ public class HomeController {
             }
 
             Map<String, Object> extras = new java.util.HashMap<>(model);
+            // Flash attributes from a redirect (form results, common/test's message banner) reach the page and its
+            // module templates, as Laravel's session flash does.
+            Map<String, ?> flash = org.springframework.web.servlet.support.RequestContextUtils.getInputFlashMap(httpRequest);
+            if (flash != null) flash.forEach(extras::putIfAbsent);
             if (errorMessage != null && !errorMessage.isBlank()) {
                 extras.put("errorMessage", errorMessage);
             }
             String redirect = httpRequest.getParameter("redirect");
             if (redirect != null && !redirect.isBlank()) {
                 extras.put("redirect", redirect);
+            }
+            // %{cms.module.<alias>}% inside a module's view loads that module for this page (PHP getParsedViewData).
+            extras.put(PageRenderer.MODULE_LOADER, (java.util.function.Function<List<String>, List<org.hashtagcms.api.dto.ModuleData>>) aliases -> {
+                try {
+                    return loadDataProvider.loadModules(request, headers, new java.util.HashMap<>(), aliases);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e.getMessage(), e);
+                }
+            });
+            // Festivals showing today come with the site config, as in PHP (Site::festival via the config resource).
+            try {
+                var config = loadDataProvider.getSiteConfig(request, false);
+                if (config != null) {
+                    extras.put(PageRenderer.CONFIG_DATA, config); // h.configData(...)
+                }
+                if (config != null && config.getFestivals() != null) {
+                    extras.put(PageRenderer.FESTIVALS, config.getFestivals());
+                }
+            } catch (Exception festivalError) {
+                log.debug("[frontend] festivals not loaded for '{}': {}", category, festivalError.getMessage());
             }
             if (blogPosts != null) {
                 extras.put(PageRenderer.VIEW_OVERRIDES, Map.of("story",
@@ -246,6 +304,15 @@ public class HomeController {
         } catch (org.hashtagcms.core.exceptions.ResourceNotFoundException nf) {
             // Unknown category/page → 404 (not a server error).
             log.debug("[frontend] no such page '{}': {}", category, nf.getMessage());
+            try {
+                ResponseEntity<String> handled = dispatch(segments, category, null, false, httpRequest);
+                if (handled != null) {
+                    return handled;
+                }
+            } catch (Exception handlerError) {
+                log.warn("[frontend] page controller failed for '{}'", category, handlerError);
+                return ResponseEntity.status(500).contentType(HTML_UTF8).body("<!doctype html><html><body><h1>Server Error</h1></body></html>");
+            }
             return notFound(category, site);
         } catch (Exception ex) {
             log.warn("[frontend] could not render category '{}'", category, ex);
@@ -255,6 +322,75 @@ public class HomeController {
                             + "<h1>Page temporarily unavailable</h1><p>Could not load content for <code>"
                             + escapeHtml(category) + "</code>.</p></body></html>");
         }
+    }
+
+    /**
+     * Hands the page to the application's {@link CmsPageController} whose name matches the category's controller
+     * name or, without one, the first segment in title case plus {@code Controller} (PHP {@code RouteResolver}).
+     * Returns null when there is no such controller, when it returns null, or while it is already handling this request.
+     */
+    ResponseEntity<String> dispatch(List<String> segments, String category, String controllerName, boolean found,
+                                    HttpServletRequest httpRequest) throws Exception {
+        if (pageControllers == null || pageControllers.isEmpty() || httpRequest.getAttribute(ATTR_DISPATCHED) != null) {
+            return null;
+        }
+        String first = segments.isEmpty() ? "home" : segments.get(0);
+        String wanted = controllerName != null && !controllerName.isBlank() ? controllerName.trim() : controllerClassName(first);
+        CmsPageController handler = findPageController(pageControllers, wanted);
+        if (handler == null) {
+            return null;
+        }
+        String method = segments.size() > 1 ? segments.get(1) : "index";
+        List<String> params = segments.size() > 2 ? List.copyOf(segments.subList(2, segments.size())) : List.of();
+        httpRequest.setAttribute(ATTR_DISPATCHED, Boolean.TRUE);
+        try {
+            return handler.handle(new CmsPageController.Page(category, method, params, found), httpRequest);
+        } finally {
+            httpRequest.removeAttribute(ATTR_DISPATCHED);
+        }
+    }
+
+    /** PHP {@code str_replace('-', '', Str::title($segment)) . 'Controller'}: {@code my-shop} gives {@code MyShopController}. */
+    static String controllerClassName(String segment) {
+        StringBuilder name = new StringBuilder();
+        boolean upper = true;
+        for (char ch : segment.toCharArray()) {
+            if (ch == '-') {
+                upper = true;
+                continue;
+            }
+            name.append(upper ? Character.toUpperCase(ch) : Character.toLowerCase(ch));
+            upper = !Character.isLetterOrDigit(ch);
+        }
+        return name + "Controller";
+    }
+
+    /** The controller whose bean name or class name is {@code wanted}, ignoring case and a package prefix. */
+    static CmsPageController findPageController(Map<String, CmsPageController> controllers, String wanted) {
+        String simple = wanted.contains("\\") ? wanted.substring(wanted.lastIndexOf('\\') + 1) : wanted;
+        simple = simple.contains(".") ? simple.substring(simple.lastIndexOf('.') + 1) : simple;
+        for (Map.Entry<String, CmsPageController> e : controllers.entrySet()) {
+            Class<?> type = org.springframework.util.ClassUtils.getUserClass(e.getValue());
+            if (e.getKey().equalsIgnoreCase(simple) || type.getSimpleName().equalsIgnoreCase(simple)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** The site context fixed for {@code host} in {@code spec} ({@code host=context,...}), or null. */
+    static String domainContext(String spec, String host) {
+        if (spec == null || spec.isBlank() || host == null || host.isBlank()) {
+            return null;
+        }
+        for (String pair : spec.split(",")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && pair.substring(0, eq).trim().equalsIgnoreCase(host.trim())) {
+                String context = pair.substring(eq + 1).trim();
+                return context.isEmpty() ? null : context;
+            }
+        }
+        return null;
     }
 
     /** The 503 page of a site under maintenance (PHP {@code hashtagcms.message.maintenance.html}). */
@@ -283,6 +419,13 @@ public class HomeController {
                 || meta.getSite() == null || meta.getLang() == null) {
             return null;
         }
+        // PHP more_categories_on_blog_listing: posts of these categories are listed too.
+        List<String> more = moreBlogCategories == null ? List.of()
+                : moreBlogCategories.stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList();
+        String moreCategoriesSql = more.isEmpty() ? ""
+                : " OR c.link_rewrite IN (" + String.join(",", java.util.Collections.nCopies(more.size(), "?")) + ")";
+        List<Object> args = new java.util.ArrayList<>(List.of(meta.getLang().getId(), meta.getSite().getId(), cat.getId()));
+        args.addAll(more);
         try {
             return jdbcTemplate.queryForList(
                     "SELECT p.id, p.link_rewrite, p.category_id, p.read_count, p.author, p.created_at, "
@@ -290,12 +433,12 @@ public class HomeController {
                     + "(SELECT COUNT(*) FROM comments cm WHERE cm.page_id = p.id AND cm.deleted_at IS NULL) AS comments_count "
                     + "FROM pages p JOIN page_langs pl ON pl.page_id = p.id AND pl.lang_id = ? "
                     + "JOIN categories c ON c.id = p.category_id "
-                    + "WHERE p.site_id = ? AND p.category_id = ? AND p.content_type = 'blog' AND p.publish_status = 1 "
+                    + "WHERE p.site_id = ? AND (p.category_id = ? AND p.content_type = 'blog'" + moreCategoriesSql + ") AND p.publish_status = 1 "
                     + "AND p.deleted_at IS NULL "
                     + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
                     + "AND (p.expire_at IS NULL OR p.expire_at >= CURRENT_TIMESTAMP) "
                     + "ORDER BY p.created_at DESC, p.id DESC LIMIT " + Math.max(1, Math.min(blogPerPage, 100)),
-                    meta.getLang().getId(), meta.getSite().getId(), cat.getId());
+                    args.toArray());
         } catch (Exception e) {
             log.warn("[frontend] could not list the latest blog posts: {}", e.getMessage());
             return null;
@@ -364,9 +507,13 @@ public class HomeController {
 
     /**
      * Resolve the site context from the request Host (matching a site's configured
-     * domain), falling back to the configured {@code htcms.fe.site} context.
+     * domain), falling back to the configured {@code htcms.frontend.site} context.
      */
     private String resolveSiteContext(HttpServletRequest request) {
+        String mapped = domainContext(domainsSpec, request.getServerName());
+        if (mapped != null) {
+            return mapped;
+        }
         String host = request.getHeader("Host");
         if (host != null && !host.isBlank()) {
             String scheme = request.getScheme();

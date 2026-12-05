@@ -20,7 +20,7 @@ public class ModuleCacheKeyGenerator implements KeyGenerator {
     /**
      * Env on which service is running - local, dev, prod etc.
      */
-    @Value("${prop.env:dev}")
+    @Value("${htcms.cache.key-env:dev}")
     private String env;
 
     /**

@@ -5,15 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Typed frontend/core configuration — the Java counterpart of the PHP
- * {@code config/hashtagcms.php} ({@code info} block). Bound from {@code htcms.fe.*}
+ * {@code config/hashtagcms.php} ({@code info} block). Bound from {@code htcms.frontend.*}
  * (see {@code config/hashtagcms.properties}).
  *
- * <p>Existing {@code @Value("${htcms.fe.*}")} lookups keep working; this class gives
+ * <p>Existing {@code @Value("${htcms.frontend.*}")} lookups keep working; this class gives
  * the same keys a typed home and adds the values from the PHP {@code info} block
  * (site name, media path, records-per-page, blog-per-page) as editable properties.
  */
 @Data
-@ConfigurationProperties(prefix = "htcms.fe")
+@ConfigurationProperties(prefix = "htcms.frontend")
 public class HashtagCmsProperties {
 
     /** Public site name (PHP: info.site_name). */

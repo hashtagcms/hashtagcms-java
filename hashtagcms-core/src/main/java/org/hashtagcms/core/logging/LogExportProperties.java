@@ -9,10 +9,10 @@ import java.util.List;
 /**
  * External log shipping — the Java counterpart of PHP {@code config/hashtagcmslog.php}.
  * Every property maps from an environment variable too, e.g.
- * {@code CMS_LOG_EXPORT_ENABLED}, {@code CMS_LOG_EXPORT_DRIVER}, {@code CMS_LOG_EXPORT_MIN_LEVEL}.
+ * {@code HTCMS_LOG_EXPORT_ENABLED}, {@code HTCMS_LOG_EXPORT_DRIVER}, {@code HTCMS_LOG_EXPORT_MIN_LEVEL}.
  */
 @Data
-@ConfigurationProperties(prefix = "cms.log-export")
+@ConfigurationProperties(prefix = "htcms.log-export")
 public class LogExportProperties {
 
     /** Master switch. When false no appender is attached at all (zero overhead). */

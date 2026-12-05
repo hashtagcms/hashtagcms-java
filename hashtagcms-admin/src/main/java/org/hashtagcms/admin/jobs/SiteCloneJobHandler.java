@@ -28,7 +28,7 @@ public class SiteCloneJobHandler implements BackgroundJobHandler {
     private final ApplicationEventPublisher events;
 
     /** PHP {@code CloneSiteJob::$timeout}: seconds a clone may run, counted from its first attempt. */
-    @Value("${cms.site-cloner.timeout-seconds:3600}")
+    @Value("${htcms.admin.site-cloner.timeout-seconds:3600}")
     private long timeoutSeconds = 3600;
 
     public SiteCloneJobHandler(SiteClonerService cloner, ApplicationEventPublisher events) {

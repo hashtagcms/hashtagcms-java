@@ -15,8 +15,8 @@ import java.util.Objects;
  * current site by {@code SiteScope}, but edit, getInfo, publish, delete and save work on an
  * id, so they check here that the record's site is one the user may manage: a super admin
  * may manage every site, everyone else only the sites granted to them ({@code site_user}).
- * A user with no site grants keeps access to every site, matching the site switcher
- * ({@code SiteController#getSitesForUsers}), so existing installs don't lock admins out.
+ * A user with no site grants manages no site, as in PHP ({@code Site::getSupportedSitesForUser});
+ * the admin interceptor already turns such a user away with a 403.
  * Records without a site column (languages, countries, sites themselves) are not limited.
  *
  * <p>It also enforces contributor ownership (PHP {@code BaseCmsPolicy::isOwner}): a user whose
@@ -53,7 +53,7 @@ public class SiteAccessGuard {
             return false;
         }
         List<Long> allowed = allowedSiteIds(userId);
-        return allowed.isEmpty() || allowed.contains(id);
+        return allowed.contains(id);
     }
 
     /** True when the current user may manage this record (a row map or an entity). */

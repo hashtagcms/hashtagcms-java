@@ -37,7 +37,7 @@ import java.util.Map;
  *
  * <p>Like PHP ({@code Route::match(['get','post'], ...)}), every endpoint accepts GET and POST.</p>
  *
- * <p>Mounted at {@code <cms.api.prefix>/cache} (default {@code /api/cache}).</p>
+ * <p>Mounted at {@code <htcms.api.prefix>/cache} (default {@code /api/cache}).</p>
  */
 @RestController
 @RequestMapping({"/cache", "/private/cache"})

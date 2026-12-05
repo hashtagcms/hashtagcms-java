@@ -22,7 +22,7 @@ public class LocalLoadDataProvider implements LoadDataProvider {
     private final LoadDataService loadDataService;
     private final SiteConfigService siteConfigService;
 
-    @Value("${cache.enabled:true}")
+    @Value("${htcms.cache.enabled:true}")
     private boolean cacheEnabled;
 
     public LocalLoadDataProvider(LoadDataService loadDataService, SiteConfigService siteConfigService) {
@@ -43,5 +43,11 @@ public class LocalLoadDataProvider implements LoadDataProvider {
         return cacheEnabled
                 ? siteConfigService.getSiteConfigCached(request, isCacheDown)
                 : siteConfigService.getSiteConfig(request, true);
+    }
+
+    @Override
+    public List<org.hashtagcms.api.dto.ModuleData> loadModules(LoadDataRequest request, List<Header> headerList,
+                                                             Map<String, Object> queryParameters, List<String> aliases) throws Exception {
+        return loadDataService.loadModules(request, headerList, queryParameters, aliases, !cacheEnabled);
     }
 }

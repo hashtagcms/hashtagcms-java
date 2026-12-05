@@ -8,7 +8,7 @@ import java.lang.annotation.*;
 /**
  * Marks a class as a HashtagCMS <b>admin</b> controller. It is a stereotype
  * ({@link Controller}) plus a marker used by the admin module's path-prefix
- * configurer, so the handler receives the configured {@code cms.admin.prefix}
+ * configurer, so the handler receives the configured {@code htcms.admin.prefix}
  * (default {@code /admin}) <em>regardless of which package it lives in</em>.
  *
  * <p>Consumers overriding an admin controller in their own package should annotate

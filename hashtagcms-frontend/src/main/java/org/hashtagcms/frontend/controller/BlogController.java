@@ -35,7 +35,7 @@ public class BlogController {
     private final JdbcTemplate jdbcTemplate;
     private final SiteRepository siteRepository;
 
-    @Value("${htcms.fe.site:}")
+    @Value("${htcms.frontend.site:}")
     private String siteContext;
 
     private volatile Long cachedSiteId;

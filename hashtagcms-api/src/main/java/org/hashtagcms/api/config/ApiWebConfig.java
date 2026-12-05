@@ -10,7 +10,7 @@ import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Applies the API URL prefix ({@code cms.api.prefix} or {@code cms.api.route-prefix},
+ * Applies the API URL prefix ({@code htcms.api.prefix} or {@code htcms.api.route-prefix},
  * default {@code /api}) to API controllers. A controller qualifies if it lives in the shipped
  * {@code org.hashtagcms.api.controller} package <em>or</em> is annotated with
  * {@link HashtagApiController} — so a consumer's override controller in their own
@@ -38,37 +38,27 @@ public class ApiWebConfig implements WebMvcConfigurer {
     /**
      * Resolves the effective API prefix across supported configuration properties:
      * <ol>
-     *   <li>{@code cms.api.prefix} (Spring MVC path prefix for API controllers)</li>
-     *   <li>{@code cms.api.route-prefix} / {@code cms.api.routePrefix} (from {@code hashtagcmsapi.properties})</li>
-     *   <li>{@code hashtagcmsapi.route_prefix} / {@code hashtagcmsapi.route-prefix} (PHP parity configuration)</li>
-     *   <li>{@code HASHTAGCMS_API_PREFIX} (PHP parity environment variable)</li>
+     *   <li>{@code htcms.api.prefix} (Spring MVC path prefix for API controllers)</li>
+     *   <li>{@code htcms.api.route-prefix} (PHP {@code route_prefix}, from {@code hashtagcmsapi.properties})</li>
      *   <li>{@link ApiProperties} bean values if present</li>
      *   <li>Default: {@code /api}</li>
      * </ol>
      */
     public static String resolvePrefix(Environment env, ApiProperties properties) {
-        String p = env != null ? env.getProperty("cms.api.prefix") : null;
-        String rp = env != null ? env.getProperty("cms.api.route-prefix") : null;
-        if (rp == null && env != null) rp = env.getProperty("cms.api.routePrefix");
+        String p = env != null ? env.getProperty("htcms.api.prefix") : null;
+        String rp = env != null ? env.getProperty("htcms.api.route-prefix") : null;
 
-        String php = env != null ? env.getProperty("hashtagcmsapi.route_prefix") : null;
-        if (php == null && env != null) php = env.getProperty("hashtagcmsapi.route-prefix");
-        if (php == null && env != null) php = env.getProperty("HASHTAGCMS_API_PREFIX");
-
-        // 1. If cms.api.prefix is explicitly set and NOT the default "/api", prefer it
+        // 1. If htcms.api.prefix is explicitly set and NOT the default "/api", prefer it
         if (p != null && !p.isBlank() && !"/api".equals(p.trim())) {
             return normalize(p);
         }
 
-        // 2. If route-prefix or PHP route_prefix is provided and not default
+        // 2. If route-prefix is provided and not default
         if (rp != null && !rp.isBlank() && !"api/hashtagcms".equals(rp.trim())) {
             return normalize(rp);
         }
-        if (php != null && !php.isBlank() && !"api/hashtagcms".equals(php.trim())) {
-            return normalize(php);
-        }
 
-        // 3. If cms.api.prefix was explicitly set (e.g. "/api"), use it
+        // 3. If htcms.api.prefix was explicitly set (e.g. "/api"), use it
         if (p != null && !p.isBlank()) {
             return normalize(p);
         }
@@ -76,9 +66,6 @@ public class ApiWebConfig implements WebMvcConfigurer {
         // 4. Any specified route-prefix (even if "api/hashtagcms")
         if (rp != null && !rp.isBlank()) {
             return normalize(rp);
-        }
-        if (php != null && !php.isBlank()) {
-            return normalize(php);
         }
 
         // 5. ApiProperties bean

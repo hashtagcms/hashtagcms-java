@@ -71,11 +71,42 @@ class FrontendFormControllerValidationTest {
     }
 
     @Test
-    void newsletterRefusesADuplicateForTheSameSite() {
+    void newsletterDoesNotSaveADuplicateAndAnswersLikeANewSignUp() {
         when(subscribers.countByEmailAndSiteIdAndDeletedAtIsNull(anyString(), anyLong())).thenReturn(1L);
         ResponseEntity<?> r = controller.newsletter("news@example.com");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
-        assertThat(body(r).get("message").toString()).contains("already subscribed");
+        // PHP replaces "already subscribed" with the thank-you, so the form does not reveal who is subscribed.
+        assertThat(body(r)).containsEntry("success", true).containsEntry("status", 200)
+                .containsEntry("message", "Thank you! You have been subscribed to our newsletter.");
         verify(subscribers, never()).save(any());
+    }
+
+    @Test
+    void contactAnswersLikePhp() {
+        ResponseEntity<?> r = controller.contact("Alice", "alice@example.com", null, "Hello");
+        assertThat(body(r)).containsOnlyKeys("success", "message", "status")
+                .containsEntry("message", "Information have been saved successfully.");
+    }
+
+    @Test
+    void plainFormPostsGoBackWithFlashAndAjaxGetsJson() {
+        org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
+        req.setScheme("https"); req.setServerName("example.com"); req.setServerPort(443);
+        req.addHeader("referer", "https://example.com/contact");
+        req.setParameter("name", "");
+        org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap ra =
+                new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap();
+        Object view = controller.contact("", "bad", null, "", req, ra);
+        assertThat(view).isEqualTo("redirect:https://example.com/contact");
+        assertThat((Map<String, ?>) ra.getFlashAttributes().get("errors")).containsKeys("name", "email", "comment");
+        assertThat(ra.getFlashAttributes()).containsKey("old");
+
+        ra = new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap();
+        assertThat(controller.newsletter("ok@example.com", req, ra)).isEqualTo("redirect:https://example.com/contact");
+        assertThat(ra.getFlashAttributes().get("success")).isEqualTo("Thank you! You have been subscribed to our newsletter.");
+
+        req.addHeader("Accept", "application/json, text/plain");
+        Object json = controller.newsletter("ok@example.com", req, ra);
+        assertThat(json).isInstanceOf(ResponseEntity.class);
     }
 }

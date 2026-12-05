@@ -43,18 +43,18 @@ public class AuthController {
 
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
-    /** Laravel's default register rules: name max 255, email max 255, password min 8 and confirmed. */
+    /** PHP {@code AuthLogic::getRegisterRules()}: name max 255, email max 255, password min 6 and confirmed. */
     static final int MAX_FIELD_LENGTH = 255;
-    static final int MIN_PASSWORD_LENGTH = 8;
+    static final int MIN_PASSWORD_LENGTH = 6;
     /** Same shape as the HTML {@code type=email} check: something@something.tld, no spaces. */
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     /**
-     * Public sign-up switch ({@code cms.security.registration-enabled}, env
-     * {@code CMS_REGISTRATION_ENABLED}). On by default to match the PHP edition; set it to
+     * Public sign-up switch ({@code htcms.security.registration-enabled}, env
+     * {@code HTCMS_SECURITY_REGISTRATION_ENABLED}). On by default to match the PHP edition; set it to
      * false on sites where only staff create accounts.
      */
-    @Value("${cms.security.registration-enabled:${CMS_REGISTRATION_ENABLED:true}}")
+    @Value("${htcms.security.registration-enabled:${HTCMS_SECURITY_REGISTRATION_ENABLED:true}}")
     private boolean registrationEnabled = true;
 
     @PostMapping("/register")

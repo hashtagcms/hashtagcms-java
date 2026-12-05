@@ -10,10 +10,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class ClientVersionHelper {
 
-    @Value("${base.android.version:1.0.0}")
+    @Value("${htcms.api.client-version.android:1.0.0}")
     private String androidVersion;
 
-    @Value("${base.ios.version:1.0.0}")
+    @Value("${htcms.api.client-version.ios:1.0.0}")
     private String iosVersion;
 
     /**

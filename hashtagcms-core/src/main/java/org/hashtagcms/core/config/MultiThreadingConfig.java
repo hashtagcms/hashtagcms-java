@@ -11,7 +11,7 @@ import java.util.concurrent.Executors;
 @Configuration
 public class MultiThreadingConfig {
 
-    @Value("${executor.service.thread.size:8}")
+    @Value("${htcms.executor.threads:8}")
     private int threadPoolSize;
 
     @Bean

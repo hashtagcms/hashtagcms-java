@@ -108,7 +108,7 @@ export SPRING_DATA_REDIS_PORT=6379
 export SPRING_DATA_REDIS_PASSWORD='your-redis-password'
 ```
 
-To turn caching off altogether, set `CACHE_ENABLED=false`.
+To turn caching off altogether, set `HTCMS_CACHE_ENABLED=false`.
 
 ### 6. Create the tables, the CMS data and your admin
 
@@ -159,11 +159,11 @@ The default port is 8082 (change it with `SERVER_PORT`). Then open:
   will not survive a restart.
 - Set `HTCMS_SECURITY_PASSWORD_RESET_BASE_URL` to your public site URL and configure
   `SPRING_MAIL_*` so password reset emails can be sent.
-- Set `CMS_REGISTRATION_ENABLED=false` if only staff should create accounts.
+- Set `HTCMS_SECURITY_REGISTRATION_ENABLED=false` if only staff should create accounts.
 - Set `HTCMS_INSTALLER_ENABLED=false` if you install with `cms:install`, so `/install`
   does not exist at all.
-- To send errors to Graylog or Last9, set `CMS_LOG_EXPORT_ENABLED=true` and the
-  `CMS_LOG_EXPORT_*`, `GRAYLOG_*` or `LAST9_*` variables (see `.env.example`).
+- To send errors to Graylog or Last9, set `HTCMS_LOG_EXPORT_ENABLED=true` and the
+  `HTCMS_LOG_EXPORT_*`, `GRAYLOG_*` or `LAST9_*` variables (see `.env.example`).
 
 ### Upgrading
 
@@ -284,8 +284,8 @@ The frontend depends on the `LoadDataProvider` SPI, not a concrete service:
 - **Custom**: declare your own `LoadDataProvider` bean and it wins.
 
 ```properties
-cms.frontend.data.mode=local           # or remote
-cms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms
+htcms.frontend.data.mode=local           # or remote
+htcms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms
 ```
 
 ---

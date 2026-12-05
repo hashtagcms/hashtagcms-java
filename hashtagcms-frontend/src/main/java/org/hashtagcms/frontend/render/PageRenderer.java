@@ -63,13 +63,13 @@ public class PageRenderer {
      * always comes from the themes table: a page uses its category's theme, the 404 page its
      * site's theme. An application that already publishes its assets elsewhere sets the base.
      */
-    @Value("${htcms.fe.theme-assets-base:assets/fe}")
+    @Value("${htcms.frontend.theme-assets-base:assets/fe}")
     private String themeAssetsBase = "assets/fe";
 
-    @Value("${htcms.fe.lang:en}")
+    @Value("${htcms.frontend.lang:en}")
     private String defaultLang;
 
-    @Value("${htcms.fe.platform:web}")
+    @Value("${htcms.frontend.platform:web}")
     private String defaultPlatform;
 
     /** Application beans that add variables to the layout, the error pages and every module template. */
@@ -138,7 +138,12 @@ public class PageRenderer {
                 themedHelper = themedHelper.withUrlPrefix(prefix);
             }
         }
-        String assetBase = contextPath + "/" + themeAssetBase;
+        // The page, its config and modules (h.siteProps(), h.configData(), h.sharedData(), h.languageUrl()) and the
+        // request host (per-domain CDN asset address).
+        Object configExtra = ex.get(CONFIG_DATA);
+        themedHelper = themedHelper.withHost(requestHost()).withPage(new PageState(meta,
+                configExtra instanceof org.hashtagcms.api.dto.ConfigData cd ? cd : null, pageModules(theme)));
+        String assetBase = themedHelper.assetBase();
         String cssPath = assetBase + "/css";
         String jsPath = assetBase + "/js";
         String imgPath = assetBase + "/img";
@@ -154,18 +159,45 @@ public class PageRenderer {
             }
         }
 
+        // Modules placed straight in the skeleton (%{cms.module.<alias>}%), as PHP DataLoader does.
+        if (theme.getModules() != null) {
+            for (ModuleData m : theme.getModules()) {
+                if (m.getAlias() != null) {
+                    body = body.replace(modulePlaceholder(m.getAlias()), renderModule(m, meta, ex, themedHelper));
+                }
+            }
+        }
+        // PHP getEssentialsElements(): the flash message box goes first in the body.
+        body = flashBanner(ex) + body;
+
         // 2) Head + footer content from the theme.
         String headContent = nullToEmpty(theme.getHeaderContent());
         String footerContent = nullToEmpty(theme.getFooterContent());
         Html html = response.getHtml();
         String title = resolveTitle(meta, html);
-        String bodyClass = nullToEmpty(theme.getBodyClass());
+        // Festivals showing today (PHP LayoutManager::getBodyCss / getBodyBackgroundImage): the first one's body
+        // class goes before the theme's, and its image becomes the page background.
+        List<Map<String, Object>> festivals = festivalsOf(ex);
+        Map<String, Object> festival = festivals.isEmpty() ? null : festivals.get(0);
+        String bodyClass = (festival != null && festival.get("bodyCss") != null ? festival.get("bodyCss") + " " : "")
+                + nullToEmpty(theme.getBodyClass());
+        bodyClass = bodyClass.trim();
+        String festivalImage = festival != null && festival.get("image") != null ? festival.get("image").toString() : "";
+        String bodyStyle = festivalImage.isBlank() ? "" : "background-image: url('" + themedHelper.media(festivalImage)
+                + "');background-repeat: no-repeat;background-attachment: fixed;background-position: center;";
         // SEO meta tags plus the SEO module's own head/footer HTML (PHP getHtmlMetaData).
-        String seoHead = seoMeta(html, meta.getCategory()) + joinHtml(html != null && html.getHead() != null ? html.getHead().getHeaderContent() : null);
+        // PHP DataLoader: the site's favicon (through the media path, so it works from a bucket too), else the theme's img/favicon.png.
+        String favicon = meta.getSite() != null && meta.getSite().getFavicon() != null && !meta.getSite().getFavicon().isBlank()
+                ? themedHelper.media(meta.getSite().getFavicon()) : imgPath + "/favicon.png";
+        String seoHead = "<link rel=\"shortcut icon\" href=\"" + escapeAttr(favicon) + "\">\n"
+                + seoMeta(html, meta.getCategory()) + joinHtml(html != null && html.getHead() != null ? html.getHead().getHeaderContent() : null);
         String seoFooter = joinHtml(html != null && html.getBody() != null && html.getBody().getBodyFooter() != null
                 ? html.getBody().getBodyFooter().getFooterContent() : null);
 
-        String laidOut = renderLayout(resolveThemeDir(theme), meta, themedHelper, ex, body, headContent, footerContent, title, bodyClass, assetBase, cssPath, jsPath, imgPath,
+        Map<String, Object> layoutExtras = new java.util.HashMap<>(ex);
+        layoutExtras.putIfAbsent("festivals", festivals);
+        layoutExtras.put("bodyStyle", bodyStyle);
+        String laidOut = renderLayout(resolveThemeDir(theme), meta, themedHelper, layoutExtras, body, headContent, footerContent, title, bodyClass, assetBase, cssPath, jsPath, imgPath,
                 seoHead, seoFooter);
         StringBuilder doc = new StringBuilder(laidOut != null ? laidOut : "");
         if (laidOut == null) {
@@ -177,7 +209,8 @@ public class PageRenderer {
                .append("<meta name=\"csrf-token\" content=\"").append(CSRF_PLACEHOLDER).append("\">\n")
                .append("<title>").append(escape(title)).append("</title>\n")
                .append(seoHead)
-               .append(headContent).append("\n</head>\n<body class=\"").append(bodyClass).append("\">\n")
+               .append(headContent).append("\n</head>\n<body class=\"").append(escape(bodyClass)).append("\"")
+               .append(bodyStyle.isEmpty() ? "" : " style=\"" + escape(bodyStyle) + "\"").append(">\n")
                .append(body).append("\n").append(footerContent).append(seoFooter).append("\n</body>\n</html>");
         }
 
@@ -185,6 +218,7 @@ public class PageRenderer {
         return replaceAssetPlaceholders(doc.toString(), assetBase, themedHelper.getVersion())
                 .replace(CSRF_PLACEHOLDER, escape(currentCsrfToken()))
                 .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
+                .replaceAll("%\\{cms\\.module\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
     }
 
@@ -192,7 +226,7 @@ public class PageRenderer {
      * Fills the theme asset placeholders (the PHP names): {@code %{resource_path}%} is the theme's
      * asset folder, {@code %{css_path}%}, {@code %{js_path}%} and {@code %{image_path}%} its
      * {@code css}, {@code js} and {@code img} folders ({@code %{img_path}%} is an alias), and
-     * {@code %{version}%} the frontend asset version ({@code htcms.fe.version}). When no version is
+     * {@code %{version}%} the frontend asset version ({@code htcms.frontend.version}). When no version is
      * set, a {@code ?v=%{version}%} (or {@code &v=}, {@code version=}) query is dropped whole, so
      * URLs stay clean.
      */
@@ -210,6 +244,87 @@ public class PageRenderer {
                 .replace("%{version}%", v);
     }
 
+    /**
+     * Extras key for a {@code Function<List<String>, List<ModuleData>>} that loads modules by alias for the page,
+     * used for {@code %{cms.module.<alias>}%} inside module views. Without it such placeholders render empty.
+     */
+    public static final String MODULE_LOADER = "moduleLoader";
+    /** Extras key for the flash message: a String, or a Map with {@code message} and {@code type} (the CSS class). */
+    public static final String CMS_MESSAGE = "__hashtagcms_message__";
+    /** Extras key for the flash error message (PHP {@code CacheKeys::CMS_MESSAGE_ERROR}). */
+    public static final String CMS_MESSAGE_ERROR = "__hashtagcms_message_error__";
+
+    private static final java.util.regex.Pattern NESTED_MODULE = java.util.regex.Pattern.compile("%\\{cms\\.module\\.([^}]+)\\}%");
+
+    @Value("${htcms.frontend.redirect-with-message-design.css-success:alert alert-primary mb-0 appear}")
+    private String messageCssSuccess = "alert alert-primary mb-0 appear";
+    @Value("${htcms.frontend.redirect-with-message-design.css-error:alert-danger alert mb-0 appear}")
+    private String messageCssError = "alert-danger alert mb-0 appear";
+    @Value("${htcms.frontend.redirect-with-message-design.css-error-close-button:fa fa-times}")
+    private String messageCssClose = "fa fa-times";
+    @Value("${htcms.frontend.redirect-with-message-design.error-close-text:}")
+    private String messageCloseText = "";
+
+    static String modulePlaceholder(String alias) {
+        return "%{cms.module." + alias + "}%";
+    }
+
+    /**
+     * PHP {@code LayoutManager::getEssentialsElements()}: {@code <div id='__hashtagcms__'>} holding the flash message
+     * (the error one wins) with a close button; empty when there is no message. The message is escaped.
+     */
+    String flashBanner(Map<String, Object> ex) {
+        Object error = ex.get(CMS_MESSAGE_ERROR);
+        boolean isError = error != null && !error.toString().isBlank() && !"false".equals(error.toString());
+        Object message = isError ? error : ex.get(CMS_MESSAGE);
+        String css = isError ? messageCssError : messageCssSuccess;
+        if (message instanceof Map<?, ?> map) {
+            css = map.get("type") != null ? map.get("type").toString() : css;
+            message = map.get("message");
+        }
+        String inner = "";
+        if (message != null && !message.toString().isBlank()) {
+            inner = "<div class='" + escapeAttr(css) + "'>" + escape(message.toString())
+                    + " <span style='float:right; cursor: pointer' onClick=\"document.getElementById('__hashtagcms__').style.display='none'\" >"
+                    + "<i class='" + escapeAttr(messageCssClose) + "'>" + escape(messageCloseText) + "</i></span></div>";
+        }
+        return "<div id='__hashtagcms__'>" + inner + "</div>";
+    }
+
+    /** Extras key for the site config ({@link org.hashtagcms.api.dto.ConfigData}), set by the page controller. */
+    public static final String CONFIG_DATA = "__config_data__";
+
+    /** The current request's host, or null outside a request. */
+    private static String requestHost() {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            return sra.getRequest().getServerName();
+        }
+        return null;
+    }
+
+    /** Every module of the page: the hooks' modules, then the modules placed straight in the skeleton. */
+    private static List<ModuleData> pageModules(ThemeData theme) {
+        List<ModuleData> all = new java.util.ArrayList<>();
+        if (theme.getHooks() != null) {
+            for (HookDataWithModule hook : theme.getHooks()) {
+                if (hook != null && hook.getModules() != null) all.addAll(hook.getModules());
+            }
+        }
+        if (theme.getModules() != null) all.addAll(theme.getModules());
+        return all;
+    }
+
+    /** Extras key for the festivals showing today (PHP {@code FestivalResource} maps), set by the page controller. */
+    public static final String FESTIVALS = "festivals";
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> festivalsOf(Map<String, Object> ex) {
+        Object value = ex.get(FESTIVALS);
+        if (!(value instanceof List<?> list)) return List.of();
+        return (List<Map<String, Object>>) list.stream().filter(Map.class::isInstance).toList();
+    }
+
     private String renderHook(HookDataWithModule hook, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
         List<ModuleData> modules = hook.getModules();
         if (modules == null || modules.isEmpty()) {
@@ -223,6 +338,47 @@ public class PageRenderer {
     }
 
     private String renderModule(ModuleData module, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
+        return renderModule(module, meta, ex, themedHelper, true);
+    }
+
+    /**
+     * PHP {@code LayoutManager::getParsedViewData}: a {@code %{cms.module.<alias>}%} printed by a module's view is
+     * replaced with that module rendered. The modules come from the {@link #MODULE_LOADER} extra; their own views are
+     * not expanded again, as in PHP.
+     */
+    @SuppressWarnings("unchecked")
+    String expandNestedModules(String html, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
+        if (html == null || !html.contains("%{cms.module.")) {
+            return html;
+        }
+        java.util.LinkedHashSet<String> aliases = new java.util.LinkedHashSet<>();
+        java.util.regex.Matcher m = NESTED_MODULE.matcher(html);
+        while (m.find()) {
+            aliases.add(m.group(1).trim());
+        }
+        if (aliases.isEmpty() || !(ex.get(MODULE_LOADER) instanceof java.util.function.Function<?, ?> loader)) {
+            return html;
+        }
+        List<ModuleData> loaded;
+        try {
+            loaded = ((java.util.function.Function<List<String>, List<ModuleData>>) loader).apply(List.copyOf(aliases));
+        } catch (Exception e) {
+            log.warn("[frontend] nested modules {} not loaded: {}", aliases, e.getMessage());
+            return html;
+        }
+        if (loaded == null) {
+            return html;
+        }
+        for (ModuleData module : loaded) {
+            if (module != null && module.getAlias() != null) {
+                html = html.replace(modulePlaceholder(module.getAlias()), renderModule(module, meta, ex, themedHelper, false));
+            }
+        }
+        return html;
+    }
+
+    private String renderModule(ModuleData module, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper,
+                                boolean nested) {
         String viewName = module.getViewName();
         Object moduleData = module.getData();
         if (ex.get(VIEW_OVERRIDES) instanceof Map<?, ?> overrides && viewName != null
@@ -265,7 +421,8 @@ public class PageRenderer {
                 c.forModule(module, meta).forEach(ctx::setVariable);
             }
             ex.forEach(ctx::setVariable);
-            return templateEngine.process(template, ctx);
+            String html = templateEngine.process(template, ctx);
+            return nested ? expandNestedModules(html, meta, ex, themedHelper) : html;
         } catch (Exception e) {
             log.warn("[frontend] failed to render module '{}' (view '{}'): {}",
                     module.getAlias(), viewName, e.getMessage());
@@ -384,7 +541,7 @@ public class PageRenderer {
     }
 
     /**
-     * Asset base for the given theme: {@code <htcms.fe.theme-assets-base>/<directory>}
+     * Asset base for the given theme: {@code <htcms.frontend.theme-assets-base>/<directory>}
      * (default {@code assets/fe/<directory>}); null when the theme has no directory.
      */
     String resolveThemeAssets(ThemeData themeData) {
@@ -501,7 +658,7 @@ public class PageRenderer {
     }
 
     private static String escapeAttr(String s) {
-        return escape(s).replace("\"", "&quot;");
+        return escape(s).replace("\"", "&quot;").replace("'", "&#39;");
     }
 
     private static String escape(String s) {

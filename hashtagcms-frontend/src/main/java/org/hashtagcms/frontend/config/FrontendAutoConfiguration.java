@@ -25,7 +25,7 @@ import org.springframework.core.Ordered;
  * Auto-configuration for the HashtagCMS Frontend (view-rendering) module.
  *
  * <p>The frontend resolves page data through a pluggable {@link LoadDataProvider}.
- * Two modes are supported, controlled by {@code cms.frontend.data.mode}:
+ * Two modes are supported, controlled by {@code htcms.frontend.data.mode}:
  *
  * <ul>
  *   <li><b>local</b> (default) – delegates to the in-process {@code LocalLoadDataProvider}
@@ -68,18 +68,19 @@ public class FrontendAutoConfiguration {
     }
 
     /**
-     * Register a {@link RemoteLoadDataProvider} when {@code cms.frontend.data.mode=remote}
+     * Register a {@link RemoteLoadDataProvider} when {@code htcms.frontend.data.mode=remote}
      * and no other {@code LoadDataProvider} bean is already present. This lets the
      * frontend JAR run standalone without {@code hashtagcms-api}.
      */
     @Bean
     @ConditionalOnMissingBean(LoadDataProvider.class)
-    @ConditionalOnProperty(name = "cms.frontend.data.mode", havingValue = "remote")
+    @ConditionalOnProperty(name = "htcms.frontend.data.mode", havingValue = "remote")
     public LoadDataProvider remoteLoadDataProvider(
             HttpClientRequestExecutor httpExecutor,
             @Qualifier(Constants.HTTP_CLIENT_BEAN) CloseableHttpClient httpClient,
             FrontendDataProperties props,
-            ObjectMapper objectMapper) {
-        return new RemoteLoadDataProvider(httpExecutor, httpClient, props, objectMapper);
+            ObjectMapper objectMapper,
+            @org.springframework.beans.factory.annotation.Value("${htcms.api.internal-key:${HTCMS_API_INTERNAL_KEY:}}") String internalKey) {
+        return new RemoteLoadDataProvider(httpExecutor, httpClient, props, objectMapper, internalKey);
     }
 }

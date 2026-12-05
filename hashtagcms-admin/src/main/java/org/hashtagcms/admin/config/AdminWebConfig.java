@@ -11,7 +11,7 @@ import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Applies the admin URL prefix ({@code cms.admin.prefix}, default {@code /admin})
+ * Applies the admin URL prefix ({@code htcms.admin.prefix}, default {@code /admin})
  * to admin controllers. A controller qualifies if it lives in the shipped
  * {@code org.hashtagcms.admin.controller} package <em>or</em> is annotated with
  * {@link HashtagAdminController} — so a consumer's override controller in their own
@@ -21,7 +21,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class AdminWebConfig implements WebMvcConfigurer {
 
-    @Value("${cms.admin.prefix:/admin}")
+    @Value("${htcms.admin.prefix:/admin}")
     private String adminPrefix;
 
     private final PermissionService permissionService;
@@ -32,8 +32,13 @@ public class AdminWebConfig implements WebMvcConfigurer {
     @Value("${htcms.storage.local.base-url:/uploads}")
     private String uploadBaseUrl;
 
-    public AdminWebConfig(PermissionService permissionService) {
+    /** Granted sites for the interceptor's site check (PHP BeMiddleware); optional so slim test contexts still start. */
+    private final org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.SiteRepository> siteRepository;
+
+    public AdminWebConfig(PermissionService permissionService,
+                          org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.SiteRepository> siteRepository) {
         this.permissionService = permissionService;
+        this.siteRepository = siteRepository;
     }
 
     @Override
@@ -58,7 +63,12 @@ public class AdminWebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new AdminPermissionInterceptor(permissionService))
+        var sites = siteRepository.getIfAvailable();
+        registry.addInterceptor(new AdminPermissionInterceptor(permissionService, sites == null ? null : userId ->
+                        sites.findSitesByUserId(userId).stream()
+                                .map(org.hashtagcms.core.model.Site::getId)
+                                .filter(java.util.Objects::nonNull)
+                                .toList()))
                 .addPathPatterns(adminPrefix + "/**");
     }
 

@@ -168,7 +168,7 @@ public class AddEditOperations<T, ID> {
     /**
      * Executes entity persistence via the generic update repository.
      */
-    public void saveDataAll(ListingInfo<T> info,
+    public ID saveDataAll(ListingInfo<T> info,
                             Map<String, Object> data,
                             Map<String, Object> langData,
                             Map<String, Object> siteData,
@@ -197,6 +197,7 @@ public class AddEditOperations<T, ID> {
             auditLogger.log(id != null ? "update" : "insert", info.moduleName(), query, executed,
                     savedId != null ? savedId : id, userOperations != null ? userOperations.getUserId() : null);
         }
+        return savedId != null ? savedId : id;
     }
 
     /**

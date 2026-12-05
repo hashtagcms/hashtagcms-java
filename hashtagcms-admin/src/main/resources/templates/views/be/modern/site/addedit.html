@@ -78,9 +78,16 @@
                                 <input type="file" id="favicon" name="favicon" accept="image/*"
                                        class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full" />
                                 <div th:if="${data != null && data.favicon != null && !data.favicon.isEmpty()}" class="flex items-center gap-3">
-                                    <img th:src="@{${data.favicon}}" alt="Favicon" class="h-8 w-8 object-contain border border-slate-200 rounded p-1 bg-white" />
+                                    <img th:src="${data.favicon.startsWith('http://') || data.favicon.startsWith('https://')} ? ${data.favicon} : (${data.favicon.startsWith('/')} ? @{${data.favicon}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + data.favicon})" alt="Favicon" class="h-8 w-8 object-contain border border-slate-200 rounded p-1 bg-white" />
                                     <span class="text-xs text-slate-500 font-mono" th:text="${data.favicon}"></span>
                                 </div>
+                                <label th:if="${data != null && data.favicon != null && !data.favicon.isEmpty()}"
+                                       class="flex items-center gap-2 text-xs text-slate-600">
+                                    <input type="hidden" name="favicon_deleted" value="0"/>
+                                    <input type="checkbox" name="favicon_deleted" value="1"
+                                           class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500"/>
+                                    Remove the current favicon
+                                </label>
                             </div>
                         </div>
 

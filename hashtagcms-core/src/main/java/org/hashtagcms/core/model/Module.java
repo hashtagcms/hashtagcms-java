@@ -17,6 +17,7 @@ import java.io.Serializable;
 public class Module extends CrudTimeProp implements Serializable {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // the database assigns the id (MySQL AUTO_INCREMENT, PostgreSQL IDENTITY)
     private long id;
 
     private String alias;
@@ -39,6 +40,9 @@ public class Module extends CrudTimeProp implements Serializable {
     private byte individualCache;
 
     private byte isSeoModule;
+
+    /** A mandatory module that returns no rows makes the page a 404 (PHP {@code is_mandatory}). */
+    private byte isMandatory;
 
     private String linkedModule;
 

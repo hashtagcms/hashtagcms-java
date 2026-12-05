@@ -24,7 +24,7 @@ public class TranslationService {
 
     private final ObjectMapper objectMapper;
 
-    @Value("${htcms.fe.lang:en}")
+    @Value("${htcms.frontend.lang:en}")
     private String defaultLocale;
 
     /** locale -> (group.key -> translation) */

@@ -56,6 +56,9 @@ public class LoadDataService {
     private MenuLoader menuLoader;
 
     @Autowired
+    private ModuleInfoService moduleInfoService;
+
+    @Autowired
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /**
@@ -150,6 +153,29 @@ public class LoadDataService {
             // A listener error must never break page loading.
         }
         return response;
+    }
+
+    /**
+     * Loads modules by alias, with their data, in the context of the page the request selects. Used for a
+     * {@code %{cms.module.<alias>}%} placeholder inside a module's view (PHP {@code LayoutManager::getParsedViewData}).
+     *
+     * @return the loaded modules; empty when {@code aliases} is empty
+     */
+    public List<ModuleData> loadModules(final LoadDataRequest request, final List<Header> headerList,
+                                        final Map<String, Object> queryParameters, final List<String> aliases,
+                                        final boolean isCacheDown) throws Exception {
+        if (aliases == null || aliases.isEmpty()) {
+            return List.of();
+        }
+        final Map<String, Object> params = queryParameters != null ? new java.util.HashMap<>(queryParameters) : new java.util.HashMap<>();
+        final Lang lang = langService.getLangInfo(request.getLang(), isCacheDown);
+        final Platform platform = platformService.getPlatformInfo(request.getPlatform(), isCacheDown);
+        final Site site = siteInfoService.getSiteInfo(request.getSite(), lang.getId(), isCacheDown);
+        final CategoryData categoryData = categoryService.getCategoryInfo(lang.getId(), site.getId(),
+                params, request.getCategory(), platform.getId(), isCacheDown);
+        final ModuleLoaderContext context = createContext(lang, categoryData, site, platform, request.getStoreId(),
+                params, headerList);
+        return moduleInfoService.loadModuleData(site, platform, lang, aliases, context, isCacheDown);
     }
 
     /**

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * endpoint, and cache-management reads — covering both the frontend module's routes
  * and the API module's equivalents/aliases (matched by path suffix in
  * {@link RateLimitFilter}, since the API prefix is configurable). Bound from
- * {@code cms.security.rate-limit.*}; each limit is {@code "<maxRequests>,<windowMinutes>"},
+ * {@code htcms.security.rate-limit.*}; each limit is {@code "<maxRequests>,<windowMinutes>"},
  * the same style as PHP's {@code throttle_*} settings.
  *
  * <p>Enforced by {@link RateLimitFilter}. Previously these limits existed only as
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  */
 @Data
 @Component
-@ConfigurationProperties(prefix = "cms.security.rate-limit")
+@ConfigurationProperties(prefix = "htcms.security.rate-limit")
 public class RateLimitProperties {
 
     private boolean enabled = true;

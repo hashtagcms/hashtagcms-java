@@ -34,13 +34,13 @@ import java.util.UUID;
  * {@code scheduled_tasks} row (the queue). Every server runs a scheduler that claims due
  * rows with a row lock, so a job runs on one server at a time. While it runs, the server
  * renews a heartbeat; if the heartbeats stop (restart, crash) another server takes the job
- * over within about {@code cms.jobs.heartbeat-seconds} &times; 4. A failed attempt is
- * retried after {@code cms.jobs.retry-delay-seconds} &times; attempt, up to
- * {@code cms.jobs.tries} attempts in all, and the handler resumes from the last step it saved.</p>
+ * over within about {@code htcms.jobs.heartbeat-seconds} &times; 4. A failed attempt is
+ * retried after {@code htcms.jobs.retry-delay-seconds} &times; attempt, up to
+ * {@code htcms.jobs.tries} attempts in all, and the handler resumes from the last step it saved.</p>
  *
  * <p>The scheduler starts once the CMS is installed: when the web app is ready if it
  * already is, otherwise on the first {@link #enqueue}. Finished jobs are deleted after
- * {@code cms.jobs.retention-days}.</p>
+ * {@code htcms.jobs.retention-days}.</p>
  */
 @Slf4j
 @Component
@@ -53,12 +53,12 @@ public class BackgroundJobs {
     private final Map<String, BackgroundJobHandler> handlers = new LinkedHashMap<>();
     private final Map<String, OneTimeTask<Void>> tasks = new LinkedHashMap<>();
 
-    @Value("${cms.jobs.threads:2}") private int threads = 2;
-    @Value("${cms.jobs.polling-interval-seconds:5}") private long pollingSeconds = 5;
-    @Value("${cms.jobs.heartbeat-seconds:30}") private long heartbeatSeconds = 30;
-    @Value("${cms.jobs.tries:3}") private int tries = 3;
-    @Value("${cms.jobs.retry-delay-seconds:5}") private long retryDelaySeconds = 5;
-    @Value("${cms.jobs.retention-days:7}") private long retentionDays = 7;
+    @Value("${htcms.jobs.threads:2}") private int threads = 2;
+    @Value("${htcms.jobs.polling-interval-seconds:5}") private long pollingSeconds = 5;
+    @Value("${htcms.jobs.heartbeat-seconds:30}") private long heartbeatSeconds = 30;
+    @Value("${htcms.jobs.tries:3}") private int tries = 3;
+    @Value("${htcms.jobs.retry-delay-seconds:5}") private long retryDelaySeconds = 5;
+    @Value("${htcms.jobs.retention-days:7}") private long retentionDays = 7;
 
     private volatile Scheduler scheduler;
 

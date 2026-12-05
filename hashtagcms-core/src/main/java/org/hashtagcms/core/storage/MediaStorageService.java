@@ -136,6 +136,36 @@ public class MediaStorageService {
     }
 
     /**
+     * Refuses data that is not a JSON object or array (checked by its first character, after any
+     * byte-order mark and white space), so a file named {@code .json} cannot carry a page.
+     *
+     * @throws IllegalArgumentException when the data does not look like JSON
+     */
+    public static void assertJson(byte[] data) {
+        int i = 0;
+        if (data != null && data.length >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF) i = 3;
+        while (data != null && i < data.length && Character.isWhitespace(data[i])) i++;
+        if (data == null || i >= data.length || (data[i] != '{' && data[i] != '[')) {
+            throw new IllegalArgumentException("File type not allowed: the file is not JSON");
+        }
+    }
+
+    /**
+     * Stores JSON data as {@code <uuid>.json} in the module's month folder, as PHP does for Lottie files.
+     *
+     * @return stored path or public URL
+     * @throws IllegalArgumentException when the data is not JSON
+     * @throws IOException on upload failure
+     */
+    public String uploadJson(String module, byte[] data) throws IOException {
+        assertJson(data);
+        String targetPath = getFolder(module, true) + java.util.UUID.randomUUID() + ".json";
+        try (InputStream in = new ByteArrayInputStream(data)) {
+            return storageDriver.store(in, targetPath, "application/json", data.length);
+        }
+    }
+
+    /**
      * Upload byte array data directly.
      *
      * @param module CMS module identifier

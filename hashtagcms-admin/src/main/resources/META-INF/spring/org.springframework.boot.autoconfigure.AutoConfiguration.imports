@@ -1,1 +1,2 @@
 org.hashtagcms.admin.config.AdminAutoConfiguration
+org.hashtagcms.admin.config.ErrorPageAutoConfiguration

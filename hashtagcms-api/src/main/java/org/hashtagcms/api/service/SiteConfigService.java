@@ -46,6 +46,9 @@ public class SiteConfigService {
     @Autowired
     private SiteLangRepository siteLangRepository;
 
+    @Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.FestivalRepository festivalRepository;
+
     /**
      * Service for retrieving platform-related data.
      */
@@ -223,7 +226,53 @@ public class SiteConfigService {
                 .currency(currencySite.getCurrency())
                 .countries(countries)
                 .platformData(platformData)
+                .festivals(festivals(site.getId()))
                 .build();
     }
 
+
+    /** The site's festivals showing today, in PHP's {@code FestivalResource} shape. */
+    List<java.util.Map<String, Object>> festivals(Long siteId) {
+        if (festivalRepository == null || siteId == null) return List.of();
+        java.util.Date today = java.sql.Timestamp.valueOf(java.time.LocalDate.now().atStartOfDay());
+        return festivalRepository.findShowing(siteId, today).stream().map(SiteConfigService::festivalView).toList();
+    }
+
+    /** PHP {@code FestivalResource::toArray}. */
+    static java.util.Map<String, Object> festivalView(org.hashtagcms.core.model.Festival f) {
+        java.util.Map<String, Object> attributes = new java.util.LinkedHashMap<>();
+        attributes.put("background", f.getBackground());
+        attributes.put("speed", f.getSpeed());
+        attributes.put("mode", f.getPlayMode());
+        attributes.put("autoplay", isOne(f.getAutoplay()));
+        attributes.put("loop", isOne(f.getLoop()));
+        attributes.put("controls", isOne(f.getControls()));
+        attributes.put("hover", isOne(f.getHover()));
+        attributes.put("direction", f.getDirection());
+        java.util.Map<String, Object> styles = new java.util.LinkedHashMap<>();
+        styles.put("width", f.getWidth());
+        styles.put("height", f.getHeight());
+        styles.put("position", f.getPositionCss());
+        styles.put("top", f.getTop());
+        styles.put("left", f.getLeft());
+        styles.put("zIndex", f.getZIndex());
+        java.util.Map<String, Object> view = new java.util.LinkedHashMap<>();
+        view.put("id", f.getId());
+        view.put("name", f.getName());
+        view.put("image", f.getImage());
+        view.put("bodyCss", f.getBodyCss());
+        view.put("lottie", f.getLottie());
+        view.put("lottieAttributes", attributes);
+        view.put("lottieStyles", styles);
+        view.put("lottieHideOnComplete", isOne(f.getHideOnComplete()));
+        view.put("startDate", f.getStartDate());
+        view.put("endDate", f.getEndDate());
+        view.put("position", f.getPosition());
+        view.put("extra", f.getExtra());
+        return view;
+    }
+
+    private static boolean isOne(Integer value) {
+        return value != null && value == 1;
+    }
 }

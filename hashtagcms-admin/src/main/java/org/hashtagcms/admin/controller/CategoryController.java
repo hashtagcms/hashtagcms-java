@@ -24,6 +24,8 @@ import java.util.Map;
 @RequestMapping("/category")
 public class CategoryController extends BaseController<Category, Long> {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CategoryController.class);
+
 
 
     @Autowired private CategoryRepository categoryRepository;
@@ -351,23 +353,67 @@ public class CategoryController extends BaseController<Category, Long> {
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", themeId != null));
     }
 
+    /**
+     * The add/edit form, with the category's per-platform settings ({@code category_site}: theme, icon, header and
+     * footer content, cache key, listing visibility) for the active site, as PHP's form shows them.
+     */
+    @Override
+    @org.springframework.web.bind.annotation.GetMapping(value = {"/create", "/add", "/edit/{id}"})
+    public String form(@org.springframework.web.bind.annotation.PathVariable(required = false) Long id, Model model) {
+        Long siteId = viewRenderer.getActiveAdminSiteId();
+        Object platformAttr = model.getAttribute("platform_id");
+        Long platformId = platformAttr != null ? Long.valueOf(platformAttr.toString()) : firstPlatformId(siteId);
+        Map<String, Object> categorySite = id != null ? categorySiteRow(id, siteId, platformId) : null;
+        if (categorySite == null) {
+            categorySite = new HashMap<>();
+            categorySite.put("theme_id", siteThemeId(siteId));
+        }
+        categorySite.putIfAbsent("platform_id", platformId);
+        model.addAttribute("categorySite", categorySite);
+        model.addAttribute("platform_id", categorySite.get("platform_id"));
+        return super.form(id, model);
+    }
+
+    /**
+     * PHP {@code CategoryController::store}: saves the category and its language row, then its {@code category_site}
+     * rows (every platform of the site on create, the chosen platform on edit), the icon upload or removal, the single
+     * root category per site and the site's home category. {@code link_rewrite} must be unique within the site.
+     */
     @PostMapping("/save")
-    public String store(@RequestParam Map<String, Object> request, Model model) {
+    public String store(@RequestParam Map<String, Object> request,
+                        @RequestParam(value = "icon", required = false) org.springframework.web.multipart.MultipartFile icon,
+                        Model model) {
+        request = new HashMap<>(request);
+        request.remove("icon");
+        Long siteId = viewRenderer.getActiveAdminSiteId();
+        request.put("site_id", siteId);
+
         var validation = validator.validate(request, Map.of(
                 "lang_name", "required|max:255",
                 "link_rewrite", "required|max:255"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
+        boolean isEdit = isEdit(request);
+        Long ownId = isEdit ? parseId(request) : 0L;
+        String linkRewrite = String.valueOf(lastSubmittedValue("link_rewrite", request.get("link_rewrite"))).trim();
+        if (linkRewriteTaken(siteId, linkRewrite, ownId)) {
+            return renderSaveInfo(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another category of this site.");
+        }
+
         Map<String, Object> saveData = pick(request,
-                "id", "parent_id", "site_id", "link_rewrite", "link_rewrite_pattern", "link_navigation",
+                "parent_id", "link_rewrite", "link_rewrite_pattern", "link_navigation",
                 "controller_name", "special_module_alias", "wap_url",
                 "is_root_category", "is_new", "has_wap", "has_some_special_module",
-                "publish_status", "required_login");
+                "publish_status", "required_login", "is_site_default");
+        saveData.put("site_id", siteId);
+        saveData.put("link_rewrite", linkRewrite);
+        saveData.put("publish_at", parseDateTime(request.get("publish_at")));
+        saveData.put("expire_at", parseDateTime(request.get("expire_at")));
         Map<String, Object> langData = pick(request,
-                "lang_name", "lang_title", "lang_active_key", "lang_excerpt", "lang_content",
+                "lang_id", "lang_name", "lang_title", "lang_active_key", "lang_excerpt", "lang_content",
                 "lang_target", "lang_link_relation", "lang_is_external", "lang_third_party_mapping_key",
-                "lang_meta_title", "lang_meta_keywords", "lang_meta_description",
+                "lang_b2b_mapping", "lang_meta_title", "lang_meta_keywords", "lang_meta_description",
                 "lang_meta_robots", "lang_meta_canonical");
         Map<String, Object> cleanLangData = new HashMap<>();
         for (var entry : langData.entrySet()) {
@@ -381,24 +427,140 @@ public class CategoryController extends BaseController<Category, Long> {
         if (title == null || title.toString().isBlank()) {
             cleanLangData.put("title", cleanLangData.get("name"));
         }
-        if (cleanLangData.containsKey("target") && (cleanLangData.get("target") == null || cleanLangData.get("target").toString().isBlank())) {
-            cleanLangData.put("target", null);
-        }
-        if (cleanLangData.containsKey("link_relation") && (cleanLangData.get("link_relation") == null || cleanLangData.get("link_relation").toString().isBlank())) {
-            cleanLangData.put("link_relation", null);
+        for (String nullable : List.of("target", "link_relation")) {
+            Object v = cleanLangData.get(nullable);
+            if (cleanLangData.containsKey(nullable) && (v == null || v.toString().isBlank())) cleanLangData.put(nullable, null);
         }
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null)
                 ? viewRenderer.getUser().getId() : 1L;
-        boolean isCreate = !request.containsKey("id")
-                || "0".equals(String.valueOf(request.get("id")))
-                || String.valueOf(request.get("id")).isBlank();
-        if (isCreate) {
+        if (!isEdit) {
             saveData.put("insert_by", userId);
         }
         saveData.put("update_by", userId);
 
-        return saveWithLang(request, saveData, cleanLangData, model);
+        try {
+            ensureLangId(request, cleanLangData);
+            sanitizeData(saveData);
+            sanitizeData(cleanLangData);
+            Long categoryId = isEdit ? saveDataWithLangReturningId(saveData, cleanLangData, ownId)
+                                     : saveDataWithLangReturningId(saveData, cleanLangData);
+
+            saveCategorySite(request, categoryId, siteId, isEdit, upload("category", icon));
+
+            boolean isRoot = "1".equals(String.valueOf(saveData.get("is_root_category")));
+            if (isRoot) {
+                // PHP: only one root category per site.
+                jdbcTemplate.update("UPDATE categories SET is_root_category = 0 WHERE site_id = ? AND id <> ?", siteId, categoryId);
+            }
+            Integer siteCount = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM categories WHERE site_id = ? AND deleted_at IS NULL", Integer.class, siteId);
+            if (isRoot || (siteCount != null && siteCount == 1)) {
+                jdbcTemplate.update("UPDATE sites SET category_id = ? WHERE id = ?", categoryId, siteId);
+            }
+            clearSiteConfigCache(siteId);
+            return renderSaveInfo(request, model, null);
+        } catch (Exception e) {
+            LOG.error("Error saving category: {}", e.getMessage(), e);
+            return renderSaveInfo(request, model, saveErrorMessage(e));
+        }
     }
+
+    /** Writes the category's {@code category_site} rows: all platforms of the site on create, one platform on edit. */
+    private void saveCategorySite(Map<String, Object> request, Long categoryId, Long siteId, boolean isEdit, String iconPath) {
+        Map<String, Object> row = new java.util.LinkedHashMap<>();
+        Object themeId = blankToNull(request.get("theme_id"));
+        row.put("theme_id", themeId != null ? Long.valueOf(themeId.toString()) : siteThemeId(siteId));
+        row.put("icon_css", blankToNull(request.get("icon_css")));
+        row.put("header_content", blankToNull(request.get("header_content")));
+        row.put("footer_content", blankToNull(request.get("footer_content")));
+        row.put("cache_category", blankToNull(request.get("cache_category")));
+        row.put("exclude_in_listing", "1".equals(String.valueOf(lastSubmittedValue("exclude_in_listing", request.get("exclude_in_listing")))) ? 1 : 0);
+        if (iconPath != null) {
+            row.put("icon", iconPath);
+        } else if (isTicked(lastSubmittedValue("icon_deleted", request.get("icon_deleted")))) {
+            row.put("icon", ""); // PHP: the delete button empties the icon
+        }
+
+        if (isEdit) {
+            Object pid = blankToNull(request.get("platform_id"));
+            Long platformId = pid != null ? Long.valueOf(pid.toString()) : firstPlatformId(siteId);
+            upsertCategorySite(categoryId, siteId, platformId, row, null);
+        } else {
+            Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM categories", Integer.class);
+            int position = (count != null ? count : 0) + 1; // PHP: Category::count() + 1
+            for (Long platformId : platformIds(siteId)) {
+                upsertCategorySite(categoryId, siteId, platformId, row, position);
+            }
+        }
+    }
+
+    /** Updates the (category, site, platform) row, or inserts it when it does not exist yet. */
+    private void upsertCategorySite(Long categoryId, Long siteId, Long platformId, Map<String, Object> row, Integer position) {
+        List<Object> args = new java.util.ArrayList<>();
+        StringBuilder set = new StringBuilder();
+        for (var e : row.entrySet()) {
+            set.append(e.getKey()).append(" = ?, ");
+            args.add(e.getValue());
+        }
+        args.add(categoryId); args.add(siteId); args.add(platformId);
+        int updated = jdbcTemplate.update("UPDATE category_site SET " + set + "updated_at = NOW() "
+                + "WHERE category_id = ? AND site_id = ? AND platform_id = ?", args.toArray());
+        if (updated > 0) return;
+        Map<String, Object> insert = new java.util.LinkedHashMap<>(row);
+        insert.putIfAbsent("icon", null);
+        insert.put("position", position != null ? position : 0);
+        StringBuilder cols = new StringBuilder("category_id, site_id, platform_id");
+        StringBuilder marks = new StringBuilder("?, ?, ?");
+        List<Object> insertArgs = new java.util.ArrayList<>(List.of(categoryId, siteId, platformId));
+        for (var e : insert.entrySet()) {
+            cols.append(", ").append(e.getKey());
+            marks.append(", ?");
+            insertArgs.add(e.getValue());
+        }
+        jdbcTemplate.update("INSERT INTO category_site (" + cols + ", created_at, updated_at) VALUES (" + marks
+                + ", NOW(), NOW())", insertArgs.toArray());
+    }
+
+    /** True when another live category of the site already uses {@code linkRewrite}. */
+    boolean linkRewriteTaken(Long siteId, String linkRewrite, Long ownId) {
+        Integer n = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM categories WHERE site_id = ? AND link_rewrite = ? AND deleted_at IS NULL AND id <> ?",
+                Integer.class, siteId, linkRewrite, ownId != null ? ownId : 0L);
+        return n != null && n > 0;
+    }
+
+    private Map<String, Object> categorySiteRow(Long categoryId, Long siteId, Long platformId) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT * FROM category_site WHERE category_id = ? AND site_id = ? ORDER BY CASE WHEN platform_id = ? THEN 0 ELSE 1 END, platform_id",
+                categoryId, siteId, platformId);
+        return rows.isEmpty() ? null : new HashMap<>(rows.get(0));
+    }
+
+    /** The platforms enabled for the site (platform_site), or platform 1 when none are linked. */
+    private List<Long> platformIds(Long siteId) {
+        List<Long> ids = jdbcTemplate.queryForList(
+                "SELECT platform_id FROM platform_site WHERE site_id = ? ORDER BY platform_id", Long.class, siteId);
+        return ids.isEmpty() ? List.of(1L) : ids;
+    }
+
+    private Long firstPlatformId(Long siteId) {
+        return platformIds(siteId).get(0);
+    }
+
+    private Long siteThemeId(Long siteId) {
+        List<Long> ids = jdbcTemplate.queryForList("SELECT theme_id FROM sites WHERE id = ?", Long.class, siteId);
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    /** A ticked box or PHP's non-zero "icon_deleted" value. */
+    private static boolean isTicked(Object value) {
+        return value != null && !value.toString().isBlank() && !"0".equals(value.toString());
+    }
+
+    private static Object blankToNull(Object value) {
+        return value == null || value.toString().isBlank() ? null : value;
+    }
+
 
     /** Links a category to a site/platform, or updates the theme when the link exists. */
     private String categorySiteUpsert() {

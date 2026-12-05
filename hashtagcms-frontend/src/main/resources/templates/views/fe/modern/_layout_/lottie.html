@@ -15,16 +15,22 @@
         }
     };
 </script>
-<th:block th:if="${festival != null and festival.lottie != null}">
+<th:block th:with="lotties=${festivals != null ? festivals.?[lottie != null and lottie != ''] : null}">
+<th:block th:if="${lotties != null and !lotties.isEmpty()}">
     <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
-    <dotlottie-player th:id="'lottiePlayer_' + ${festival.id}"
-                      th:src="${h != null ? h.media(festival.lottie) : festival.lottie}"
-                      autoplay loop style="width: 100%; height: 100%;">
-    </dotlottie-player>
-    <script th:inline="javascript">
-        /*<![CDATA[*/
-        LottieHandler.hideOnComplete(/*[['lottiePlayer_' + ${festival.id}]]*/ '', /*[[${festival}]]*/ {});
-        /*]]>*/
-    </script>
+    <th:block th:each="f : ${lotties}">
+        <!-- PHP lottie.blade.php: true flags become bare attributes, other values key=value; lottieStyles become the style -->
+        <dotlottie-player th:id="'lottiePlayer_' + ${f.id}"
+                          th:src="${h != null ? h.media(f.lottie) : f.lottie}"
+                          th:attr="background=${f.lottieAttributes.background},speed=${f.lottieAttributes.speed},mode=${f.lottieAttributes.mode},direction=${f.lottieAttributes.direction},autoplay=${f.lottieAttributes.autoplay ? '' : null},loop=${f.lottieAttributes.loop ? '' : null},controls=${f.lottieAttributes.controls ? '' : null},hover=${f.lottieAttributes.hover ? '' : null}"
+                          th:style="|width:${f.lottieStyles.width};height:${f.lottieStyles.height};position:${f.lottieStyles.position};top:${f.lottieStyles.top};left:${f.lottieStyles.left};z-index:${f.lottieStyles.zIndex};|">
+        </dotlottie-player>
+        <script th:inline="javascript">
+            /*<![CDATA[*/
+            LottieHandler.hideOnComplete(/*[['lottiePlayer_' + ${f.id}]]*/ '', /*[[${f}]]*/ {});
+            /*]]>*/
+        </script>
+    </th:block>
+</th:block>
 </th:block>
 </th:block>

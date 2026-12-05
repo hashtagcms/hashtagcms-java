@@ -51,7 +51,7 @@ public class CmsUpgradeCommands {
     private final ObjectMapper objectMapper;
     private final ObjectProvider<CacheManager> cacheManager;
 
-    @Value("${cms.upgrade.repository:hashtagcms/hashtagcms-java}")
+    @Value("${htcms.upgrade.repository:hashtagcms/hashtagcms-java}")
     private String repository;
 
     public CmsUpgradeCommands(DataSource dataSource, ObjectMapper objectMapper, ObjectProvider<CacheManager> cacheManager) {
@@ -196,7 +196,7 @@ public class CmsUpgradeCommands {
 
     private UpgradeSupport.Release fetchRelease(String version) throws Exception {
         if (!repository.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
-            throw new IllegalArgumentException("Invalid cms.upgrade.repository: " + repository);
+            throw new IllegalArgumentException("Invalid htcms.upgrade.repository: " + repository);
         }
         String path = (version == null || version.isBlank())
                 ? "releases/latest"

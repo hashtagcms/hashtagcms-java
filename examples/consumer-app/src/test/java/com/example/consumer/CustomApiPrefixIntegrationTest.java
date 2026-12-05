@@ -11,13 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies that configuring a custom API prefix (via cms.api.prefix)
+ * Verifies that configuring a custom API prefix (via htcms.api.prefix)
  * dynamically moves all API endpoints under the configured prefix.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
-                "cms.api.prefix=custom/api/v2"
+                "htcms.api.prefix=custom/api/v2"
         }
 )
 @AutoConfigureMockMvc

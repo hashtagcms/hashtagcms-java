@@ -19,6 +19,9 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
 
     private final String loginPath;
 
+    /** Laravel {@code auth.failed}. */
+    static final String FAILED = "These credentials do not match our records.";
+
     public LoginFailureHandler(String loginPath) {
         this.loginPath = loginPath;
     }
@@ -31,10 +34,18 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
         // prepends the servlet context path for non-absolute URLs, so adding it here
         // would double it (e.g. /hashtag-cms/hashtag-cms/login). Keep the request's
         // lang/platform prefix so a failed login stays on the localized login page.
+        // PHP sendFailedLoginResponse: AJAX / JSON callers get 422 {message, errors: {email: [...]}}.
+        if (org.hashtagcms.core.web.RequestKinds.ajaxOrJson(request)) {
+            String msg = org.hashtagcms.core.web.RequestKinds.jsonString(FAILED);
+            response.setStatus(422);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"message\":" + msg + ",\"errors\":{\"email\":[" + msg + "]}}");
+            return;
+        }
         String localizedLoginPath = org.hashtagcms.core.web.LangPlatformRedirects.apply(request, loginPath);
         StringBuilder url = new StringBuilder(localizedLoginPath)
                 .append("?error_code=1&error_message=")
-                .append(URLEncoder.encode("These credentials do not match our records.", StandardCharsets.UTF_8));
+                .append(URLEncoder.encode(FAILED, StandardCharsets.UTF_8));
         String redirect = request.getParameter("redirect");
         if (redirect != null && !redirect.isBlank()) {
             url.append("&redirect=").append(URLEncoder.encode(redirect, StandardCharsets.UTF_8));

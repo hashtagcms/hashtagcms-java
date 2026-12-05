@@ -37,9 +37,9 @@
                         <div class="space-y-2">
                             <label for="module_id" th:class="${labelCls}">Assigned Modules</label>
                             <div class="mt-1">
-                                <select id="module_id" name="module_id"
+                                <select id="module_id" name="module_id" th:multiple="${actionPerformed != 'edit'}" th:size="${actionPerformed != 'edit' ? 10 : null}"
                                         class="form-control w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
-                                    <option value="0">Select Module</option>
+                                    <option value="0" th:if="${actionPerformed == 'edit'}">Select Module</option>
                                     <option th:each="m : ${modules != null ? modules : #lists.emptyList()}"
                                             th:value="${m.id}"
                                             th:text="${m.alias != null ? m.alias : m.name}"
@@ -47,15 +47,15 @@
                                     </option>
                                 </select>
                             </div>
-                            <p class="text-[10px] text-slate-400">Select module for this property</p>
+                            <p class="text-[10px] text-slate-400" th:text="${actionPerformed != 'edit'} ? 'Select one or more modules (Ctrl/Cmd + click)' : 'Select module for this property'">Select module for this property</p>
                         </div>
 
                         <div class="space-y-2">
                             <label for="platform_id" th:class="${labelCls}">Assigned Platforms</label>
                             <div class="mt-1">
-                                <select id="platform_id" name="platform_id"
+                                <select id="platform_id" name="platform_id" th:multiple="${actionPerformed != 'edit'}" th:size="${actionPerformed != 'edit' ? 10 : null}"
                                         class="form-control w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-bold tracking-tight text-gray-900 outline-none transition-all duration-300 hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
-                                    <option value="0">Select Platform</option>
+                                    <option value="0" th:if="${actionPerformed == 'edit'}">Select Platform</option>
                                     <option th:each="plat : ${platforms != null ? platforms : #lists.emptyList()}"
                                             th:value="${plat.id}"
                                             th:text="${plat.name}"
@@ -63,7 +63,7 @@
                                     </option>
                                 </select>
                             </div>
-                            <p class="text-[10px] text-slate-400">Choose target platform</p>
+                            <p class="text-[10px] text-slate-400" th:text="${actionPerformed != 'edit'} ? 'Select one or more platforms (Ctrl/Cmd + click)' : 'Choose target platform'">Choose target platform</p>
                         </div>
                     </div>
                 </div>

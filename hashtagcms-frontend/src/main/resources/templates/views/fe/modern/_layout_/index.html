@@ -10,8 +10,12 @@
     <title th:text="${title != null ? title : (site != null ? site.name : 'HashtagCMS')}">HashtagCMS</title>
     <th:block th:if="${seoHead != null}" th:utext="${seoHead}"></th:block>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- The page's site props for scripts (PHP htcms_get_site_props(true)). -->
+    <script th:if="${h != null}" th:inline="javascript">
+        let _siteProps_ = /*[[${h.siteProps()}]]*/ {};
+    </script>
 </head>
-<body th:class="${theme != null ? theme.bodyClass : ''}">
+<body th:class="${bodyClass != null ? bodyClass : (theme != null ? theme.bodyClass : '')}" th:style="${bodyStyle != null and !#strings.isEmpty(bodyStyle)} ? ${bodyStyle} : null">
     <th:block th:replace="~{views/fe/modern/_layout_/lottie}"></th:block>
     <div id="content" th:utext="${bodyContent != null ? bodyContent : ''}"></div>
     <form id="logout-form" th:action="${h != null ? h.path('/logout') : '/logout'}" method="POST" style="display: none;">

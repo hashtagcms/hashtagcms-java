@@ -56,6 +56,23 @@
                             <input type="text" id="body_class" name="body_class" th:class="${inputCls}"
                                    th:value="${data != null ? data.bodyClass : ''}" placeholder="e.g. theme-modern dark-mode"/>
                         </div>
+                        <div>
+                            <label for="img_preview" th:class="${labelCls}">Preview Image</label>
+                            <div class="flex flex-col gap-2">
+                                <input type="file" id="img_preview" name="img_preview" accept="image/*"
+                                       class="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer w-full"/>
+                                <div th:if="${data != null && data.imgPreview != null && !data.imgPreview.isEmpty()}" class="flex items-center gap-3">
+                                    <img th:src="${data.imgPreview.startsWith('http://') || data.imgPreview.startsWith('https://')} ? ${data.imgPreview} : (${data.imgPreview.startsWith('/')} ? @{${data.imgPreview}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + data.imgPreview})" alt="Preview" class="h-16 w-24 object-cover border border-slate-200 rounded"/>
+                                    <span class="text-xs text-slate-500 font-mono" th:text="${data.imgPreview}"></span>
+                                </div>
+                                <label th:if="${data != null && data.imgPreview != null && !data.imgPreview.isEmpty()}"
+                                       class="inline-flex items-center gap-2 text-xs text-slate-600">
+                                    <input type="hidden" name="img_preview_deleted" value="0"/>
+                                    <input type="checkbox" name="img_preview_deleted" value="1" class="rounded border-slate-300"/>
+                                    Remove the current preview image
+                                </label>
+                            </div>
+                        </div>
                     </div>
                 </section>
 

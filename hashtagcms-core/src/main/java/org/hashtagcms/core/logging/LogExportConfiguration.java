@@ -17,15 +17,15 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Locale;
 
 /**
- * Wires external log shipping when {@code cms.log-export.enabled=true} (PHP:
- * {@code CMS_LOG_EXPORT_ENABLED}). Picks the exporter by {@code cms.log-export.driver} and
+ * Wires external log shipping when {@code htcms.log-export.enabled=true} (PHP:
+ * {@code HTCMS_LOG_EXPORT_ENABLED}). Picks the exporter by {@code htcms.log-export.driver} and
  * attaches an appender to the root logger of whichever backend is active (Logback or
  * Log4j2). A host app can supply its own backend with a bean named
  * {@code <driver>LogExporter}.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(LogExportProperties.class)
-@ConditionalOnProperty(prefix = "cms.log-export", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "htcms.log-export", name = "enabled", havingValue = "true")
 public class LogExportConfiguration {
 
     @Bean(destroyMethod = "shutdown")

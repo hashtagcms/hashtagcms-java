@@ -82,8 +82,8 @@ public class InstallController {
     @Value("${htcms.security.bcrypt-rounds:${BCRYPT_ROUNDS:12}}")
     private int bcryptRounds;
 
-    /** Site context the frontend is configured for ({@code htcms.fe.site}). */
-    @Value("${htcms.fe.site:}")
+    /** Site context the frontend is configured for ({@code htcms.frontend.site}). */
+    @Value("${htcms.frontend.site:}")
     private String configuredContext = "";
 
     @Autowired(required = false)

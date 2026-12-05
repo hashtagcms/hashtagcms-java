@@ -37,28 +37,43 @@ class FrontendFormControllerRedirectTest {
 
     @Test
     void sameOriginRefererIsHonored() {
-        String view = controller().saveComment("n", "e@x.com", "hi", 1L, null,
-                request("https://example.com/blog/post-1"));
+        Object view = controller().saveComment("n", "e@x.com", "hi", 1L, null, null, request("https://example.com/blog/post-1"), new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
         assertThat(view).isEqualTo("redirect:https://example.com/blog/post-1");
     }
 
     @Test
     void crossOriginRefererFallsBackToHome() {
-        String view = controller().saveComment("n", "e@x.com", "hi", 1L, null,
-                request("https://evil.example/phishing"));
+        Object view = controller().saveComment("n", "e@x.com", "hi", 1L, null, null, request("https://evil.example/phishing"), new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
         assertThat(view).isEqualTo("redirect:/");
     }
 
     @Test
     void missingRefererFallsBackToHome() {
-        String view = controller().saveComment("n", "e@x.com", "hi", 1L, null, request(null));
+        Object view = controller().saveComment("n", "e@x.com", "hi", 1L, null, null, request(null), new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
         assertThat(view).isEqualTo("redirect:/");
     }
 
     @Test
     void differentPortIsTreatedAsCrossOrigin() {
-        String view = controller().saveComment("n", "e@x.com", "hi", 1L, null,
-                request("https://example.com:8443/somewhere"));
+        Object view = controller().saveComment("n", "e@x.com", "hi", 1L, null, null, request("https://example.com:8443/somewhere"), new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
         assertThat(view).isEqualTo("redirect:/");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void ajaxCommentGetsJsonAndInvalidIs400() {
+        MockHttpServletRequest req = request(null);
+        req.addHeader("X-Requested-With", "XMLHttpRequest");
+        Object ok = controller().saveComment("n", "e@x.com", "hi", 1L, 2L, null, req,
+                new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
+        org.springframework.http.ResponseEntity<?> r = (org.springframework.http.ResponseEntity<?>) ok;
+        assertThat(r.getStatusCode().value()).isEqualTo(200);
+        assertThat((java.util.Map<String, Object>) r.getBody()).containsKeys("success", "message", "data", "count")
+                .containsEntry("message", "Comment has been posted.");
+
+        r = (org.springframework.http.ResponseEntity<?>) controller().saveComment("", "bad", "", 1L, 2L, null, req,
+                new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap());
+        assertThat(r.getStatusCode().value()).isEqualTo(400);
+        assertThat((java.util.Map<String, Object>) r.getBody()).containsEntry("success", false).containsKey("errors");
     }
 }

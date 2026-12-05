@@ -23,7 +23,7 @@ public interface BackgroundJobHandler {
     /**
      * Does the work and returns the final results. Throw {@link PermanentJobFailure} or
      * {@link IllegalArgumentException} when retrying cannot help; any other exception is
-     * retried up to {@code cms.jobs.tries} attempts.
+     * retried up to {@code htcms.jobs.tries} attempts.
      */
     List<Map<String, Object>> run(JobContext context) throws Exception;
 

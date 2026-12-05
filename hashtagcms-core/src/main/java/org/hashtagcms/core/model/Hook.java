@@ -1,5 +1,7 @@
 package org.hashtagcms.core.model;
 
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import jakarta.persistence.Entity;
@@ -20,6 +22,7 @@ import java.io.Serializable;
 public class Hook extends CrudTimeProp implements Serializable {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // the database assigns the id (MySQL AUTO_INCREMENT, PostgreSQL IDENTITY)
     private long id;
 
     private String alias;

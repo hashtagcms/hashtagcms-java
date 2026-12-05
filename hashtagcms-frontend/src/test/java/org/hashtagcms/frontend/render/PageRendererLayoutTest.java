@@ -79,13 +79,13 @@ class PageRendererLayoutTest {
         String html = flat(renderer.render(page("layouttheme")));
 
         assertTrue(html.contains("<html lang=\"en\" dir=\"ltr\">"), html);
-        assertTrue(html.contains("<div id=\"wrap\"><main><p class=\"hello\">hello from the contributor, world</p></main></div>"), html);
+        assertTrue(html.contains("<div id=\"wrap\"><div id='__hashtagcms__'></div><main><p class=\"hello\">hello from the contributor, world</p></main></div>"), html);
         assertTrue(html.contains("<meta name=\"mark\" content=\"from-contributor\">"), "the page contributor's variable reaches the layout");
         assertTrue(html.contains("<link rel=\"stylesheet\" href=\"/assets/fe/layouttheme/css/app.css\">"), "asset placeholders are filled in the head content");
         assertTrue(html.contains("<script src=\"/assets/fe/layouttheme/js/app.js\"></script>"), html);
         assertTrue(html.contains("<body class=\"cg-body\">"), html);
         assertTrue(html.contains("<span id=\"css\">/assets/fe/layouttheme/css</span>"), html);
-        assertTrue(html.contains("<i id=\"bc\"><main><p class=\"hello\">hello from the contributor, world</p></main></i>"), "bodyContent is the body (the modern theme's name for it): " + html);
+        assertTrue(html.contains("<i id=\"bc\"><div id='__hashtagcms__'></div><main><p class=\"hello\">hello from the contributor, world</p></main></i>"), "bodyContent is the body (the modern theme's name for it): " + html);
         assertTrue(html.contains("<b id=\"lc\">en</b>"), "langCode is the ISO code; lang stays the language object like in every module template: " + html);
     }
 

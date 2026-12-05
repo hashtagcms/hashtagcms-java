@@ -36,6 +36,7 @@ public class ZoneController extends BaseController<Zone, Long> {
     protected void configure() {
         dataFields("id", "name", "updated_at");
         actionFields("edit", "delete");
+        minResults(7); // PHP: no delete button once only 7 zones are left
     }
 
     @PostMapping("/save")

@@ -74,7 +74,7 @@ same language/platform — the Java counterpart of PHP's `htcms_get_path` +
 per-render helper to the `lang/platform` prefix (from the resolved page `meta`) via
 `FrontendHelper.withUrlPrefix(...)`. Admin links use **`h.adminPath('dashboard')`** (PHP
 `htcms_admin_path`) instead — always context-relative to the admin base path
-(`cms.admin.prefix`, default `/admin`) and **never** language-prefixed, since the admin app
+(`htcms.admin.prefix`, default `/admin`) and **never** language-prefixed, since the admin app
 owns its own `/admin/**` routes. Static assets (`h.css`, `h.js`, `h.image`, `h.img`, `h.asset`) are never prefixed.
 
 **Server-issued redirects keep the prefix too.** So that a localized flow never drops back to
@@ -93,11 +93,11 @@ original localized URL after sign-in). E.g. a failed login on `/hi/web/login` re
 Host-based site resolution → configured defaults:
 
 - **site** — `?site=` → the site whose `domain` matches the request `Host`
-  (`SiteRepository.findByDomain`) → `htcms.fe.site` default. Yields the site **context** string.
-- **platform** — `?platform=` → `htcms.fe.platform` (default `web`).
-- **lang** — `?lang=` → `htcms.fe.lang` (default `en`, an ISO code).
+  (`SiteRepository.findByDomain`) → `htcms.frontend.site` default. Yields the site **context** string.
+- **platform** — `?platform=` → `htcms.frontend.platform` (default `web`).
+- **lang** — `?lang=` → `htcms.frontend.lang` (default `en`, an ISO code).
 - **category** — the path segment (`/` for home), overridable via `?category=`.
-- **storeId** — `?storeId=` → `htcms.fe.store-id` (default `1`).
+- **storeId** — `?storeId=` → `htcms.frontend.store-id` (default `1`).
 
 ```java
 LoadDataRequest request = LoadDataRequest.builder()
@@ -176,11 +176,11 @@ can use these placeholders, the same names as PHP:
 | `%{css_path}%` | `…/css` |
 | `%{js_path}%` | `…/js` |
 | `%{image_path}%` | `…/img` (`%{img_path}%` also works) |
-| `%{version}%` | the frontend asset version, `htcms.fe.version` |
+| `%{version}%` | the frontend asset version, `htcms.frontend.version` |
 
 Write a versioned asset as `<link rel="stylesheet" href="%{css_path}%/app.css?v=%{version}%" />`.
 When no version is set, the whole `?v=%{version}%` (or `&v=`, `version=`) is dropped, so the
-URL stays clean. Change `htcms.fe.version` (env `FE_RESOURCE_VERSION`) on each release to make
+URL stays clean. Change `htcms.frontend.version` (env `FE_RESOURCE_VERSION`) on each release to make
 browsers fetch fresh files: `./htcms cms:version-bump` does it for you.
 
 In Thymeleaf templates use the helpers; each adds `?v=<version>` (or `&v=` when the URL
@@ -201,7 +201,7 @@ Themes come from the `themes` table, never from properties. A page uses its cate
 theme: templates from `views/fe/<directory>/…` and assets from `assets/fe/<directory>/…`.
 A site can have many themes, so different categories can render from different templates
 and asset folders. The 404 page uses the site's own theme (`sites.theme_id`). Only the base
-folder of all theme assets is a property (`htcms.fe.theme-assets-base`, default `assets/fe`,
+folder of all theme assets is a property (`htcms.frontend.theme-assets-base`, default `assets/fe`,
 like PHP's `assets_path.base_path`). A theme with no `directory` set renders a short message
 asking for one.
 
@@ -263,16 +263,16 @@ Public POST endpoints backing page forms:
 - **404** — no category/page exists for the path (`ResourceNotFoundException`).
 - **502** — content existed but could not be assembled (unexpected load/render error).
 
-## 10. Key configuration (`htcms.fe.*`)
+## 10. Key configuration (`htcms.frontend.*`)
 
 | Property | Default | Meaning |
 |---|---|---|
-| `htcms.fe.site` | – | fallback site **context** when Host doesn't match a domain |
-| `htcms.fe.platform` | `web` | default platform link-rewrite |
-| `htcms.fe.lang` | `en` | default language ISO code |
-| `htcms.fe.store-id` | `1` | default store id |
-| `htcms.fe.theme-assets-base` | `assets/fe` | base folder of every theme's assets (`<base>/<themes.directory>`) |
-| `htcms.fe.version` | *(blank)* | frontend asset version, added as `?v=` (env `FE_RESOURCE_VERSION`) |
+| `htcms.frontend.site` | – | fallback site **context** when Host doesn't match a domain |
+| `htcms.frontend.platform` | `web` | default platform link-rewrite |
+| `htcms.frontend.lang` | `en` | default language ISO code |
+| `htcms.frontend.store-id` | `1` | default store id |
+| `htcms.frontend.theme-assets-base` | `assets/fe` | base folder of every theme's assets (`<base>/<themes.directory>`) |
+| `htcms.frontend.version` | *(blank)* | frontend asset version, added as `?v=` (env `FE_RESOURCE_VERSION`) |
 
 See [04-config-reference.md](04-config-reference.md) for the full list.
 

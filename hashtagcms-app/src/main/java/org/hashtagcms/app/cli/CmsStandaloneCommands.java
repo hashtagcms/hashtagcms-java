@@ -24,7 +24,7 @@ public class CmsStandaloneCommands {
     /**
      * PHP: {@code cms:setup-standalone}. Points this install's frontend at a remote
      * HashtagCMS API (frontend-only deployment) by writing the
-     * {@code CMS_FRONTEND_DATA_*} keys into {@code .env}, which the {@code cms} launcher
+     * {@code HTCMS_FRONTEND_DATA_*} keys into {@code .env}, which the {@code cms} launcher
      * loads. Views and assets ship inside the jars, so unlike PHP nothing is published:
      * override a template by putting a file with the same path on the classpath.
      */
@@ -43,10 +43,10 @@ public class CmsStandaloneCommands {
         }
         Path env = Path.of(envFile);
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("CMS_FRONTEND_DATA_MODE", "remote");
-        values.put("CMS_FRONTEND_DATA_API_BASE_URL", url);
+        values.put("HTCMS_FRONTEND_DATA_MODE", "remote");
+        values.put("HTCMS_FRONTEND_DATA_API_BASE_URL", url);
         if (internalKey != null && !internalKey.isBlank()) {
-            values.put("CMS_FRONTEND_DATA_INTERNAL_KEY", internalKey.trim());
+            values.put("HTCMS_API_INTERNAL_KEY", internalKey.trim());
         }
         try {
             if (Files.exists(env) && !force) {
@@ -64,9 +64,9 @@ public class CmsStandaloneCommands {
             return "Could not update " + env + ": " + e.getMessage();
         }
         return "Updated " + env.toAbsolutePath() + ":\n"
-                + "  CMS_FRONTEND_DATA_MODE=remote\n"
-                + "  CMS_FRONTEND_DATA_API_BASE_URL=" + url + "\n"
-                + (values.containsKey("CMS_FRONTEND_DATA_INTERNAL_KEY") ? "  CMS_FRONTEND_DATA_INTERNAL_KEY=(set)\n" : "")
+                + "  HTCMS_FRONTEND_DATA_MODE=remote\n"
+                + "  HTCMS_FRONTEND_DATA_API_BASE_URL=" + url + "\n"
+                + (values.containsKey("HTCMS_API_INTERNAL_KEY") ? "  HTCMS_API_INTERNAL_KEY=(set)\n" : "")
                 + "Restart with ./cms restart. Make sure the API has a site whose domain matches this frontend.";
     }
 

@@ -69,7 +69,7 @@ spring.jpa.generate-ddl=true
 
 # No migrations, no external cache
 spring.flyway.enabled=false
-cache.enabled=false
+htcms.cache.enabled=false
 spring.cache.type=none
 ```
 

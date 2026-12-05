@@ -70,4 +70,11 @@ public class ConfigData implements Serializable {
      */
     private List<PropData> props;
 
+    /**
+     * The festivals showing today (PHP {@code FestivalResource}: id, name, image, bodyCss, lottie, lottieAttributes,
+     * lottieStyles, lottieHideOnComplete, startDate, endDate, position, extra). Left out when there are none.
+     */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<java.util.Map<String, Object>> festivals;
+
 }

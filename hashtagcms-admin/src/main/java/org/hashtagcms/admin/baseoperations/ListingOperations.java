@@ -47,6 +47,25 @@ public class ListingOperations<T, ID> {
     private UserOperations userOperations;
 
     /**
+     * Listing page size: the admin's choice from {@code ?records_per_page=} (kept in the session), else
+     * {@code htcms.admin.pagination.items-per-page}.
+     */
+    long perPage() {
+        try {
+            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sa) {
+                var session = sa.getRequest().getSession(false);
+                Object v = session != null
+                        ? session.getAttribute(org.hashtagcms.admin.config.AdminPermissionInterceptor.RECORDS_PER_PAGE) : null;
+                if (v instanceof Number n && n.longValue() > 0) return n.longValue();
+            }
+        } catch (IllegalStateException ignored) {
+            // no request
+        }
+        return uiConfig.getLimit();
+    }
+
+    /**
      * Main entry point for listing data
      */
     public Map<String, Object> indexV3(ListingInfo<T> info, Long page) {
@@ -59,8 +78,8 @@ public class ListingOperations<T, ID> {
                 .with(info.dataWith())
                 .select(selectColumns)
                 .orderByDesc(Constants.ID)
-                .limit(uiConfig.getLimit())
-                .offset((page - 1) * uiConfig.getLimit());
+                .limit(perPage())
+                .offset((page - 1) * perPage());
 
         readQueryBuilder = applyDataWhere(readQueryBuilder, info.dataWhere());
         readQueryBuilder = applyContributorFilter(readQueryBuilder, info);
@@ -97,8 +116,8 @@ public class ListingOperations<T, ID> {
                 .with(info.dataWith())
                 .select(selectColumns)
                 .orderByDesc(Constants.ID)
-                .limit(uiConfig.getLimit())
-                .offset((page - 1) * uiConfig.getLimit());
+                .limit(perPage())
+                .offset((page - 1) * perPage());
 
         readQueryBuilder = applyDataWhere(readQueryBuilder, info.dataWhere());
         readQueryBuilder = applyContributorFilter(readQueryBuilder, info);
@@ -247,7 +266,7 @@ public class ListingOperations<T, ID> {
             }
         }
 
-        Paginator paginator = addPagination(rows, page, count, uiConfig.getLimit(), pathForPagination, uiConfig.getPrevSign(), uiConfig.getNextSign());
+        Paginator paginator = addPagination(rows, page, count, perPage(), pathForPagination, uiConfig.getPrevSign(), uiConfig.getNextSign());
         response.put(Constants.FieldNames.PAGINATOR, paginator);
         response.put("searchParams", searchParams != null ? searchParams : new HashMap<>());
 

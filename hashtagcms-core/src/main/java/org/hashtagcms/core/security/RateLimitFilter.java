@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Covers both the frontend module's fixed routes and the API module's equivalents
  * (e.g. {@code ApiCommonController}'s {@code /common/contact}, {@code /kpi/publish})
  * — matched by path <b>suffix</b> rather than exact equality, since the API module's
- * base path is configurable ({@code cms.api.prefix} / {@code cms.api.route-prefix})
+ * base path is configurable ({@code htcms.api.prefix} / {@code htcms.api.route-prefix})
  * and several of its endpoints have multiple aliases (e.g. {@code /auth/login},
  * {@code /user/login}, {@code /public/user/login} all end in {@code /login}).</p>
  *

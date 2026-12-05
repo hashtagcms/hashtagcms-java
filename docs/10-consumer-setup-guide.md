@@ -130,13 +130,13 @@ spring.datasource.password=change-me
 
 # CMS route prefixes
 server.servlet.context-path=/
-cms.admin.prefix=/admin
-cms.api.prefix=/api
+htcms.admin.prefix=/admin
+htcms.api.prefix=/api
 
 # Pagination
-pagination.items-per-page=20
-pagination.prev-sign=<<
-pagination.next-sign=>>
+htcms.admin.pagination.items-per-page=20
+htcms.admin.pagination.prev-sign=<<
+htcms.admin.pagination.next-sign=>>
 ```
 
 To customize the admin theme, labels, per-environment URLs, async logging, etc., see

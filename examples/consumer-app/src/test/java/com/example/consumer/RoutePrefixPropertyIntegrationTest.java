@@ -11,13 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies that configuring cms.api.route-prefix (the property in hashtagcmsapi.properties)
+ * Verifies that configuring htcms.api.route-prefix (the property in hashtagcmsapi.properties)
  * dynamically moves all API endpoints under the configured prefix.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
-                "cms.api.route-prefix=api/hashtagcms_v2"
+                "htcms.api.route-prefix=api/hashtagcms_v2"
         }
 )
 @AutoConfigureMockMvc
@@ -28,7 +28,7 @@ class RoutePrefixPropertyIntegrationTest {
 
     @Test
     void routePrefixPropertyRoutesCorrectly() throws Exception {
-        // cms.api.route-prefix should be normalized to /api/hashtagcms_v2
+        // htcms.api.route-prefix should be normalized to /api/hashtagcms_v2
         mockMvc.perform(get("/api/hashtagcms_v2/health-check"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("okay"));

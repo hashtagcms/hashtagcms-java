@@ -84,7 +84,7 @@ public class S3StorageDriver implements StorageDriver {
                 .uri(target.fullUri)
                 .PUT(HttpRequest.BodyPublishers.ofByteArray(data));
 
-        signedHeaders.forEach(builder::header);
+        applyHeaders(builder, signedHeaders);
 
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
@@ -114,7 +114,7 @@ public class S3StorageDriver implements StorageDriver {
                 .uri(target.fullUri)
                 .DELETE();
 
-        signedHeaders.forEach(builder::header);
+        applyHeaders(builder, signedHeaders);
 
         try {
             HttpResponse<String> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
@@ -140,7 +140,7 @@ public class S3StorageDriver implements StorageDriver {
                 .uri(target.fullUri)
                 .method("HEAD", HttpRequest.BodyPublishers.noBody());
 
-        signedHeaders.forEach(builder::header);
+        applyHeaders(builder, signedHeaders);
 
         try {
             HttpResponse<Void> response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.discarding());
@@ -164,7 +164,7 @@ public class S3StorageDriver implements StorageDriver {
                 .uri(target.fullUri)
                 .GET();
 
-        signedHeaders.forEach(builder::header);
+        applyHeaders(builder, signedHeaders);
 
         try {
             HttpResponse<InputStream> response = httpClient.send(
@@ -193,6 +193,18 @@ public class S3StorageDriver implements StorageDriver {
         }
         RequestTarget target = resolveTarget(key);
         return target.fullUri.toString();
+    }
+
+    /** Headers java.net.http sets itself and refuses from callers ("restricted header name"). They are still signed. */
+    private static final java.util.Set<String> RESTRICTED = java.util.Set.of("host", "content-length", "connection", "expect", "upgrade");
+
+    /** Adds the signed headers to the request, leaving out the ones the HTTP client sets itself (with the same values). */
+    static void applyHeaders(HttpRequest.Builder builder, Map<String, String> signedHeaders) {
+        signedHeaders.forEach((name, value) -> {
+            if (!RESTRICTED.contains(name.toLowerCase(java.util.Locale.ROOT))) {
+                builder.header(name, value);
+            }
+        });
     }
 
     private RequestTarget resolveTarget(String key) {

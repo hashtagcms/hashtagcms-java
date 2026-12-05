@@ -5,7 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConfigurationProperties("http-client.config")
+@ConfigurationProperties("htcms.http-client")
 @Data
 public class HttpClientVariables {
     private Integer connectTimeout = 2000;
