@@ -25,8 +25,8 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.frontend.data.mode` | string | `local` | Frontend data source: `local` (in-process) or `remote` (HTTP API). |
-| `htcms.frontend.data.api-base-url` | string | *(url)* | Remote API base URL (remote mode). |
+| `htcms.frontend.data.mode` | string | `database` | Frontend data source: `database` (in-process, needs the API module) or `api` (HTTP to an API, no database). `local` and `remote` are the same as `database` and `api`. Any other value stops startup. |
+| `htcms.frontend.data.api-base-url` | string | *(empty)* | The API's base URL including its prefix, e.g. `https://admin.example.com/hashtag-cms/api`. Required in `api` mode. |
 | `htcms.admin.pagination.items-per-page` | long | `20` | Global pagination limit. |
 | `htcms.admin.pagination.prev-sign` / `htcms.admin.pagination.next-sign` | string | `<<` / `>>` | Paginator labels. |
 | `htcms.cache.enabled` | boolean | `false` | Master switch for internal caching. |

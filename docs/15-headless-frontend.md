@@ -45,13 +45,14 @@ values are valid, and none of them logs a warning.
 In `api` mode the frontend also needs:
 
 ```properties
-htcms.frontend.data.api-base-url=https://admin.example.com/hashtag-cms
+htcms.frontend.data.api-base-url=https://admin.example.com/hashtag-cms/api   # includes the API prefix
 htcms.api.internal-key=...   # optional; the same key the API checks
 htcms.frontend.domains=www.example.com=htcms   # host=site context pairs
 ```
 
 If `api-base-url` is missing in `api` mode, the app refuses to start and says why.
-Otherwise it would quietly point at a default that doesn't exist.
+Otherwise it would quietly point at a default that doesn't exist. Any mode value other
+than the four above also stops startup, with the list of valid values.
 
 The internal key has one name, `htcms.api.internal-key`. The API checks it, and a
 frontend in `api` mode sends it, so both sides set the same key.
@@ -72,13 +73,18 @@ Spring Boot reads these, highest priority first:
 ### Gateways
 
 Controllers and templates never talk to repositories, JDBC, or HTTP directly. They talk
-to three **gateway** interfaces in `hashtagcms-contract`:
+to three **gateway** interfaces in `hashtagcms-contract` (package `org.hashtagcms.api.gateway`), plus the existing
+`LoadDataProvider`:
 
-| Gateway | Covers |
+| Interface | Covers |
 |---|---|
-| `ContentGateway` | Site lookup by domain, site config (langs, platforms, categories), page data and modules (load-data), blog listings |
-| `UserGateway` | Login, logout, register, current user, profile, password reset |
+| `LoadDataProvider` | Page data and modules (load-data) and the site config (langs, platforms, categories). Kept as it is, because consumer apps and the testkit already replace it |
+| `ContentGateway` | Site lookup by context or domain, language and platform checks for the URL prefix, blog listings and a single blog story |
+| `UserGateway` | Register, profile, password reset. Sign-in and sign-out stay in the frontend's security setup, which uses this gateway (step 5) |
 | `InteractionGateway` | Contact form, newsletter, comments, analytics (page and category views) |
+
+Sites are named by their context in every call, as in the API, so one call works in both modes. Rows the API returns
+as JSON objects (blog lists, comments) are maps with the API's camelCase keys.
 
 Each gateway has two implementations, and the mode decides which one Spring registers:
 
@@ -88,7 +94,7 @@ Each gateway has two implementations, and the mode decides which one Spring regi
 | Does | Calls the API's services directly, in the same process | Calls the API's HTTP endpoints |
 | Registered when | `htcms.frontend.data.mode` is `database` or `local` | `htcms.frontend.data.mode` is `api` or `remote` |
 
-Each implementation is guarded by its own `@ConditionalOnProperty`, so the result
+Each implementation is guarded by its mode (`FrontendDataMode.Database` or `FrontendDataMode.Api`), so the result
 doesn't depend on which auto-configuration runs first. If a frontend-only jar starts in
 `database` mode, there is no database gateway to register, and startup fails with a
 message telling you to set `htcms.frontend.data.mode=api`.
@@ -130,12 +136,12 @@ enforced by the build, the frontend can't reach a database by accident.
    needs no call. In `database` mode, a host that isn't in the map falls back to the
    sites' own domains in the database. In `api` mode there is no such fallback, so every
    host the frontend serves must be in the map.
-2. **Config.** `ContentGateway` returns the site config from the frontend's cache, and
+2. **Config.** `LoadDataProvider` returns the site config from the frontend's cache, and
    calls `GET /configs/v1/site-configs` only when the cached copy is missing or expired
    (see [Caching in `api` mode](#caching-in-api-mode)). The response carries the site's langs, platforms, categories and defaults.
 3. **Language and platform.** The `/{lang}/{platform}` URL prefix and the `x-lang` and
    `x-platform` headers are matched against the lists in that config, not the database.
-4. **Page.** `ContentGateway` returns cached page data, or calls `GET /sites/v1/load-data` (plus
+4. **Page.** `LoadDataProvider` returns cached page data, or calls `GET /sites/v1/load-data` (plus
    `/service/v1/load-module` when needed). The response is the same `ContentResponse`
    that `database` mode builds, so templates don't know which mode produced it.
 5. **Forms and views.** Contact, newsletter, comments and analytics go through
@@ -210,10 +216,10 @@ Each step is its own commit, and the bundle keeps working after every step.
 | # | Step | Status |
 |---|---|---|
 | 0 | **One `htcms.` prefix for every setting.** Rename the keys as listed in [Property Names](16-property-names.md), remove the old names and their fallbacks (no aliases, since nothing is released yet), and switch the code, shipped properties files, environment variables, launchers, Docker files, tests and examples to the new names, and update the config reference. No behaviour changes. | Done |
-| 1 | **Mode values and the ordering fix.** Accept `database`/`local` and `api`/`remote`, default `database`, and refuse to start in `api` mode without a URL. Fix today's bug where the bundle ignores remote mode, because two `LoadDataProvider` beans compete with no set order. Update `cms:setup-standalone` to write `api`. | Not started |
-| 2 | **Contract cleanup.** Make `hashtagcms-contract` independent of core (for example, `ConfigData` stops holding the JPA `Lang` entity) and add the three gateway interfaces. | Not started |
+| 1 | **Mode values and the ordering fix.** Accept `database`/`local` and `api`/`remote`, default `database`, and refuse to start in `api` mode without a URL. Fix today's bug where the bundle ignores remote mode, because two `LoadDataProvider` beans compete with no set order. Update `cms:setup-standalone` to write `api`. | Done |
+| 2 | **Contract cleanup.** Make `hashtagcms-contract` independent of core (for example, `ConfigData` stops holding the JPA `Lang` entity) and add the three gateway interfaces. | Done |
 | 3 | **Database gateways in `hashtagcms-api`.** Move the frontend's repository and JDBC code into API services and switch the controllers to the gateways. The bundle behaves exactly as before, and the existing tests prove it. | Not started |
-| 4 | **API gateways.** Make `htcms.frontend.domains` the only site lookup in `api` mode, add language and platform checks against the site config, and HTTP gateways for content, forms and analytics. Add the frontend's config and page-data cache with its two lifetime settings, `cacheDown`, and the cache-clear endpoint. Pass the visitor's IP to the API (`X-Forwarded-For`, trusted only with the internal key) so the API's rate limits count visitors, not the frontend server. Send analytics asynchronously. Warn at startup when `api-base-url` is plain `http://` and not localhost, since the internal key would travel unencrypted. Add the comment and password-reset endpoints to the Java and PHP APIs. | Not started |
+| 4 | **API gateways.** Make `htcms.frontend.domains` the only site lookup in `api` mode, add language and platform checks against the site config, and HTTP gateways for content, forms and analytics. Add the frontend's config and page-data cache with its two lifetime settings, `cacheDown`, and the cache-clear endpoint. Pass the visitor's IP to the API (`X-Forwarded-For`, trusted only with the internal key) so the API's rate limits count visitors, not the frontend server. Send analytics asynchronously. Warn at startup when `api-base-url` is plain `http://` and not localhost, since the internal key would travel unencrypted. Add the comment and password-reset endpoints to the Java and PHP APIs. Map an unknown category to the theme's 404 page, as in `database` mode (today the API answers 400 and the frontend shows a 502). | Not started |
 | 5 | **Frontend security on `UserGateway`.** The database store in `database` mode; the session-backed user and API token in `api` mode. | Not started |
 | 6 | **Split out `hashtagcms-support` and drop core from the frontend.** Move the non-database helpers out of core, remove `hashtagcms-core` from the frontend's dependencies, and update the testkit and the consumer-app example. This is the largest step. | Not started |
 | 7 | **Verify and document.** Start a frontend-only jar with no datasource against the bundle's API and run a browser smoke test of pages, language switching, forms, comments, login, profile and password reset. Update this page, the config reference and both changelogs. | Not started |

@@ -79,6 +79,12 @@ public class SiteConfigService {
     @Autowired
     private CountryRepository countryRepository;
 
+    @Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.CountryLangRepository countryLangRepository;
+
+    @Autowired
+    private org.hashtagcms.api.mappers.LangDataMapper langDataMapper;
+
     /**
      * Mapper for converting platform data to DTOs.
      */
@@ -219,17 +225,59 @@ public class SiteConfigService {
         return ConfigData.builder()
                 .site(siteTitleData)
                 .defaultData(defaultData)
-                .lang(langs)
+                .lang(langs.stream().map(langDataMapper::convert).toList())
                 .categories(categories)
-                .zone(zoneList)
+                .zone(zoneList.stream().map(SiteConfigService::zoneData).toList())
                 .props(propData)
-                .currency(currencySite.getCurrency())
-                .countries(countries)
+                .currency(currencyData(currencySite))
+                .countries(countryData(countries, langId))
                 .platformData(platformData)
                 .festivals(festivals(site.getId()))
                 .build();
     }
 
+
+    /** PHP {@code ZoneResource}. */
+    static ZoneData zoneData(Zone zone) {
+        return ZoneData.builder().id(zone.getId()).name(zone.getName()).build();
+    }
+
+    /** PHP {@code CurrencyResource}: the currency plus the site's rate and markup from {@code currency_site}. */
+    static CurrencyData currencyData(CurrencySite currencySite) {
+        if (currencySite == null || currencySite.getCurrency() == null) return null;
+        Currency c = currencySite.getCurrency();
+        return CurrencyData.builder()
+                .id(c.getId()).name(c.getName()).isoCode(c.getIsoCode()).isoCodeNum(c.getIsoCodeNum())
+                .sign(c.getSign()).blank(c.getBlank()).format(c.getFormat()).decimals(c.getDecimals())
+                .conversionRate(c.getConversionRate())
+                .conversionRateForSite(currencySite.getConversionRate() != null ? currencySite.getConversionRate().doubleValue() : null)
+                .markup(currencySite.getMarkup())
+                .markupType(currencySite.getMarkupType())
+                .build();
+    }
+
+    /** PHP {@code CountryResource}: each country with its name in the given language. */
+    List<CountryData> countryData(List<Country> countries, long langId) {
+        java.util.Map<Long, String> names = new java.util.HashMap<>();
+        if (countryLangRepository != null && !countries.isEmpty()) {
+            for (CountryLang cl : countryLangRepository.findByCountryLangIdLangId(langId)) {
+                if (cl.getCountryLangId() != null) names.put(cl.getCountryLangId().getCountryId(), cl.getName());
+            }
+        }
+        return countries.stream().map(c -> CountryData.builder()
+                .id(c.getId())
+                .name(names.get(c.getId()))
+                .zoneId(c.getZone() != null ? c.getZone().getId() : null)
+                .currencyId(c.getCurrency() != null ? c.getCurrency().getId() : null)
+                .isoCode(c.getIsoCode())
+                .callPrefix(c.getCallPrefix())
+                .containsStates(c.getContainsStates())
+                .needIdentificationNumber(c.getNeedIdentificationNumber())
+                .needZipCode(c.getNeedZipCode())
+                .zipCodeFormat(c.getZipCodeFormat())
+                .displayTaxLabel(c.getDisplayTaxLabel())
+                .build()).toList();
+    }
 
     /** The site's festivals showing today, in PHP's {@code FestivalResource} shape. */
     List<java.util.Map<String, Object>> festivals(Long siteId) {

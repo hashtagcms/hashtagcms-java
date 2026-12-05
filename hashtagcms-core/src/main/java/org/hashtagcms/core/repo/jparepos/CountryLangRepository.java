@@ -10,4 +10,7 @@ import java.util.List;
 public interface CountryLangRepository extends JpaRepository<CountryLang, CountryLang.CountryLangId> {
 
     List<CountryLang> findAll();
+
+    /** Every country's name in one language. */
+    List<CountryLang> findByCountryLangIdLangId(Long langId);
 }

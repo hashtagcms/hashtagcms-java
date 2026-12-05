@@ -151,7 +151,7 @@ public final class ControllerExceptionHandler {
      * @return ResponseEntity
      */
     private ResponseEntity<ErrorResponse> createResponse(final String errorMessage, final HttpStatus status, final ErrorCode code) {
-        var error = new ErrorDetail(code, errorMessage);
+        var error = new ErrorDetail(code != null ? code.name() : null, errorMessage);
         var er = new ErrorResponse(List.of(error));
         return new ResponseEntity<>(er, Optional.ofNullable(status).orElse(HttpStatus.BAD_REQUEST));
     }

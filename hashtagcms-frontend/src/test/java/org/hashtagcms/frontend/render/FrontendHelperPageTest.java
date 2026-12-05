@@ -1,7 +1,6 @@
 package org.hashtagcms.frontend.render;
 
 import org.hashtagcms.api.dto.*;
-import org.hashtagcms.core.model.Lang;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -89,8 +88,7 @@ class FrontendHelperPageTest {
 
     @Test
     void configDataByPhpKey() {
-        Lang en = new Lang();
-        en.setIsoCode("en");
+        LangData en = LangData.builder().id(1L).isoCode("en").build();
         ConfigData config = ConfigData.builder().lang(List.of(en)).build();
         FrontendHelper h = helper().withPage(new PageState(meta(), config, List.of()));
         assertThat(h.configData("langs")).isEqualTo(List.of(en));

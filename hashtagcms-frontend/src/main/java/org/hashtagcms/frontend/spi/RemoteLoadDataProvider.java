@@ -25,7 +25,7 @@ import java.util.Map;
  *
  * <p>Activate by setting:
  * <pre>
- * htcms.frontend.data.mode=remote
+ * htcms.frontend.data.mode=api
  * htcms.frontend.data.api-base-url=http://api-host:8080/api
  * </pre>
  */

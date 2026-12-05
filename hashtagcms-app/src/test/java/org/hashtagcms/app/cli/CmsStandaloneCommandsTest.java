@@ -18,7 +18,7 @@ class CmsStandaloneCommandsTest {
         String out = commands.setupStandalone("https://admin.example.com/hashtag-cms/", "k3y", env.toString(), false);
         assertThat(out).contains("Updated");
         assertThat(Files.readString(env))
-                .contains("HTCMS_FRONTEND_DATA_MODE=remote")
+                .contains("HTCMS_FRONTEND_DATA_MODE=api")
                 .contains("HTCMS_FRONTEND_DATA_API_BASE_URL=https://admin.example.com/hashtag-cms\n")
                 .contains("HTCMS_API_INTERNAL_KEY=k3y");
         assertThat(out).doesNotContain("k3y");
@@ -30,7 +30,7 @@ class CmsStandaloneCommandsTest {
         assertThat(commands.setupStandalone("https://a.example.com", null, env.toString(), false)).contains("--force");
         assertThat(Files.readString(env)).isEqualTo("HTCMS_FRONTEND_DATA_MODE=local\n");
         commands.setupStandalone("https://a.example.com", null, env.toString(), true);
-        assertThat(Files.readString(env)).contains("HTCMS_FRONTEND_DATA_MODE=remote");
+        assertThat(Files.readString(env)).contains("HTCMS_FRONTEND_DATA_MODE=api");
     }
 
     @Test

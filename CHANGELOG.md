@@ -12,6 +12,10 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **`hashtagcms-contract` no longer pulls in `hashtagcms-core`.** It holds plain DTOs and the new gateway interfaces
+  (`org.hashtagcms.api.gateway`). If your code used core classes only through the contract dependency, add
+  `hashtagcms-core` to your own dependencies. `ConfigData` now holds `LangData`, `CurrencyData`, `ZoneData` and
+  `CountryData` in place of the JPA `Lang`, `Currency`, `Zone` and `Country`.
 - **All settings now use the `htcms.` prefix.** `cms.*` keys became `htcms.*`, `htcms.fe.*` became
   `htcms.frontend.*`, and unprefixed keys moved under a section (`cache.enabled` became `htcms.cache.enabled`,
   `pagination.*` became `htcms.admin.pagination.*`, and so on). HashtagCMS environment variables follow:
@@ -20,6 +24,10 @@ yet, so these changes will ship in the first Maven Central release.
   The API prefix is read only from `htcms.api.prefix` and `htcms.api.route-prefix`. The old names are not read any
   more. See `docs/16-property-names.md` for the full table. Rename the keys in your `.env` and
   `config/application.properties`.
+- **Frontend data mode is `database` or `api`.** `htcms.frontend.data.mode` defaults to `database`; `local` and
+  `remote` still work and mean the same. In `api` mode `htcms.frontend.data.api-base-url` must be set, and it now
+  includes the API prefix (for example `https://admin.example.com/hashtag-cms/api`); it has no default. A wrong mode
+  value or a missing URL stops startup with the fix. `cms:setup-standalone` writes `api`.
 - **Themes come from the themes table only.** `htcms.fe.theme` and `htcms.fe.theme_assets` are removed. Each page uses
   its category's theme, and templates and assets are read from `views/fe/<directory>/` and `assets/fe/<directory>/`.
   A theme with no directory set is reported on the page instead of falling back to `modern`. The only setting left is
@@ -72,6 +80,10 @@ yet, so these changes will ship in the first Maven Central release.
 - **`sanitize()`** matches PHP: it removes script blocks and keeps normal text.
 
 ### Frontend
+- **The bundle honours `api` mode:** with the API and frontend in one app, `htcms.frontend.data.mode=api` (or
+  `remote`) used to be ignored, because two data providers competed and the in-process one could win. Each provider
+  is now guarded by its mode, so exactly one is registered. A frontend-only jar left in `database` mode fails at
+  startup and says to set `api` mode.
 - **Template helpers from PHP** on `h`: `h.getFormattedDate(date)` ("2 days ago", PHP `getFormattedDate`),
   `h.languageUrl(iso[, path])` (`htcms_get_language_url`), `h.siteProps()` (`htcms_get_site_props`),
   `h.configData(key)` (`htcms_get_config_data`: `langs`, `platforms`, `categories`, ...), `h.sharedData(alias)`
@@ -200,6 +212,11 @@ yet, so these changes will ship in the first Maven Central release.
 - Entities: `Category` has `publishAt` and `expireAt`, `CMSModules` has `package`, and the `metaRobots` typo is fixed.
 
 ### API
+- **Site config items have PHP's fields:** in `sites/site-configs`, `lang`, `currency`, `zone` and `countries` are plain
+  objects with the fields of PHP's `LangResource`, `CurrencyResource`, `ZoneResource` and `CountryResource`, instead of
+  the database rows. They no longer carry `createdAt`, `updatedAt`, `deletedAt`, `primaryKey` or empty `langs` and
+  `sites`. The currency adds the site's `conversionRateForSite`, `markup` and `markupType`; each country has its `name`
+  in the requested language and `zoneId` and `currencyId` in place of the nested zone and currency.
 - Logout without a token returns 401.
 - Cache clear without a site returns 400. With a site, the in-memory cache drops only that site's entries.
 - **Auth responses match PHP.** Login and profile update return PHP's `UserResource`: `id`, `name`, `email`,

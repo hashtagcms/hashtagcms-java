@@ -22,10 +22,13 @@
     </properties>
 
     <dependencies>
+        <!-- No hashtagcms-core: the contract holds plain DTOs and interfaces, so a frontend in api mode can use it
+             without JPA. Spring Boot is only needed for the FrontendDataMode conditions; every module that uses
+             them already brings it, so it is optional here. -->
         <dependency>
-            <groupId>org.hashtagcms</groupId>
-            <artifactId>hashtagcms-core</artifactId>
-            <version>${project.version}</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot</artifactId>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

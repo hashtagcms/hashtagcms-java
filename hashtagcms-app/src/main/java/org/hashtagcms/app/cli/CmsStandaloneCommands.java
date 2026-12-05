@@ -30,12 +30,12 @@ public class CmsStandaloneCommands {
      */
     @Command(name = "cms:setup-standalone", description = "[#CMS]: Configure a standalone frontend that reads from a remote HashtagCMS API", group = "HashtagCMS")
     public String setupStandalone(
-            @Option(longName = "api-url", description = "Base URL of the HashtagCMS API, e.g. https://admin.example.com/hashtag-cms") String apiUrl,
+            @Option(longName = "api-url", description = "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api") String apiUrl,
             @Option(longName = "internal-key", description = "Shared secret matching the API's htcms.api.internal-key (optional)") String internalKey,
             @Option(longName = "env-file", description = "The .env file to update", defaultValue = ".env") String envFile,
             @Option(longName = "force", description = "Overwrite keys that are already set", defaultValue = "false") boolean force) {
         if (apiUrl == null || apiUrl.isBlank()) {
-            return "Please pass --api-url, e.g. ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms";
+            return "Please pass --api-url, e.g. ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api";
         }
         String url = apiUrl.trim().replaceAll("/+$", "");
         if (!url.matches("https?://\\S+")) {
@@ -43,7 +43,7 @@ public class CmsStandaloneCommands {
         }
         Path env = Path.of(envFile);
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("HTCMS_FRONTEND_DATA_MODE", "remote");
+        values.put("HTCMS_FRONTEND_DATA_MODE", "api");
         values.put("HTCMS_FRONTEND_DATA_API_BASE_URL", url);
         if (internalKey != null && !internalKey.isBlank()) {
             values.put("HTCMS_API_INTERNAL_KEY", internalKey.trim());
@@ -64,7 +64,7 @@ public class CmsStandaloneCommands {
             return "Could not update " + env + ": " + e.getMessage();
         }
         return "Updated " + env.toAbsolutePath() + ":\n"
-                + "  HTCMS_FRONTEND_DATA_MODE=remote\n"
+                + "  HTCMS_FRONTEND_DATA_MODE=api\n"
                 + "  HTCMS_FRONTEND_DATA_API_BASE_URL=" + url + "\n"
                 + (values.containsKey("HTCMS_API_INTERNAL_KEY") ? "  HTCMS_API_INTERNAL_KEY=(set)\n" : "")
                 + "Restart with ./cms restart. Make sure the API has a site whose domain matches this frontend.";

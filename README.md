@@ -284,8 +284,8 @@ The frontend depends on the `LoadDataProvider` SPI, not a concrete service:
 - **Custom**: declare your own `LoadDataProvider` bean and it wins.
 
 ```properties
-htcms.frontend.data.mode=local           # or remote
-htcms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms
+htcms.frontend.data.mode=database        # default; or api (local and remote also work)
+htcms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms/api   # api mode only
 ```
 
 ---
