@@ -62,7 +62,7 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
         }
 
         Long userId = currentUserId();
-        String action = resolveAction(request);
+        String action = resolveAction(request, module);
 
         if (permissionService.can(userId, module, action)) {
             return true;
@@ -75,9 +75,19 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
         return false;
     }
 
+    /**
+     * Pages that open a form for changing data. PHP checks {@code checkPolicy('edit')} on them (create/add/edit in
+     * {@code HasCrudOperations::edit}, {@code SiteController::copysite}, {@code AuthorController::permission}), so a
+     * read-only grant cannot open them even with GET.
+     */
+    static final java.util.Set<String> EDIT_FORMS = java.util.Set.of("create", "add", "edit", "copysite", "permission");
+
     /** Map the request to a permission action (read/edit/delete/publish). */
-    private String resolveAction(HttpServletRequest request) {
+    static String resolveAction(HttpServletRequest request, String module) {
         String uri = request.getRequestURI();
+        if (EDIT_FORMS.contains(actionSegment(uri, module))) {
+            return "edit";
+        }
         if (uri.contains("/destroy") || uri.contains("/delete")) {
             return "delete";
         }
@@ -89,6 +99,17 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
             return "edit";
         }
         return "read";
+    }
+
+    /** The path segment after {@code /<module>/} (lower case), or "" when there is none. */
+    static String actionSegment(String uri, String module) {
+        if (uri == null || module == null || module.isBlank()) return "";
+        String marker = "/" + module + "/";
+        int at = uri.indexOf(marker);
+        if (at < 0) return "";
+        String rest = uri.substring(at + marker.length());
+        int slash = rest.indexOf('/');
+        return (slash < 0 ? rest : rest.substring(0, slash)).toLowerCase(java.util.Locale.ROOT);
     }
 
     private Long currentUserId() {

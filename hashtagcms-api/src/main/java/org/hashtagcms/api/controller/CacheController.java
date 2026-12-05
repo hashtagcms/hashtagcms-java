@@ -134,17 +134,24 @@ public class CacheController {
 
     // ── helpers ─────────────────────────────────────────────────────────────────
 
-    /** The site to clear, from {@code ?site=} or the {@code x-site} header; null when neither is given. */
-    private static String siteContext(String site, String siteHeader) {
-        if (site != null && !site.isBlank()) return site.trim();
-        if (siteHeader != null && !siteHeader.isBlank()) return siteHeader.trim();
-        return null;
+    /** A site context may only hold these characters, so it can never widen a Redis key pattern (PHP: same check). */
+    static final java.util.regex.Pattern SITE_CONTEXT = java.util.regex.Pattern.compile("^[a-zA-Z0-9._-]+$");
+
+    /**
+     * The site to clear, from {@code ?site=} or the {@code x-site} header; null when neither is given or the value
+     * holds anything but letters, digits, {@code .}, {@code _} and {@code -} (a {@code *} would match every site).
+     */
+    static String siteContext(String site, String siteHeader) {
+        String value = null;
+        if (site != null && !site.isBlank()) value = site.trim();
+        else if (siteHeader != null && !siteHeader.isBlank()) value = siteHeader.trim();
+        return value != null && SITE_CONTEXT.matcher(value).matches() ? value : null;
     }
 
     /** PHP: a site-scoped clear without a site is refused (400), never widened to every site. */
     private static ResponseEntity<?> siteRequired() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("success", false, "message", "Pass the site to clear (?site= or the x-site header).", "status", 400));
+                .body(Map.of("success", false, "message", "Pass a valid site to clear (?site= or the x-site header: letters, digits, . _ -).", "status", 400));
     }
 
     /**

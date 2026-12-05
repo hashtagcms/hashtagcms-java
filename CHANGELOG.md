@@ -26,6 +26,17 @@ yet, so these changes will ship in the first Maven Central release.
   admin and add `?v=%{version}%` to the CSS and JS links (new installs get it from the seed).
 
 ### Security
+- **Cache clear API:** the site value (`?site=` / `x-site`) must be letters, digits, `.`, `_` or `-`, as in PHP. A `*`
+  could widen the Redis key pattern to every site; such values now get 400.
+- **Public forms (API and frontend):** contact and newsletter follow PHP's rules: name, email and comment required,
+  a valid email, name and email at most 255 characters, phone at most 16. Script blocks are removed from contact and
+  blog comments. Invalid input gets 400 from the API and 422 from the frontend forms (PHP's error format). The frontend
+  newsletter no longer saves the same email twice for a site.
+- **API site:** contact and subscribe without a known `site_id` / `site` / `x-site` now get 400 instead of being filed
+  under the default or first site.
+- **Analytics publish:** a non-integer `categoryId` or `pageId` gets 422 instead of being ignored with 200.
+- **Admin edit forms:** opening create, add, edit, copy site or author permissions needs edit rights, as in PHP, so a
+  read-only grant can no longer open them.
 - **npm dependencies:** `npm audit` is clean in `hashtagcms-admin` and `hashtagcms-frontend` (axios 1.22.0, vue 3.5.47,
   postcss 8.5.34, @babel/core 7.29.17, plus `npm audit fix`). The bundled assets are rebuilt.
 - **Admin access:** a controller that is not listed in `cms_modules` now returns 403 for non-admins (it was allowed).

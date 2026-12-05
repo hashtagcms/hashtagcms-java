@@ -8,6 +8,7 @@ import org.hashtagcms.core.repo.jparepos.CommentRepository;
 import org.hashtagcms.core.repo.jparepos.ContactRepository;
 import org.hashtagcms.core.repo.jparepos.SiteRepository;
 import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.core.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,33 +44,44 @@ public class FrontendFormController {
 
     @PostMapping("/common/contact")
     @ResponseBody
-    public ResponseEntity<?> contact(@RequestParam String name,
-                                     @RequestParam String email,
+    public ResponseEntity<?> contact(@RequestParam(required = false) String name,
+                                     @RequestParam(required = false) String email,
                                      @RequestParam(required = false) String phone,
-                                     @RequestParam String comment) {
+                                     @RequestParam(required = false) String comment) {
+        name = trim(name); email = trim(email); phone = trim(phone);
+        Map<String, java.util.List<String>> errors = PublicFormRules.validateContact(name, email, phone, comment);
+        if (!errors.isEmpty()) return invalid(errors);
         Contact c = Contact.builder()
-                .siteId(siteId()).name(name).email(email).phone(phone).comment(comment)
+                .siteId(siteId()).name(name).email(email).phone(phone).comment(PublicFormRules.sanitize(comment))
                 .build();
         contactRepository.save(c);
-        return ResponseEntity.ok(Map.of("isSaved", true, "status", 200,
+        return ResponseEntity.ok(Map.of("success", true, "isSaved", true, "status", 200,
                 "message", "Thank you! Your message has been received."));
     }
 
     @PostMapping("/common/newsletter")
     @ResponseBody
-    public ResponseEntity<?> newsletter(@RequestParam String email) {
+    public ResponseEntity<?> newsletter(@RequestParam(required = false) String email) {
+        email = trim(email);
+        Map<String, java.util.List<String>> errors = PublicFormRules.validateSubscriber(email);
+        if (!errors.isEmpty()) return invalid(errors);
+        // PHP saveSubscriber: one subscription per (email, site).
+        if (subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull(email, siteId()) > 0) {
+            return ResponseEntity.ok(Map.of("success", true, "isSaved", false, "status", 200,
+                    "message", "You are already subscribed with us."));
+        }
         Subscriber s = Subscriber.builder()
                 .siteId(siteId()).email(email).subscribedFor("newsletter")
                 .build();
         subscriberRepository.save(s);
-        return ResponseEntity.ok(Map.of("isSaved", true, "status", 200,
+        return ResponseEntity.ok(Map.of("success", true, "isSaved", true, "status", 200,
                 "message", "You're subscribed. Thank you!"));
     }
 
     /** PHP-parity: {@code CommonController::newsletter} aliases (subscribe/configure). */
     @PostMapping({"/common/subscribe", "/common/configure"})
     @ResponseBody
-    public ResponseEntity<?> subscribe(@RequestParam String email) {
+    public ResponseEntity<?> subscribe(@RequestParam(required = false) String email) {
         return newsletter(email);
     }
 
@@ -118,7 +130,7 @@ public class FrontendFormController {
                               @RequestParam(name = "page_id", required = false) Long pageId,
                               HttpServletRequest request) {
         Comment c = Comment.builder()
-                .siteId(siteId()).name(name).email(email).comment(comment)
+                .siteId(siteId()).name(name).email(email).comment(PublicFormRules.sanitize(comment))
                 .categoryId(categoryId).pageId(pageId)
                 .build();
         commentRepository.save(c);
@@ -130,6 +142,15 @@ public class FrontendFormController {
         // legitimate-looking "comment saved" action.
         String ref = sameOriginOrNull(request, request.getHeader("referer"));
         return "redirect:" + (ref != null ? ref : "/");
+    }
+
+    /** PHP processAction: a failed validation answers 422 with the field errors. */
+    private static ResponseEntity<?> invalid(Map<String, java.util.List<String>> errors) {
+        return ResponseEntity.status(422).body(Map.of("success", false, "isSaved", false, "status", 422, "message", errors));
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
     }
 
     /** Null unless {@code url} is absolute and shares the request's scheme+host+port. */

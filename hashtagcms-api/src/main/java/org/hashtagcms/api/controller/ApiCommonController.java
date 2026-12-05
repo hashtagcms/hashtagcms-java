@@ -7,10 +7,10 @@ import org.hashtagcms.core.model.Subscriber;
 import org.hashtagcms.core.repo.jparepos.ContactRepository;
 import org.hashtagcms.core.repo.jparepos.SiteRepository;
 import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.core.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -33,9 +33,6 @@ public class ApiCommonController {
     private final SubscriberRepository subscriberRepository;
     private final SiteRepository siteRepository;
     private final ApplicationEventPublisher eventPublisher;
-
-    @Value("${htcms.fe.site:}")
-    private String defaultSiteContext;
 
     /**
      * Health check endpoint.
@@ -81,9 +78,9 @@ public class ApiCommonController {
         String p = resolve(phone, "phone", body, request);
         String c = resolve(comment, "comment", body, request);
 
-        if (n == null || n.isBlank() || e == null || e.isBlank() || c == null || c.isBlank()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("success", false, "message", "Name, email and comment are required."));
+        Map<String, List<String>> errors = PublicFormRules.validateContact(n, e, p, c);
+        if (!errors.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("success", false, "message", errors));
         }
 
         Long resolvedSiteId = resolveSiteId(siteId, siteContext, xSite, request, body);
@@ -96,7 +93,7 @@ public class ApiCommonController {
                 .name(n)
                 .email(e)
                 .phone(p)
-                .comment(c)
+                .comment(PublicFormRules.sanitize(c))
                 .siteId(resolvedSiteId)
                 .build();
         contactRepository.save(contact);
@@ -118,9 +115,9 @@ public class ApiCommonController {
                                        HttpServletRequest request) {
         String e = resolve(email, "email", body, request);
 
-        if (e == null || e.isBlank() || !e.contains("@")) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of("success", false, "message", "Valid email is required."));
+        Map<String, List<String>> errors = PublicFormRules.validateSubscriber(e);
+        if (!errors.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("success", false, "message", errors));
         }
 
         Long resolvedSiteId = resolveSiteId(siteId, siteContext, xSite, request, body);
@@ -148,16 +145,20 @@ public class ApiCommonController {
      * PHP: {@code POST api/hashtagcms/public/kpi/v1/publish}
      */
     @PostMapping({"/kpi/publish", "/public/kpi/v1/publish", "/analytics/publish"})
-    public ResponseEntity<?> publishAnalytics(@RequestParam(name = "categoryId", required = false) Long categoryId,
-                                              @RequestParam(name = "pageId", required = false) Long pageId,
+    public ResponseEntity<?> publishAnalytics(@RequestParam(name = "categoryId", required = false) String categoryId,
+                                              @RequestParam(name = "pageId", required = false) String pageId,
                                               @RequestBody(required = false) Map<String, Object> body) {
-        Long cId = categoryId;
-        Long pId = pageId;
-        if (cId == null && body != null && body.get("categoryId") != null) {
-            try { cId = Long.valueOf(String.valueOf(body.get("categoryId"))); } catch (Exception ignored) {}
-        }
-        if (pId == null && body != null && body.get("pageId") != null) {
-            try { pId = Long.valueOf(String.valueOf(body.get("pageId"))); } catch (Exception ignored) {}
+        // PHP: 'categoryId' => 'nullable|integer', 'pageId' => 'nullable|integer'; anything else is 422.
+        Object rawCategory = categoryId != null ? categoryId : body != null ? body.get("categoryId") : null;
+        Object rawPage = pageId != null ? pageId : body != null ? body.get("pageId") : null;
+        Long cId;
+        Long pId;
+        try {
+            cId = optionalInteger(rawCategory);
+            pId = optionalInteger(rawPage);
+        } catch (NumberFormatException ex) {
+            return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                    .body(Map.of("success", false, "message", "Invalid data format"));
         }
 
         if (cId != null && cId > 0) {
@@ -168,6 +169,15 @@ public class ApiCommonController {
         }
 
         return ResponseEntity.ok(Map.of("success", true, "message", "Analytics published"));
+    }
+
+    /** Null for a missing or empty value, the number for an integer, else {@link NumberFormatException}. */
+    static Long optionalInteger(Object value) {
+        if (value == null) return null;
+        if (value instanceof Integer || value instanceof Long || value instanceof Short) return ((Number) value).longValue();
+        String text = String.valueOf(value).trim();
+        if (text.isEmpty()) return null;
+        return Long.valueOf(text);
     }
 
     private String resolve(String direct, String key, Map<String, Object> body, HttpServletRequest request) {
@@ -195,15 +205,12 @@ public class ApiCommonController {
         if ((siteContext == null || siteContext.isBlank()) && body != null && body.get("site") != null) {
             siteContext = String.valueOf(body.get("site")).trim();
         }
+        // PHP: no site_id and no known context is a 400. Never fall back to a default or the first site, which
+        // would file a submission for one site under another.
         if (siteContext != null && !siteContext.isBlank()) {
-            Site site = siteRepository.findByContext(siteContext);
+            Site site = siteRepository.findByContext(siteContext.trim());
             if (site != null) return site.getId();
         }
-        if (defaultSiteContext != null && !defaultSiteContext.isBlank()) {
-            Site site = siteRepository.findByContext(defaultSiteContext);
-            if (site != null) return site.getId();
-        }
-        List<Site> all = siteRepository.findAll();
-        return all.isEmpty() ? null : all.get(0).getId();
+        return null;
     }
 }

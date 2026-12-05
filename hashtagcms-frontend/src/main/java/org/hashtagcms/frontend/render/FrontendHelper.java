@@ -296,20 +296,13 @@ public class FrontendHelper {
         return formatDate(date, "yyyy-MM-dd");
     }
 
-    private static final java.util.regex.Pattern SCRIPT_BLOCK = java.util.regex.Pattern.compile(
-            "(script.*?(?:/|&#47;|&#x0002F;)script)",
-            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE | java.util.regex.Pattern.DOTALL);
-
     /**
      * Removes script blocks and keeps the rest of the text (PHP {@code sanitize}): the same
      * pattern, so {@code <script>…</script>} (also with an encoded {@code /}) disappears and
      * ordinary text, spaces and punctuation stay.
      */
     public String sanitize(String str) {
-        if (str == null) {
-            return "";
-        }
-        return SCRIPT_BLOCK.matcher(str).replaceAll("");
+        return str == null ? "" : org.hashtagcms.core.util.PublicFormRules.sanitize(str);
     }
 
     /**

@@ -107,4 +107,19 @@ class CacheControllerTest {
         assertThat(cache.getNativeCache()).hasSize(1);
         assertThat(cache.get(org.hashtagcms.core.CacheConstant.sitePrefix("b") + "home")).isNotNull();
     }
+
+    @Test
+    void siteWithPatternCharactersIs400AndClearsNothing() {
+        authenticate();
+        CacheManager cm = mock(CacheManager.class);
+        Cache sc = mock(Cache.class);
+        when(cm.getCache(anyString())).thenReturn(sc);
+        for (String bad : new String[]{"*", "a*", "a?b", "[ab]", "a b", "a|b", "a:b"}) {
+            assertThat(controller(cm).clearSiteConfig(bad, null).getStatusCode().value()).as(bad).isEqualTo(400);
+            assertThat(controller(cm).clearLoadData(null, bad).getStatusCode().value()).as(bad).isEqualTo(400);
+        }
+        verify(sc, org.mockito.Mockito.never()).clear();
+        verify(sc, org.mockito.Mockito.never()).evict(org.mockito.ArgumentMatchers.any());
+        assertThat(CacheController.siteContext("my-site_1.org", null)).isEqualTo("my-site_1.org");
+    }
 }

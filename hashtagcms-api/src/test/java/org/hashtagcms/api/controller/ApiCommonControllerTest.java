@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -35,7 +34,6 @@ class ApiCommonControllerTest {
         siteRepository = mock(SiteRepository.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         controller = new ApiCommonController(contactRepository, subscriberRepository, siteRepository, eventPublisher);
-        ReflectionTestUtils.setField(controller, "defaultSiteContext", "hashtagcms");
     }
 
     private Site sampleSite() {
@@ -85,7 +83,7 @@ class ApiCommonControllerTest {
 
     @Test
     void publishAnalyticsDispatchesEvents() {
-        ResponseEntity<?> r = controller.publishAnalytics(10L, 20L, null);
+        ResponseEntity<?> r = controller.publishAnalytics("10", "20", null);
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         verify(eventPublisher, times(2)).publishEvent(any(UserVisitEvent.class));
     }
@@ -106,5 +104,52 @@ class ApiCommonControllerTest {
         ResponseEntity<Map<String, Object>> hook = controller.loadHook();
         assertThat(hook.getStatusCode().value()).isEqualTo(200);
         assertThat(hook.getBody().get("result").toString()).contains("will be available");
+    }
+
+    @Test
+    void contactWithBadEmailOrTooLongFieldsIs400() {
+        when(siteRepository.findByContext("hashtagcms")).thenReturn(sampleSite());
+        assertThat(controller.contact("Alice", "not-an-email", null, "Hi", null, "hashtagcms", null, null, null)
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.contact("x".repeat(256), "alice@example.com", null, "Hi", null, "hashtagcms", null, null, null)
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.contact("Alice", "alice@example.com", "1".repeat(17), "Hi", null, "hashtagcms", null, null, null)
+                .getStatusCode().value()).isEqualTo(400);
+        verify(contactRepository, never()).save(any());
+    }
+
+    @Test
+    void contactCommentHasScriptBlocksRemoved() {
+        when(siteRepository.findByContext("hashtagcms")).thenReturn(sampleSite());
+        controller.contact("Alice", "alice@example.com", null, "Hello <script>alert(1)</script> there", null, "hashtagcms", null, null, null);
+        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        verify(contactRepository).save(saved.capture());
+        assertThat(saved.getValue().getComment()).doesNotContain("script").contains("Hello").contains("there");
+    }
+
+    @Test
+    void withoutASiteIs400InsteadOfTheFirstSite() {
+        when(siteRepository.findAll()).thenReturn(List.of(sampleSite()));
+        assertThat(controller.contact("Alice", "alice@example.com", null, "Hi", null, null, null, null, null)
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.subscribe("news@example.com", null, null, null, null, null).getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.subscribe("news@example.com", null, "unknown-site", null, null, null).getStatusCode().value()).isEqualTo(400);
+        verify(contactRepository, never()).save(any());
+        verify(subscriberRepository, never()).save(any());
+    }
+
+    @Test
+    void subscribeWithBadEmailIs400() {
+        assertThat(controller.subscribe("a@b", 1L, null, null, null, null).getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.subscribe("@example.com", 1L, null, null, null, null).getStatusCode().value()).isEqualTo(400);
+        verify(subscriberRepository, never()).save(any());
+    }
+
+    @Test
+    void publishAnalyticsWithNonIntegerIdsIs422() {
+        assertThat(controller.publishAnalytics("abc", null, null).getStatusCode().value()).isEqualTo(422);
+        assertThat(controller.publishAnalytics(null, null, Map.of("pageId", "1.5")).getStatusCode().value()).isEqualTo(422);
+        assertThat(controller.publishAnalytics(null, null, Map.of("pageId", 7)).getStatusCode().value()).isEqualTo(200);
+        verify(eventPublisher, times(1)).publishEvent(any(UserVisitEvent.class));
     }
 }
