@@ -23,8 +23,9 @@ import java.util.Map;
  * Composes a full HTML page from a {@link ContentResponse}, mirroring the PHP
  * LayoutManager: it takes the theme skeleton, fills each hook placeholder with its
  * modules (each module rendered through its Thymeleaf view {@code views/fe/<theme>/<viewName>}),
- * wraps it with the theme header/footer content, and substitutes asset-path
- * placeholders ({@code %{css_path}%}, {@code %{js_path}%}, {@code %{img_path}%}).
+ * wraps it with the theme header/footer content, and substitutes the asset placeholders
+ * ({@code %{resource_path}%}, {@code %{css_path}%}, {@code %{js_path}%}, {@code %{image_path}%}
+ * (alias {@code %{img_path}%}) and {@code %{version}%}); see {@link #replaceAssetPlaceholders}.
  *
  * <p>A theme can own the whole document: when {@code views/fe/<theme>/_layout_/index} exists (the counterpart of the PHP theme's
  * {@code _layout_/index.blade.php}) it is rendered instead of the built-in {@code <html>} wrapper, with the variables listed on
@@ -33,6 +34,17 @@ import java.util.Map;
 @Slf4j
 @Component
 public class PageRenderer {
+
+    /**
+     * Extras key: a {@code Map<String, ViewOverride>} keyed by a module's view name, to show
+     * that module with another view and other data on this request only (PHP
+     * {@code replaceViewWith}). The loaded modules may be cached and shared, so they are
+     * never changed: the override is applied while rendering.
+     */
+    public static final String VIEW_OVERRIDES = "viewOverrides";
+
+    /** Another view, and the data it renders, for one module on one request. */
+    public record ViewOverride(String viewName, Object data) {}
 
     private final SpringTemplateEngine templateEngine;
     private final FrontendHelper helper;
@@ -45,14 +57,13 @@ public class PageRenderer {
         this.contextPath = org.hashtagcms.core.web.ContextPaths.normalize(contextPath);
     }
 
-    @Value("${htcms.fe.theme:modern}")
-    private String theme;
-
-    @Value("${htcms.fe.theme_assets:assets/fe/modern}")
-    private String themeAssets;
-
-    /** Where theme assets live under the site root: {@code <base>/<theme directory>}. An application that already publishes its assets elsewhere sets it. */
-    @Value("${htcms.fe.theme_assets_base:assets/fe}")
+    /**
+     * Where theme assets live under the site root: {@code <base>/<theme directory>} (PHP:
+     * {@code assets_path.base_path}). Which theme, and so which template and asset folder,
+     * always comes from the themes table: a page uses its category's theme, the 404 page its
+     * site's theme. An application that already publishes its assets elsewhere sets the base.
+     */
+    @Value("${htcms.fe.theme-assets-base:assets/fe}")
     private String themeAssetsBase = "assets/fe";
 
     @Value("${htcms.fe.lang:en}")
@@ -104,11 +115,14 @@ public class PageRenderer {
             return "<!doctype html><html><body><h1>No content</h1></body></html>";
         }
         ThemeData theme = meta.getTheme();
+        if (resolveThemeDir(theme) == null) {
+            log.warn("[frontend] theme '{}' has no directory set: set it in Themes", theme.getName());
+            return "<!doctype html><html><body style='font-family:sans-serif;padding:2rem'>"
+                    + "<h1>This page's theme has no directory</h1><p>Set the theme's directory in the admin (Themes).</p></body></html>";
+        }
 
-        // View + asset folders follow the CATEGORY's associated theme directory
-        // (Theme.directory), so different categories can render from different themes.
-        // The configured htcms.fe.theme / theme_assets are used only as a fallback
-        // when a theme has no directory set.
+        // View + asset folders follow the CATEGORY's theme directory (themes.directory), so
+        // categories of one site can render from different themes and asset folders.
         String themeAssetBase = resolveThemeAssets(theme);
         // Per-render helper so h.img()/h.asset() in module templates resolve against
         // the category theme's assets, and h.trans() resolves in the page's language.
@@ -168,13 +182,32 @@ public class PageRenderer {
         }
 
         // 3) Substitute asset-path placeholders; clear any unresolved CMS placeholders.
-        return doc.toString()
-                .replace("%{css_path}%", cssPath)
-                .replace("%{js_path}%", jsPath)
-                .replace("%{img_path}%", imgPath)
+        return replaceAssetPlaceholders(doc.toString(), assetBase, themedHelper.getVersion())
                 .replace(CSRF_PLACEHOLDER, escape(currentCsrfToken()))
                 .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
+    }
+
+    /**
+     * Fills the theme asset placeholders (the PHP names): {@code %{resource_path}%} is the theme's
+     * asset folder, {@code %{css_path}%}, {@code %{js_path}%} and {@code %{image_path}%} its
+     * {@code css}, {@code js} and {@code img} folders ({@code %{img_path}%} is an alias), and
+     * {@code %{version}%} the frontend asset version ({@code htcms.fe.version}). When no version is
+     * set, a {@code ?v=%{version}%} (or {@code &v=}, {@code version=}) query is dropped whole, so
+     * URLs stay clean.
+     */
+    static String replaceAssetPlaceholders(String html, String assetBase, String version) {
+        String v = version == null ? "" : version.trim();
+        if (v.isEmpty()) {
+            html = html.replaceAll("[?&](?:v|version)=%\\{version\\}%", "");
+        }
+        return html
+                .replace("%{resource_path}%", assetBase)
+                .replace("%{css_path}%", assetBase + "/css")
+                .replace("%{js_path}%", assetBase + "/js")
+                .replace("%{image_path}%", assetBase + "/img")
+                .replace("%{img_path}%", assetBase + "/img")
+                .replace("%{version}%", v);
     }
 
     private String renderHook(HookDataWithModule hook, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
@@ -191,6 +224,12 @@ public class PageRenderer {
 
     private String renderModule(ModuleData module, MetaData meta, Map<String, Object> ex, FrontendHelper themedHelper) {
         String viewName = module.getViewName();
+        Object moduleData = module.getData();
+        if (ex.get(VIEW_OVERRIDES) instanceof Map<?, ?> overrides && viewName != null
+                && overrides.get(viewName) instanceof ViewOverride o) {
+            viewName = o.viewName();
+            moduleData = o.data();
+        }
         // A single module must never break the whole page — any failure degrades to an
         // HTML comment (matches PHP's per-module isolation).
         try {
@@ -214,7 +253,7 @@ public class PageRenderer {
             }
             String template = "views/fe/" + resolveThemeDir(meta.getTheme()) + "/" + viewName;
             Context ctx = new Context(Locale.ENGLISH);
-            ctx.setVariable("data", module.getData());
+            ctx.setVariable("data", moduleData);
             ctx.setVariable("moduleProps", module.getModuleProps());
             ctx.setVariable("module", module);
             ctx.setVariable("site", meta.getSite());
@@ -292,24 +331,28 @@ public class PageRenderer {
     }
 
     /**
-     * The theme's own 404 page ({@code views/fe/<theme>/errors/404}), or {@code null} when the theme has none. Rendered with the same variables as a
-     * module ({@code h}, {@code auth}, the contributors' page variables) plus {@code category}, the address that was not found.
+     * The site theme's own 404 page ({@code views/fe/<directory>/errors/404}), or {@code null} when there is no
+     * theme directory or the theme has no such page. Rendered with the same variables as a module ({@code h},
+     * {@code auth}, the contributors' page variables) plus {@code category}, the address that was not found.
+     *
+     * @param themeDirectory the site's theme directory (themes.directory of the site's theme)
      */
-    public String renderNotFound(String category) {
-        if (templateEngine == null) {
+    public String renderNotFound(String category, String themeDirectory) {
+        if (templateEngine == null || themeDirectory == null || themeDirectory.isBlank()) {
             return null;
         }
+        String dir = themeDirectory.trim();
+        String assets = themeAssetsBase + "/" + dir;
         Context ctx = new Context(Locale.ENGLISH);
         ctx.setVariable("category", category);
-        ctx.setVariable("h", helper.withThemeAssets(themeAssets));
+        ctx.setVariable("h", helper.withThemeAssets(assets));
         ctx.setVariable("auth", currentAuth());
         for (PageModelContributor c : contributors) {
             c.forPage(null).forEach(ctx::setVariable);
         }
-        String template = "views/fe/" + theme + "/errors/404";
+        String template = "views/fe/" + dir + "/errors/404";
         try {
-            return templateEngine.process(template, ctx).replace("%{css_path}%", contextPath + "/" + themeAssets + "/css")
-                    .replace("%{js_path}%", contextPath + "/" + themeAssets + "/js").replace("%{img_path}%", contextPath + "/" + themeAssets + "/img");
+            return replaceAssetPlaceholders(templateEngine.process(template, ctx), contextPath + "/" + assets, helper.getVersion());
         } catch (TemplateInputException e) {
             if (isMissingTemplate(e, template)) {
                 return null;
@@ -332,23 +375,21 @@ public class PageRenderer {
     }
 
     /**
-     * View folder for the given theme: the category theme's {@code directory}
-     * (e.g. {@code modern}), falling back to the configured {@code htcms.fe.theme}
-     * when the theme has no directory set. Used as {@code views/fe/<dir>/<viewName>}.
+     * View folder for the given theme: its {@code directory} (e.g. {@code modern}), used as
+     * {@code views/fe/<dir>/<viewName>}; null when the theme has none.
      */
     String resolveThemeDir(ThemeData themeData) {
         String dir = themeData != null ? themeData.getDirectory() : null;
-        return (dir != null && !dir.isBlank()) ? dir : theme;
+        return (dir != null && !dir.isBlank()) ? dir.trim() : null;
     }
 
     /**
-     * Asset base for the given theme: {@code <htcms.fe.theme_assets_base>/<directory>} (default {@code assets/fe}) derived from the
-     * category theme, falling back to the configured {@code htcms.fe.theme_assets}
-     * when the theme has no directory set.
+     * Asset base for the given theme: {@code <htcms.fe.theme-assets-base>/<directory>}
+     * (default {@code assets/fe/<directory>}); null when the theme has no directory.
      */
     String resolveThemeAssets(ThemeData themeData) {
-        String dir = themeData != null ? themeData.getDirectory() : null;
-        return (dir != null && !dir.isBlank()) ? themeAssetsBase + "/" + dir : themeAssets;
+        String dir = resolveThemeDir(themeData);
+        return dir != null ? themeAssetsBase + "/" + dir : null;
     }
 
     /**

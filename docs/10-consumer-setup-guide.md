@@ -211,7 +211,7 @@ Log in with the admin you set in `cms:install`.
 - [ ] A managed MySQL/MariaDB (not in-memory); connection pool sized for your load.
 - [ ] Schema provisioned by `cms:install` (or Flyway with `baseline-on-migrate`), and a
       migration strategy for upgrades.
-- [ ] Redis configured if you enable caching (`cache.enabled=true`).
+- [ ] Redis only if you want a shared cache: set `htcms.redis.enabled=true` plus `spring.data.redis.*` (default is an in-memory cache).
 - [ ] Secrets (DB password, mail and storage credentials) supplied via environment, not properties files.
 - [ ] Your admin user's password set to a strong value (`cms:user-password`).
 

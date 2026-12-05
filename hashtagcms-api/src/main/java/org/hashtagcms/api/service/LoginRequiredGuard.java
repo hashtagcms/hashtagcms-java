@@ -17,7 +17,7 @@ import java.util.List;
 /**
  * Keeps login-required content out of public API responses.
  *
- * <p>A category with {@code required_login = 1}, or a module row that requires login, makes
+ * <p>A category with {@code required_login = 1}, or a page (the SEO module's row) that requires login, makes
  * {@code isLoginRequired} true. The frontend sends anonymous visitors to the login page, but
  * {@code /api/.../load-data} is public, so without this the same content was readable by
  * calling the API directly. For an anonymous caller the response keeps its flags and metadata

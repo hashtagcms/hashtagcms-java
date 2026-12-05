@@ -19,6 +19,12 @@ import java.util.concurrent.atomic.AtomicLong;
 public class LogShipper {
 
     static final String OWN_PACKAGE = LogShipper.class.getPackageName();
+
+    /**
+     * Logger name for messages that must stay in the local log and never be shipped, such
+     * as the installer's one-time code. Any logger under this name is skipped.
+     */
+    public static final String LOCAL_ONLY_LOGGER = "org.hashtagcms.localonly";
     private static final ThreadLocal<Boolean> SHIPPING = ThreadLocal.withInitial(() -> false);
 
     private final LogExportProperties props;
@@ -48,7 +54,7 @@ public class LogShipper {
     public void offer(String javaLevel, String message, String logger, String thread,
                       Map<String, ?> mdc, Throwable thrown, long timestampMillis) {
         if (!running || SHIPPING.get()) return;
-        if (logger != null && logger.startsWith(OWN_PACKAGE)) return;
+        if (logger != null && (logger.startsWith(OWN_PACKAGE) || logger.startsWith(LOCAL_ONLY_LOGGER))) return;
         try {
             String level = LogEntryNormalizer.psrLevel(javaLevel);
             if (!normalizer.accepts(level)) return;

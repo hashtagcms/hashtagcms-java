@@ -54,8 +54,6 @@ class PageRendererLayoutTest {
         ReflectionTestUtils.setField(helper, "contextPath", "");
         ReflectionTestUtils.setField(helper, "themeAssets", "assets/fe/layouttheme");
         renderer = new PageRenderer(engine, helper);
-        ReflectionTestUtils.setField(renderer, "theme", "layouttheme");
-        ReflectionTestUtils.setField(renderer, "themeAssets", "assets/fe/layouttheme");
         ReflectionTestUtils.setField(renderer, "contextPath", "");
         renderer.setContributors(List.of(MARK));
     }
@@ -129,7 +127,7 @@ class PageRendererLayoutTest {
 
     @Test
     void theNotFoundPageComesFromTheTheme() {
-        String html = renderer.renderNotFound("no-such");
+        String html = renderer.renderNotFound("no-such", "layouttheme");
 
         assertNotNull(html);
         assertEquals("<h1 class=\"nf\">Gone: no-such / from-contributor</h1>", html.trim());
@@ -137,9 +135,8 @@ class PageRendererLayoutTest {
 
     @Test
     void noNotFoundTemplateMeansNullSoTheControllerFallsBack() {
-        ReflectionTestUtils.setField(renderer, "theme", "plaintheme");
-
-        assertNull(renderer.renderNotFound("no-such"));
+        assertNull(renderer.renderNotFound("no-such", "plaintheme"));
+        assertNull(renderer.renderNotFound("no-such", null));
     }
 
     @Test

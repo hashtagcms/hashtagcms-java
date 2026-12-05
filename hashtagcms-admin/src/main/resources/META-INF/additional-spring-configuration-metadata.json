@@ -52,7 +52,7 @@
       "name": "htcms.admin.show_delete_popup",
       "type": "java.lang.Boolean",
       "description": "Whether to prompt confirmation dialog before deleting an entity in admin listing.",
-      "defaultValue": false
+      "defaultValue": true
     },
     {
       "name": "htcms.admin.show_download_button",

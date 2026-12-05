@@ -86,8 +86,8 @@ public class AdminProperties {
     /** Media base path (PHP: cmsInfo.media_path). */
     private String mediaPath = "/storage/media";
 
-    /** Show a confirm popup before delete (PHP: cmsInfo.show_delete_popup). */
-    private boolean showDeletePopup = false;
+    /** Show a confirm popup before delete (PHP: cmsInfo.show_delete_popup, default true). */
+    private boolean showDeletePopup = true;
 
     /** Show the download button on listings (PHP: cmsInfo.show_download_button). */
     private boolean showDownloadButton = true;

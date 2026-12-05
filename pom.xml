@@ -65,6 +65,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <disruptor.version>3.4.4</disruptor.version>
+        <db-scheduler.version>17.3.0</db-scheduler.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Repository coordinates for `mvn -Prelease deploy`; override in settings.xml / CI. -->
         <hashtagcms.releases.id>hashtagcms-releases</hashtagcms.releases.id>
@@ -75,6 +76,13 @@
 
     <dependencyManagement>
         <dependencies>
+
+            <!-- Durable background jobs (site clone, language copy). Apache 2.0. -->
+            <dependency>
+                <groupId>com.github.kagkarlsson</groupId>
+                <artifactId>db-scheduler</artifactId>
+                <version>${db-scheduler.version}</version>
+            </dependency>
 
             <!-- HashtagCMS modules (aligned to the reactor version) -->
             <dependency>

@@ -79,6 +79,7 @@ public class FestivalController extends BaseController<Festival, Long> {
                 }
             }
         }
+        clearSiteConfigCache(null);
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "indexUpdated", count, "affected", count));
     }
 

@@ -266,8 +266,8 @@
 </div>
 
 <th:block layout:fragment="scripts">
-    <script th:src="@{/assets/be/modern/js/vendors/tinymce/tinymce.min.js}"></script>
-    <script th:src="@{/assets/be/modern/js/editor.js}"></script>
+    <script th:src="${#adminAssets.asset('js/vendors/tinymce/tinymce.min.js')}"></script>
+    <script th:src="${#adminAssets.asset('js/editor.js')}"></script>
     <script th:inline="javascript">
         window.addEventListener("load", function () {
             try {

@@ -129,8 +129,8 @@ public class LoadDataService {
         final MetaData meta = buildMetaData(siteData, categoryData, langData, platformData, themeData, siteProps);
 
         // Module flags (PHP ModuleLoader/DataLoader): mandatory modules decide whether the
-        // content was found, the first SEO module with data drives the head/meta, and a
-        // module row with required_login=1 makes the page login-only.
+        // content was found, the first SEO module with data drives the head/meta, and its
+        // row's required_login=1 (or the category's) makes the page login-only.
         final List<ModuleData> modules = ModuleFlags.modules(themeData);
         final Map<String, Object> seoRow = ModuleFlags.seoRow(modules);
         meta.setPage(ModuleFlags.pageInfo(seoRow));

@@ -118,6 +118,31 @@ the web login verifies against. There is no PHP equivalent (Laravel uses `tinker
 
 ---
 
+#### cms:version-bump
+
+PHP: `cms:version-bump`. Bump the asset versions added to CSS, JS and image URLs as `?v=`, so
+browsers and CDNs fetch the new files after a release. The values go into `.env`, which the
+`./cms` launcher loads; the app reads them at start-up, so restart it afterwards (`./cms restart`).
+
+| Key | Used by |
+|---|---|
+| `FE_RESOURCE_VERSION` (`htcms.fe.version`) | `%{version}%`, `h.css()`, `h.js()`, `h.image()`, `h.asset()` |
+| `BE_RESOURCE_VERSION` (`htcms.admin.version`) | `#adminAssets.asset()` in admin templates |
+
+**Usage**:
+```bash
+./htcms cms:version-bump              # both, set to the current date and time (ddMMyyyyHHmm)
+./htcms cms:version-bump --fe         # only the frontend
+./htcms cms:version-bump --be         # only the admin panel
+./htcms cms:version-bump --set 3.1.2  # a value of your own
+./htcms cms:version-bump --show       # print the current values, change nothing
+./htcms cms:version-bump --env-file /srv/htcms/.env
+```
+
+Like every `./htcms` command it starts the app in CLI mode, so the database settings must be set.
+
+---
+
 ## Code Generation
 
 ### cms:module _(Full Scaffold)_

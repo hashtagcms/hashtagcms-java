@@ -141,7 +141,7 @@ public class AddEditOperations<T, ID> {
                 } else {
                     newStatus = (currentVal == 0) ? (byte) 1 : (byte) 0;
                 }
-                f.set(entity, newStatus);
+                f.set(entity, asFieldType(f.getType(), newStatus));
                 genericUpdateRepository.saveEntity(entity);
                 if (auditLogger != null) {
                     auditLogger.log("publish", info.moduleName(),
@@ -154,6 +154,15 @@ public class AddEditOperations<T, ID> {
         }
 
         return ResponseEntity.ok(Map.of("id", id, "status", newStatus));
+    }
+
+    /** The publish flag as the field declares it: Byte on most entities, Integer/Short/Boolean on some. */
+    static Object asFieldType(Class<?> type, byte value) {
+        if (type == Integer.class || type == int.class) return (int) value;
+        if (type == Short.class || type == short.class) return (short) value;
+        if (type == Long.class || type == long.class) return (long) value;
+        if (type == Boolean.class || type == boolean.class) return value != 0;
+        return value;
     }
 
     /**

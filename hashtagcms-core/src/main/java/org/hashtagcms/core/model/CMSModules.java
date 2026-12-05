@@ -26,4 +26,8 @@ public class CMSModules extends CrudTimeProp implements Serializable {
     private String listViewName;
     private String editViewName;
     private Long position;
+
+    /** Package the module belongs to, e.g. {@code hashtagcms-pro} (PHP {@code cms_modules.package}). */
+    @Column(name = "package")
+    private String packageName;
 }

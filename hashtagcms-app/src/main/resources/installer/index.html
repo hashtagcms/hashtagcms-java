@@ -103,7 +103,7 @@
           <div class="field"><label for="site_name">Site name</label><input id="site_name" name="site_name" placeholder="e.g. AwesomeSite" maxlength="100" required><div class="err" data-for="site_name"></div></div>
           <div class="field"><label for="site_domain">Site domain</label><input id="site_domain" name="site_domain" placeholder="e.g. https://www.awesomesite.com" maxlength="255" required><div class="err" data-for="site_domain"></div></div>
           <div class="field"><label for="site_context">Site context</label><input id="site_context" name="site_context" maxlength="40" required>
-            <div class="note"><strong>Note:</strong> the site is found by this context. If you change it, set <code>htcms.fe.site</code> in <code>config/hashtagcms.properties</code> (or the <code>HTCMS_FE_SITE</code> environment variable) to the same value and restart.</div>
+            <div class="note"><strong>Note:</strong> website pages find the site by its domain, but API calls and apps use this context. If you change it, set <code>htcms.fe.site</code> in <code>config/hashtagcms.properties</code> (or <code>HTCMS_FE_SITE</code>) to the same value and restart, and give API clients the new context.</div>
             <div class="err" data-for="site_context"></div></div>
         </div>
         <div id="step2" hidden>
@@ -292,7 +292,8 @@
       if (r.contextChanged) {
         $('ctxWarn').innerHTML = 'You changed the site context. Set <code>htcms.fe.site=' +
           r.siteContext.replace(/[<>&"]/g, '') + '</code> in <code>config/hashtagcms.properties</code> ' +
-          '(or <code>HTCMS_FE_SITE</code>) and restart, so the website and the API use the new context.';
+          '(or <code>HTCMS_FE_SITE</code>) and restart. Website pages find the site by its domain and keep working; ' +
+          'API calls (contact, subscribe, load-data) and apps that use the old context will not, until you do.';
         $('ctxWarn').hidden = false;
       }
     }).catch(function (e) {

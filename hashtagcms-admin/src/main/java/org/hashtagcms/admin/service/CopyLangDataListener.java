@@ -1,37 +1,29 @@
 package org.hashtagcms.admin.service;
 
-import lombok.extern.slf4j.Slf4j;
+import org.hashtagcms.admin.jobs.BackgroundJobs;
+import org.hashtagcms.admin.jobs.LangCopyJobHandler;
 import org.hashtagcms.core.event.lang.CopyLangDataEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
-import java.util.Map;
-
 /**
- * Background handler for {@link CopyLangDataEvent} — the Java counterpart of the PHP
- * queued {@code ProcessLangCopy} listener. Runs on the small {@code langCopyExecutor}
- * pool so the admin request returns immediately.
+ * Handles {@link CopyLangDataEvent} — the Java counterpart of the PHP queued
+ * {@code ProcessLangCopy} listener — by queuing a durable {@code lang-copy} background
+ * job (see {@link BackgroundJobs}). The copy itself runs on whichever server claims it,
+ * survives restarts, and resumes from the last table it finished.
  */
-@Slf4j
 @Component
 public class CopyLangDataListener {
 
-    private final LangDataCopier copier;
+    private final BackgroundJobs jobs;
 
-    public CopyLangDataListener(LangDataCopier copier) {
-        this.copier = copier;
+    public CopyLangDataListener(BackgroundJobs jobs) {
+        this.jobs = jobs;
     }
 
-    @Async("langCopyExecutor")
     @EventListener
     public void onCopyLangData(CopyLangDataEvent event) {
-        try {
-            List<Map<String, Object>> results = copier.copyLangData(event.sourceLangId(), event.targetLangId(), event.tables());
-            log.info("Language copy {} -> {} finished: {}", event.sourceLangId(), event.targetLangId(), results);
-        } catch (Exception e) {
-            log.error("Language copy {} -> {} failed: {}", event.sourceLangId(), event.targetLangId(), e.getMessage(), e);
-        }
+        jobs.enqueue(LangCopyJobHandler.TYPE, event.jobId(),
+                LangCopyJobHandler.payload(event.sourceLangId(), event.targetLangId(), event.tables()), null);
     }
 }

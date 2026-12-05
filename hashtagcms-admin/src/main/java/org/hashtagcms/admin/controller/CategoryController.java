@@ -222,7 +222,8 @@ public class CategoryController extends BaseController<Category, Long> {
                 }
             }
         }
-        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", count > 0 || count == 0, "affected", count));
+        clearSiteConfigCache(siteId);
+        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "affected", count));
     }
 
     @PostMapping("/deleteCategory")
@@ -293,6 +294,15 @@ public class CategoryController extends BaseController<Category, Long> {
         return org.springframework.http.ResponseEntity.ok(result);
     }
 
+    /**
+     * The {@code category_site} columns the category settings screen may change. Column names
+     * come from the request, so only these are ever written; anything else is ignored.
+     */
+    static final java.util.Set<String> CATEGORY_SITE_COLUMNS = java.util.Set.of(
+            "theme_id", "icon", "icon_css", "header_content", "footer_content",
+            "exclude_in_listing", "position", "cache_category");
+
+    /** PHP {@code updateThemeAndEtc}: the site is always the admin's active site, never the request's. */
     @PostMapping("/updateThemeAndEtc")
     @org.springframework.web.bind.annotation.ResponseBody
     public org.springframework.http.ResponseEntity<?> updateThemeAndEtc(@org.springframework.web.bind.annotation.RequestBody Map<String, Object> payload) {
@@ -300,41 +310,45 @@ public class CategoryController extends BaseController<Category, Long> {
         Map<?, ?> where = payload.get("where") instanceof Map<?, ?> ? (Map<?, ?>) payload.get("where") : Map.of();
 
         Object catId = where.get("category_id");
-        Object siteId = where.get("site_id");
         Object platformId = where.get("platform_id");
+        Long siteId = viewRenderer.getActiveAdminSiteId();
 
-        if (catId != null && siteId != null) {
-            StringBuilder sql = new StringBuilder("UPDATE category_site SET updated_at = NOW()");
-            List<Object> params = new java.util.ArrayList<>();
-            for (var entry : data.entrySet()) {
-                sql.append(", ").append(entry.getKey()).append(" = ?");
-                params.add(entry.getValue());
+        StringBuilder sql = new StringBuilder("UPDATE category_site SET updated_at = NOW()");
+        List<Object> params = new java.util.ArrayList<>();
+        for (var entry : data.entrySet()) {
+            String column = String.valueOf(entry.getKey());
+            if (!CATEGORY_SITE_COLUMNS.contains(column)) {
+                continue; // never put an unknown name into the SQL
             }
-            sql.append(" WHERE category_id = ? AND site_id = ?");
-            params.add(catId);
-            params.add(siteId);
-            if (platformId != null) {
-                sql.append(" AND platform_id = ?");
-                params.add(platformId);
-            }
-            jdbcTemplate.update(sql.toString(), params.toArray());
+            sql.append(", ").append(column).append(" = ?");
+            params.add(entry.getValue());
         }
-        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true));
+        if (catId == null || params.isEmpty()) {
+            return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", false));
+        }
+        sql.append(" WHERE category_id = ? AND site_id = ?");
+        params.add(catId);
+        params.add(siteId);
+        if (platformId != null) {
+            sql.append(" AND platform_id = ?");
+            params.add(platformId);
+        }
+        int updated = jdbcTemplate.update(sql.toString(), params.toArray());
+        clearSiteConfigCache(siteId);
+        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", updated > 0));
     }
 
     @PostMapping("/updateThemeForAllCategories")
     @org.springframework.web.bind.annotation.ResponseBody
     public org.springframework.http.ResponseEntity<?> updateThemeForAllCategories(@org.springframework.web.bind.annotation.RequestBody Map<String, Object> payload) {
         Map<?, ?> data = payload.get("data") instanceof Map<?, ?> ? (Map<?, ?>) payload.get("data") : Map.of();
-        Map<?, ?> where = payload.get("where") instanceof Map<?, ?> ? (Map<?, ?>) payload.get("where") : Map.of();
-
         Object themeId = data.get("theme_id");
-        Object siteId = where.get("site_id");
-
-        if (themeId != null && siteId != null) {
+        Long siteId = viewRenderer.getActiveAdminSiteId();
+        if (themeId != null) {
             jdbcTemplate.update("UPDATE category_site SET theme_id = ?, updated_at = NOW() WHERE site_id = ?", themeId, siteId);
+            clearSiteConfigCache(siteId);
         }
-        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true));
+        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", themeId != null));
     }
 
     @PostMapping("/save")

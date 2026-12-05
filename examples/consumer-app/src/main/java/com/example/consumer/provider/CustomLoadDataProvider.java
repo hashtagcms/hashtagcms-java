@@ -38,7 +38,9 @@ public class CustomLoadDataProvider implements LoadDataProvider {
                 .title("Consumer Custom Page")
                 .name(request.getCategory())
                 .build();
+        // Like a themes row: the directory picks views/fe/<directory>/ and assets/fe/<directory>/.
         ThemeData theme = ThemeData.builder()
+                .directory("modern")
                 .skeleton("<div class=\"consumer-custom-content\">Rendered by CustomLoadDataProvider for site: "
                         + request.getSite() + "</div>")
                 .headerContent("")

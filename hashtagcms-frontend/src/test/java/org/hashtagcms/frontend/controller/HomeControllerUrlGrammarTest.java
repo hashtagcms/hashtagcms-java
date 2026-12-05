@@ -140,7 +140,7 @@ class HomeControllerUrlGrammarTest {
         ContentResponse resp = ContentResponse.builder().metaData(MetaData.builder().category(cat).build())
                 .isContentFound(false).build();
         when(loadDataProvider.loadData(any(), any(), any(), anyBoolean())).thenReturn(resp);
-        when(pageRenderer.renderNotFound(any())).thenReturn("THEMED 404");
+        when(pageRenderer.renderNotFound(any(), any())).thenReturn("THEMED 404");
 
         var result = controller.path("blog", "missing-post", null, new MockHttpServletRequest("GET", "/blog/missing-post"));
         assertThat(result.getStatusCode().value()).isEqualTo(404);

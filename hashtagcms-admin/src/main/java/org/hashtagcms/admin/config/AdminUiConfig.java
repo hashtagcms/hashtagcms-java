@@ -47,6 +47,38 @@ public class AdminUiConfig {
     public boolean isShowDownloadButton() { return admin.isShowDownloadButton(); }
     public String getCommonViewPath()   { return admin.getCommonViewPath(); }
 
+    /**
+     * Admin theme asset folder URL: {@code <app url or context path>/<theme assets>}, e.g.
+     * {@code /hashtag-cms/assets/be/modern}. Follows {@code htcms.admin.theme-folder}, never hardcoded.
+     */
+    public String getAssetBase() {
+        String appUrl = admin.getAppUrl();
+        String root = (appUrl != null && !appUrl.isBlank()) ? stripTrailingSlash(appUrl.trim()) : contextPath;
+        String assets = admin.getThemeAssets();
+        assets = assets.startsWith("/") ? assets.substring(1) : assets;
+        return root + "/" + stripTrailingSlash(assets);
+    }
+
+    /**
+     * Admin asset URL with the version (PHP {@code htcms_admin_asset}): {@code asset('css/app.css')}
+     * gives {@code <asset base>/css/app.css?v=<htcms.admin.version>}; nothing is added when the
+     * version is blank, and {@code &v=} is used when the URL already has a query.
+     * In templates: {@code th:href="${#adminAssets.asset('css/app.css')}"}.
+     */
+    public String asset(String url) {
+        String rel = url == null ? "" : (url.startsWith("/") ? url.substring(1) : url);
+        String full = getAssetBase() + "/" + rel;
+        String version = admin.getVersion();
+        if (version == null || version.isBlank()) {
+            return full;
+        }
+        return full + (full.contains("?") ? "&" : "?") + "v=" + version.trim();
+    }
+
+    private static String stripTrailingSlash(String s) {
+        return s.endsWith("/") ? s.substring(0, s.length() - 1) : s;
+    }
+
     public Map<String, Object> getFullAdminConfig() {
         Map<String, Object> cfg = new LinkedHashMap<>();
         cfg.put("app_url",              admin.getAppUrl());

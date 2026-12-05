@@ -39,12 +39,24 @@ class ModuleFlagsTest {
         CategoryData open = CategoryData.builder().requiredLogin((byte) 0).build();
         CategoryData locked = CategoryData.builder().requiredLogin((byte) 1).build();
         List<ModuleData> plain = List.of(module(List.of(Map.of("id", 1)), 0, 0, 1));
-        List<ModuleData> loginRow = List.of(module(List.of(Map.of("required_login", 1)), 0, 0, 1));
+        List<ModuleData> loginPage = List.of(module(List.of(Map.of("required_login", 1)), 0, 1, 1));
 
         assertFalse(ModuleFlags.loginRequired(open, plain));
         assertTrue(ModuleFlags.loginRequired(locked, plain));
-        assertTrue(ModuleFlags.loginRequired(open, loginRow));
-        assertTrue(ModuleFlags.loginRequired(open, List.of(module(Map.of("requiredLogin", "1"), 0, 0, 1))));
+        assertTrue(ModuleFlags.loginRequired(open, loginPage));
+        assertTrue(ModuleFlags.loginRequired(open, List.of(module(Map.of("requiredLogin", "1"), 0, 1, 1))));
+    }
+
+    @Test
+    void aMembersOnlyRowInAListModuleDoesNotLockAPublicPage() {
+        CategoryData open = CategoryData.builder().requiredLogin((byte) 0).build();
+        ModuleData latestPosts = module(List.of(Map.of("id", 9, "required_login", 1)), 0, 0, 1);
+        ModuleData publicStory = module(List.of(Map.of("id", 1, "required_login", 0)), 0, 1, 2);
+        ModuleData secretStory = module(List.of(Map.of("id", 9, "required_login", 1)), 0, 1, 2);
+
+        assertFalse(ModuleFlags.loginRequired(open, List.of(latestPosts, publicStory)));
+        assertFalse(ModuleFlags.loginRequired(open, List.of(latestPosts)), "no SEO module: only the category decides");
+        assertTrue(ModuleFlags.loginRequired(open, List.of(latestPosts, secretStory)));
     }
 
     @Test

@@ -49,7 +49,7 @@ public class Microsite extends CrudTimeProp implements Serializable {
     private String metaDescription;
 
     @Column(name = "meta_robots", columnDefinition = "text")
-    private String metaRobRobots;
+    private String metaRobots;
 
     private String channel;
 

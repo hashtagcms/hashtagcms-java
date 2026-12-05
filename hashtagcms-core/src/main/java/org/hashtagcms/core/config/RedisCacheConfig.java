@@ -21,6 +21,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @Configuration
 @ConditionalOnProperty(name = "disable.default.cache.config", havingValue = "false", matchIfMissing = true)
 @ConditionalOnProperty(name = "cache.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "spring.cache.type", havingValue = "redis", matchIfMissing = true)
 class EnabledCacheConfig {
 
     @Bean

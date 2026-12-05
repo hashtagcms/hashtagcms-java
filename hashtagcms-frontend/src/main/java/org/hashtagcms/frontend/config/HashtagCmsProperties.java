@@ -19,11 +19,14 @@ public class HashtagCmsProperties {
     /** Public site name (PHP: info.site_name). */
     private String siteName = "Hashtag CMS";
 
-    /** Active frontend theme id (e.g. {@code modern}). */
-    private String theme = "modern";
+    /**
+     * Base folder of every theme's assets (PHP: info.assets_path.base_path); a theme's own folder
+     * is {@code <base>/<themes.directory>}. Which theme a page uses comes from the themes table.
+     */
+    private String themeAssetsBase = "assets/fe";
 
-    /** Frontend theme asset base (PHP: info.assets_path). */
-    private String themeAssets = "assets/fe/modern";
+    /** Frontend asset cache-buster (PHP: {@code FE_RESOURCE_VERSION}), added as {@code ?v=}; blank adds nothing. */
+    private String version = "";
 
     /** Default site context (site UUID) used when the host maps to no site. */
     private String site = "";

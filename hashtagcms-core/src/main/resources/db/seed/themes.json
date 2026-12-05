@@ -7,8 +7,8 @@
   "body_class" : "app-default",
   "img_preview" : null,
   "skeleton" : "<div id=\"app\" >\n<div>\n        %{cms.hook.HOOK_HEADER}%\n</div>\n<main class=\"modern-theme\">\n    <div class=\"content-wrapper oh\">\n        %{cms.hook.HOOK_ONE_COLUMN}%\n    </div>\n</main>\n<div class=\"footer clearfix\">\n        %{cms.hook.HOOK_FOOTER}%\n</div>\n\n</div>",
-  "header_content" : "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=9; IE=8; IE=7; IE=EDGE; chrome=1\"/>\n\n<link rel=\"stylesheet\" href=\"%{css_path}%/app.css\" />",
-  "footer_content" : "<script src=\"%{js_path}%/app.js\"></script>",
+  "header_content" : "<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\" />\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n<meta http-equiv=\"X-UA-Compatible\" content=\"IE=9; IE=8; IE=7; IE=EDGE; chrome=1\"/>\n\n<link rel=\"stylesheet\" href=\"%{css_path}%/app.css?v=%{version}%\" />",
+  "footer_content" : "<script src=\"%{js_path}%/app.js?v=%{version}%\"></script>",
   "created_at" : "2026-09-05 10:17:26",
   "updated_at" : "2026-09-05 10:17:26",
   "deleted_at" : null

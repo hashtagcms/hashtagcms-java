@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-/* Integration-level scanning for Tailwind v4 (Java / Thymeleaf) */
-@source "../../../**/*.js";
-@source "../../../../templates/**/*.html";
+/* The build scans this theme's own templates (templates/views/fe/<theme folder>/) for
+   Tailwind classes; this adds the theme's own scripts. */
+@source "../js/**/*.js";
 
 @theme {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;

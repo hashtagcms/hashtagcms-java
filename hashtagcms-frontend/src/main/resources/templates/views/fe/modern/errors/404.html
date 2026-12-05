@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Page not found</title>
+    <link rel="stylesheet" href="%{css_path}%/app.css?v=%{version}%" />
+</head>
+<body style="padding-top:0">
+    <main class="min-h-screen flex flex-col items-center justify-center text-center bg-slate-50 px-6 py-24">
+        <p class="text-xs font-semibold uppercase tracking-widest text-blue-600">404</p>
+        <h1 class="mt-4 text-5xl font-bold text-slate-900">Page not found</h1>
+        <p class="mt-6 max-w-xl mx-auto text-slate-500">
+            Nothing lives at <code th:text="${category}">this address</code>. It may have moved, or the link may be wrong.
+        </p>
+        <a class="mt-8 inline-flex items-center gap-3 rounded-lg bg-slate-900 px-6 py-3 text-sm font-medium text-white"
+           th:href="${h != null ? h.path('/') : '/'}" href="/">Back to the home page</a>
+    </main>
+</body>
+</html>

@@ -1,9 +1,5 @@
 package org.hashtagcms.admin.service;
 
-import org.hashtagcms.core.event.siteclone.SiteCloningCompletedEvent;
-import org.hashtagcms.core.event.siteclone.SiteCloningFailedEvent;
-import org.hashtagcms.core.event.siteclone.SiteCloningProgressEvent;
-import org.hashtagcms.core.event.siteclone.SiteCloningStartedEvent;
 import org.hashtagcms.core.model.Category;
 import org.hashtagcms.core.model.Module;
 import org.hashtagcms.core.model.Site;
@@ -11,9 +7,7 @@ import org.hashtagcms.core.model.Theme;
 import org.hashtagcms.core.repo.jparepos.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,9 +23,9 @@ import java.util.*;
 @Slf4j
 public class SiteClonerService {
 
-    private static final int TOTAL_STEPS = 4;
-
     @Autowired private SiteRepository siteRepository;
+    /** PHP: {@code clearConfigCache($targetSiteId)} once a clone finishes. */
+    @Autowired(required = false) private org.hashtagcms.core.cache.SiteConfigCacheEvictor siteConfigCacheEvictor;
     @Autowired private PlatformRepository platformRepository;
     @Autowired private HookRepository hookRepository;
     @Autowired private LangRepository langRepository;
@@ -42,91 +36,23 @@ public class SiteClonerService {
     @Autowired private ThemeRepository themeRepository;
     @Autowired private ModuleRepository moduleRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
-    @Autowired private ApplicationEventPublisher eventPublisher;
 
-    /** PHP {@code CloneSiteJob::$tries}: attempts before a background clone is marked failed. */
-    @org.springframework.beans.factory.annotation.Value("${cms.site-cloner.tries:3}")
-    private int tries = 3;
-
-    /** PHP {@code CloneSiteJob::$timeout}: seconds a background clone may run, across attempts. */
-    @org.springframework.beans.factory.annotation.Value("${cms.site-cloner.timeout-seconds:3600}")
-    private long timeoutSeconds = 3600;
-
-    /** Pause before retry n is {@code n * retryDelayMillis}. */
-    @org.springframework.beans.factory.annotation.Value("${cms.site-cloner.retry-delay-millis:5000}")
-    private long retryDelayMillis = 5000;
+    /** Number of steps a clone reports (pivots, settings, site defaults, modules by category). */
+    public static final int TOTAL_STEPS = 4;
 
     public List<Map<String, Object>> cloneSite(Long sourceSiteId, Long targetSiteId, Long userId) {
-        return doClone(sourceSiteId, targetSiteId, userId, (step, index, message) -> { });
+        return cloneSite(sourceSiteId, targetSiteId, userId, 0, new ArrayList<>(), (step, index, message, results) -> { });
     }
 
     /**
-     * Background counterpart of {@link #cloneSite}, run on the {@code siteClonerExecutor}
-     * (see {@code AdminAutoConfiguration}) and reported via the {@code SiteCloning*}
-     * events — the Java equivalent of PHP's queued {@code CloneSiteJob} plus its
-     * {@code SiteCloningStarted/Progress/Completed/Failed} events. Fire-and-forget: the
-     * caller gets the job's progress from {@link SiteCloneJobRegistry}, polled by
-     * {@code jobId}, not from this method's (non-existent, for a {@code void} {@code
-     * @Async} method) return value.
+     * Clones from step {@code completedSteps + 1} on, adding to {@code results}, and calls
+     * {@code progress} after each step. Used by the background clone job
+     * ({@code SiteCloneJobHandler}) to resume where an earlier attempt stopped. Every step
+     * only adds what the target is missing, so running one again is harmless.
      */
-    @Async("siteClonerExecutor")
-    public void cloneSiteAsync(Long sourceSiteId, Long targetSiteId, Long userId, String jobId) {
-        eventPublisher.publishEvent(new SiteCloningStartedEvent(jobId, sourceSiteId, targetSiteId, userId));
-        int maxTries = Math.max(1, tries);
-        long deadline = System.currentTimeMillis() + Math.max(1, timeoutSeconds) * 1000L;
-        Exception last = null;
-        for (int attempt = 1; attempt <= maxTries; attempt++) {
-            try {
-                List<Map<String, Object>> results = doClone(sourceSiteId, targetSiteId, userId,
-                        (step, index, message) -> {
-                            if (System.currentTimeMillis() > deadline) {
-                                throw new CloneTimeoutException("Site clone exceeded " + timeoutSeconds + "s");
-                            }
-                            eventPublisher.publishEvent(
-                                    new SiteCloningProgressEvent(jobId, step, index, TOTAL_STEPS, message));
-                        });
-                eventPublisher.publishEvent(new SiteCloningCompletedEvent(jobId, sourceSiteId, targetSiteId, results));
-                return;
-            } catch (IllegalArgumentException | CloneTimeoutException e) {
-                // Bad input or out of time: retrying cannot help.
-                last = e;
-                break;
-            } catch (Exception e) {
-                last = e;
-                log.warn("Async site clone attempt {}/{} failed (job {}): {}", attempt, maxTries, jobId, e.getMessage());
-                if (attempt < maxTries && !sleepBeforeRetry(attempt, deadline)) break;
-            }
-        }
-        log.error("Async site clone failed (job {}): {}", jobId, last != null ? last.getMessage() : "unknown", last);
-        eventPublisher.publishEvent(new SiteCloningFailedEvent(jobId, sourceSiteId, targetSiteId,
-                last != null ? last.getMessage() : "Site clone failed"));
-    }
-
-    /** Waits before the next attempt; false when that would pass the deadline or the thread is interrupted. */
-    private boolean sleepBeforeRetry(int attempt, long deadline) {
-        long delay = Math.max(0, retryDelayMillis) * attempt;
-        if (System.currentTimeMillis() + delay > deadline) return false;
-        try {
-            Thread.sleep(delay);
-            return true;
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
-    }
-
-    /** Raised from the progress callback when a background clone passes its timeout. */
-    static final class CloneTimeoutException extends RuntimeException {
-        CloneTimeoutException(String message) { super(message); }
-    }
-
-    @FunctionalInterface
-    private interface ProgressCallback {
-        /** @param index 1-based index of the step just completed */
-        void onStep(String step, int index, String message);
-    }
-
-    private List<Map<String, Object>> doClone(Long sourceSiteId, Long targetSiteId, Long userId, ProgressCallback progress) {
+    public List<Map<String, Object>> cloneSite(Long sourceSiteId, Long targetSiteId, Long userId,
+                                               int completedSteps, List<Map<String, Object>> results,
+                                               ProgressCallback progress) {
         if (sourceSiteId == null || targetSiteId == null) {
             throw new IllegalArgumentException("Source and target site IDs must be provided");
         }
@@ -139,25 +65,35 @@ public class SiteClonerService {
         Site targetSite = siteRepository.findById(targetSiteId)
                 .orElseThrow(() -> new IllegalArgumentException("Target site not found: " + targetSiteId));
 
-        List<Map<String, Object>> results = new ArrayList<>();
-
-        // Step 1: Attach pivot relations
-        attachPivotRelations(targetSiteId, results);
-        progress.onStep("attach_pivot_relations", 1, "Attached pivot relations (platforms, hooks, languages, zones, countries, currencies)");
-
-        // Step 2: Copy settings
-        copySettings(sourceSiteId, targetSiteId, results);
-        progress.onStep("copy_settings", 2, "Copied modules, themes, categories, site/module properties");
-
-        // Step 3: Update target site defaults
-        updateTargetSiteDefaults(sourceSite, targetSite, results);
-        progress.onStep("update_target_site_defaults", 3, "Updated target site defaults");
-
-        // Step 4: Copy modules by category
-        copyModulesByCategory(sourceSiteId, targetSiteId, userId != null ? userId : 1L, results);
-        progress.onStep("copy_modules_by_category", 4, "Copied modules by category");
-
+        if (completedSteps < 1) {
+            attachPivotRelations(targetSiteId, results);
+            progress.onStep("attach_pivot_relations", 1, "Attached pivot relations (platforms, hooks, languages, zones, countries, currencies)", results);
+        }
+        if (completedSteps < 2) {
+            copySettings(sourceSiteId, targetSiteId, results);
+            progress.onStep("copy_settings", 2, "Copied modules, themes, categories, site/module properties", results);
+        }
+        if (completedSteps < 3) {
+            updateTargetSiteDefaults(sourceSite, targetSite, results);
+            progress.onStep("update_target_site_defaults", 3, "Updated target site defaults", results);
+        }
+        if (completedSteps < 4) {
+            copyModulesByCategory(sourceSiteId, targetSiteId, userId != null ? userId : 1L, results);
+            progress.onStep("copy_modules_by_category", 4, "Copied modules by category", results);
+        }
+        if (siteConfigCacheEvictor != null) {
+            siteConfigCacheEvictor.clearConfigCache(targetSiteId);
+        }
         return results;
+    }
+
+    @FunctionalInterface
+    public interface ProgressCallback {
+        /**
+         * @param index   1-based index of the step just completed
+         * @param results every result so far
+         */
+        void onStep(String step, int index, String message, List<Map<String, Object>> results);
     }
 
     /**

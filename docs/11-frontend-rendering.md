@@ -75,7 +75,7 @@ per-render helper to the `lang/platform` prefix (from the resolved page `meta`) 
 `FrontendHelper.withUrlPrefix(...)`. Admin links use **`h.adminPath('dashboard')`** (PHP
 `htcms_admin_path`) instead — always context-relative to the admin base path
 (`cms.admin.prefix`, default `/admin`) and **never** language-prefixed, since the admin app
-owns its own `/admin/**` routes. Static assets (`h.img` / `h.asset`) are never prefixed.
+owns its own `/admin/**` routes. Static assets (`h.css`, `h.js`, `h.image`, `h.img`, `h.asset`) are never prefixed.
 
 **Server-issued redirects keep the prefix too.** So that a localized flow never drops back to
 the default language, the auth redirects reuse
@@ -162,19 +162,54 @@ assembles the document:
 3. **Head & footer** — wrap with the theme's `headerContent` / `footerContent`; set
    `<title>` (category meta-title → title → site name) and SEO `<meta>` (description,
    keywords) from the category; apply the theme `bodyClass`.
-4. **Asset placeholders** — substitute `%{css_path}%`, `%{js_path}%`, `%{img_path}%` with
-   the category theme's asset base (`assets/fe/<theme.directory>`); strip any leftover
+4. **Asset placeholders** — substitute the asset placeholders below with the category
+   theme's asset folder (`assets/fe/<theme.directory>`); strip any leftover
    `%{cms.hook.*}%` / `%{cms.data*}%` markers.
 
-Per-category theming: view folder and assets follow the category theme's `directory`
-(`views/fe/<dir>/…`, `assets/fe/<dir>/…`), falling back to `htcms.fe.theme` /
-`htcms.fe.theme_assets`. Different categories can therefore render from different themes.
+### Asset placeholders and versions
+Theme head, footer and skeleton content (and a theme's `_layout_` and `errors/404` templates)
+can use these placeholders, the same names as PHP:
+
+| Placeholder | Becomes |
+|---|---|
+| `%{resource_path}%` | `<context>/assets/fe/<directory>` |
+| `%{css_path}%` | `…/css` |
+| `%{js_path}%` | `…/js` |
+| `%{image_path}%` | `…/img` (`%{img_path}%` also works) |
+| `%{version}%` | the frontend asset version, `htcms.fe.version` |
+
+Write a versioned asset as `<link rel="stylesheet" href="%{css_path}%/app.css?v=%{version}%" />`.
+When no version is set, the whole `?v=%{version}%` (or `&v=`, `version=`) is dropped, so the
+URL stays clean. Change `htcms.fe.version` (env `FE_RESOURCE_VERSION`) on each release to make
+browsers fetch fresh files: `./htcms cms:version-bump` does it for you.
+
+In Thymeleaf templates use the helpers; each adds `?v=<version>` (or `&v=` when the URL
+already has a query), and nothing when no version is set:
+
+| Helper | PHP | Result |
+|---|---|---|
+| `h.css('app.css')` | `htcms_get_css_resource` | `…/css/app.css?v=…` |
+| `h.js('app.js')` | `htcms_get_js_resource` | `…/js/app.js?v=…` |
+| `h.image('logo.png')` / `h.img(...)` | `htcms_get_image_resource` | `…/img/logo.png?v=…` |
+| `h.asset('fonts/a.woff2')` | — | `…/fonts/a.woff2?v=…` |
+
+Admin templates use `${#adminAssets.asset('css/app.css')}` (PHP `htcms_admin_asset`): the
+admin theme folder (`htcms.admin.theme-folder`) plus `?v=<htcms.admin.version>` (env
+`BE_RESOURCE_VERSION`).
+
+Themes come from the `themes` table, never from properties. A page uses its category's
+theme: templates from `views/fe/<directory>/…` and assets from `assets/fe/<directory>/…`.
+A site can have many themes, so different categories can render from different templates
+and asset folders. The 404 page uses the site's own theme (`sites.theme_id`). Only the base
+folder of all theme assets is a property (`htcms.fe.theme-assets-base`, default `assets/fe`,
+like PHP's `assets_path.base_path`). A theme with no `directory` set renders a short message
+asking for one.
 
 ### Variables available to every module template
 Each module view is a Thymeleaf template rendered with:
 `data` (module payload), `moduleProps`, `module`, `site`, `lang`, `category`,
 `h` (a theme-aware [`FrontendHelper`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/render/FrontendHelper.java)
-for `h.img()`/`h.asset()`), `auth` (`{loggedIn, name, staff}`), plus any request `extras`
+for `h.css()`, `h.js()`, `h.image()`, `h.asset()`), `auth` (`{loggedIn, name, staff}`), plus any request `extras`
 (e.g. `errorMessage`, `redirect`).
 
 ### Resilience
@@ -236,8 +271,8 @@ Public POST endpoints backing page forms:
 | `htcms.fe.platform` | `web` | default platform link-rewrite |
 | `htcms.fe.lang` | `en` | default language ISO code |
 | `htcms.fe.store-id` | `1` | default store id |
-| `htcms.fe.theme` | `modern` | fallback theme directory (`views/fe/<theme>`) |
-| `htcms.fe.theme_assets` | `assets/fe/modern` | fallback asset base |
+| `htcms.fe.theme-assets-base` | `assets/fe` | base folder of every theme's assets (`<base>/<themes.directory>`) |
+| `htcms.fe.version` | *(blank)* | frontend asset version, added as `?v=` (env `FE_RESOURCE_VERSION`) |
 
 See [04-config-reference.md](04-config-reference.md) for the full list.
 

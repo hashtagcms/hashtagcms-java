@@ -61,6 +61,10 @@ public abstract class BaseController<T, ID> {
     @Autowired
     protected ViewRenderer viewRenderer;
 
+    /** Drops a site's cached config after a change to it (PHP {@code Site::clearConfigCache}). */
+    @Autowired(required = false)
+    private org.hashtagcms.core.cache.SiteConfigCacheEvictor siteConfigCacheEvictor;
+
     @Autowired
     private ObjectMapper objectMapper;
 
@@ -319,7 +323,8 @@ public abstract class BaseController<T, ID> {
         return response;
     }
 
-    @GetMapping(value = {"/publish/{id}/{status}", "/publish/{id}", "/publish"})
+    @org.springframework.web.bind.annotation.RequestMapping(value = {"/publish/{id}/{status}", "/publish/{id}", "/publish"},
+            method = {org.springframework.web.bind.annotation.RequestMethod.GET, org.springframework.web.bind.annotation.RequestMethod.POST})
     public org.springframework.http.ResponseEntity<Object> publish(
             @org.springframework.web.bind.annotation.PathVariable(required = false) ID id,
             @org.springframework.web.bind.annotation.PathVariable(required = false) Byte status,
@@ -327,19 +332,83 @@ public abstract class BaseController<T, ID> {
             @RequestParam(value = "status", required = false) Byte queryStatus,
             @RequestParam(value = "page", defaultValue = "1") Long page) {
         ID targetId = id != null ? id : queryId;
+        if (!moduleAllows("publish")) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of("id", String.valueOf(targetId), "success", false, "message", "This module does not publish records."));
+        }
         Optional<Byte> targetStatus = Optional.ofNullable(status != null ? status : queryStatus);
         return addEditOperations.publish(listingInfo, targetId, targetStatus, page, userOperations.getUserId());
     }
 
     @org.springframework.web.bind.annotation.RequestMapping(
             value = {"/destroy/{id}", "/destroy"},
-            method = {org.springframework.web.bind.annotation.RequestMethod.DELETE, org.springframework.web.bind.annotation.RequestMethod.GET}
+            method = {org.springframework.web.bind.annotation.RequestMethod.DELETE, org.springframework.web.bind.annotation.RequestMethod.POST}
     )
     public org.springframework.http.ResponseEntity<?> delete(
             @org.springframework.web.bind.annotation.PathVariable(required = false) ID id,
             @RequestParam(value = "id", required = false) ID queryId) {
         ID targetId = id != null ? id : queryId;
+        if (!moduleAllows("delete")) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of("id", String.valueOf(targetId), "success", false, "message", "This module does not delete records."));
+        }
         return deleteOperations.delete(listingInfo, targetId, userOperations.getUserId());
+    }
+
+    /**
+     * CSV of the module's records (PHP {@code Downloader::download}), for the listing's Download
+     * button. Needs read access to the module (checked by the admin permission interceptor).
+     */
+    @GetMapping("/download")
+    public org.springframework.http.ResponseEntity<?> download() {
+        if (listingInfo == null) {
+            return org.springframework.http.ResponseEntity.badRequest()
+                    .body(Map.of("error", true, "message", "This module has nothing to download."));
+        }
+        String csv = org.hashtagcms.admin.baseoperations.CsvExport.toCsv(listingOperations.exportRows(listingInfo), listingInfo.dataWith());
+        String file = moduleName + "-" + java.time.LocalDate.now() + ".csv";
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file + "\"")
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body("\uFEFF" + csv);
+    }
+
+    /**
+     * PHP {@code Site::clearConfigCache($siteId)}: clears the cached site config of {@code siteId},
+     * or of the admin's active site when it is null. Never fails the write that called it.
+     */
+    protected void clearSiteConfigCache(Long siteId) {
+        if (siteConfigCacheEvictor == null) return;
+        Long id = siteId != null ? siteId : (viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null);
+        siteConfigCacheEvictor.clearConfigCache(id);
+    }
+
+    /** After a site's own row changes: its config plus the cached site lookups and page data. */
+    protected void clearSiteCaches(Long siteId) {
+        if (siteConfigCacheEvictor != null) siteConfigCacheEvictor.clearSiteCaches(siteId);
+    }
+
+    /**
+     * Whether this module offers {@code action} at all (PHP {@code HasCrudOperations::moduleAllows}),
+     * checked before any permission: a module that does not list {@code delete} in its action
+     * fields can't be deleted from by URL. {@code publish} is offered when the listing shows
+     * {@code publish_status} or the module lists {@code publish}; a module with no action
+     * fields (and no listing) offers both, as in PHP.
+     */
+    protected boolean moduleAllows(String action) {
+        if ("publish".equals(action)) {
+            if (dataFields != null && dataFields.stream().anyMatch(f -> String.valueOf(f).contains("publish_status"))) {
+                return true;
+            }
+            if (actionFields == null || actionFields.isEmpty()) {
+                return dataFields == null || dataFields.isEmpty();
+            }
+            return actionFields.contains("publish");
+        }
+        if (actionFields == null || actionFields.isEmpty()) {
+            return true;
+        }
+        return actionFields.contains(action);
     }
 
     // ── Save & View rendering (mirrors PHP common.saveinfo) ─────────────────────
@@ -387,8 +456,14 @@ public abstract class BaseController<T, ID> {
             return renderSaveInfo(requestData, model, null);
         } catch (Exception e) {
             log.error("Error saving entity in {}: {}", moduleName, e.getMessage(), e);
-            return renderSaveInfo(requestData, model, e.getMessage());
+            return renderSaveInfo(requestData, model, saveErrorMessage(e));
         }
+    }
+
+    /** The message shown on the save page; never null, so a failed save never reads as a success. */
+    private static String saveErrorMessage(Exception e) {
+        String message = e.getMessage();
+        return message != null && !message.isBlank() ? message : "Could not save (" + e.getClass().getSimpleName() + ")";
     }
 
     protected void ensureLangId(Map<String, Object> requestData, Map<String, Object> langData) {
@@ -437,6 +512,8 @@ public abstract class BaseController<T, ID> {
                                Map<String, Object> entityData,
                                Map<String, Object> langData,
                                Model model) {
+        // Controllers often build langData with Map.of(); ensureLangId adds to it.
+        langData = langData == null ? null : new HashMap<>(langData);
         try {
             ensureLangId(requestData, langData);
             sanitizeData(entityData);
@@ -449,7 +526,7 @@ public abstract class BaseController<T, ID> {
             return renderSaveInfo(requestData, model, null);
         } catch (Exception e) {
             log.error("Error saving entity with lang in {}: {}", moduleName, e.getMessage(), e);
-            return renderSaveInfo(requestData, model, e.getMessage());
+            return renderSaveInfo(requestData, model, saveErrorMessage(e));
         }
     }
 
@@ -465,6 +542,7 @@ public abstract class BaseController<T, ID> {
     protected org.springframework.http.ResponseEntity<?> saveWithLang(Map<String, Object> requestData,
                                                                       Map<String, Object> entityData,
                                                                       Map<String, Object> langData) {
+        langData = langData == null ? null : new HashMap<>(langData);
         ensureLangId(requestData, langData);
         sanitizeData(entityData);
         sanitizeData(langData);

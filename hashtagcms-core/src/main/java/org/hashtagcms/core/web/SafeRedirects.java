@@ -34,4 +34,22 @@ public final class SafeRedirects {
             return false;
         }
     }
+
+    /**
+     * True for the login page itself, with or without a lang/platform prefix or query
+     * ({@code /login}, {@code /en/web/login?x=1}). After signing in, sending someone there is
+     * pointless, and for a guest on a page that thinks it needs a login it is a loop.
+     */
+    public static boolean isLoginPage(String url) {
+        if (url == null) {
+            return false;
+        }
+        String path = url;
+        int cut = path.indexOf('?');
+        if (cut >= 0) path = path.substring(0, cut);
+        cut = path.indexOf('#');
+        if (cut >= 0) path = path.substring(0, cut);
+        while (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        return path.equals("/login") || path.endsWith("/login");
+    }
 }

@@ -63,11 +63,25 @@ public class ListingOperations<T, ID> {
                 .offset((page - 1) * uiConfig.getLimit());
 
         readQueryBuilder = applyDataWhere(readQueryBuilder, info.dataWhere());
+        readQueryBuilder = applyContributorFilter(readQueryBuilder, info);
 
         var rows = readQueryBuilder.get();
         long count = readQueryBuilder.totalCount();
 
         return createResponse(rows, count, info, null, page);
+    }
+
+    /**
+     * Every row of the module for the CSV download (PHP {@code Downloader::download}): all
+     * columns plus the module's relations, with the same site scope, {@code dataWhere} and
+     * contributor filter as the listing. Hidden columns (password hashes, tokens) are dropped.
+     */
+    public List<Map<String, Object>> exportRows(ListingInfo<T> info) {
+        if (info.dataSource() == null) return List.of();
+        ReadQueryBuilder<T> builder = info.dataSource().read().with(info.dataWith()).orderByDesc(Constants.ID);
+        builder = applyDataWhere(builder, info.dataWhere());
+        builder = applyContributorFilter(builder, info);
+        return builder.get();
     }
 
     /**
@@ -87,6 +101,7 @@ public class ListingOperations<T, ID> {
                 .offset((page - 1) * uiConfig.getLimit());
 
         readQueryBuilder = applyDataWhere(readQueryBuilder, info.dataWhere());
+        readQueryBuilder = applyContributorFilter(readQueryBuilder, info);
 
         if (query != null && query.containsKey("f") && query.containsKey("o") && query.containsKey("q")) {
             readQueryBuilder = addSearchQuery(readQueryBuilder, query, info);
@@ -160,6 +175,35 @@ public class ListingOperations<T, ID> {
             }
         }
         throw new IllegalArgumentException("Invalid search field.");
+    }
+
+    /**
+     * A contributor sees only their own records (PHP {@code AdminBaseModel::getData}): filtered on
+     * {@code insert_by}, else {@code user_id}, when the entity has that column.
+     */
+    private ReadQueryBuilder<T> applyContributorFilter(ReadQueryBuilder<T> builder, ListingInfo<T> info) {
+        if (userOperations == null || !userOperations.isContributorOnly() || info.dataSourceClass() == null) {
+            return builder;
+        }
+        Long userId = userOperations.getUserId();
+        String column = hasField(info.dataSourceClass(), "insertBy") ? "insert_by"
+                : hasField(info.dataSourceClass(), "userId") ? "user_id" : null;
+        if (column == null) {
+            return builder;
+        }
+        return builder.where(column, org.hashtagcms.core.eloquent.Operator.EQUALS, userId == null ? "-1" : String.valueOf(userId));
+    }
+
+    private static boolean hasField(Class<?> type, String name) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                c.getDeclaredField(name);
+                return true;
+            } catch (NoSuchFieldException ignored) {
+                // keep looking up the hierarchy
+            }
+        }
+        return false;
     }
 
     private ReadQueryBuilder<T> applyDataWhere(ReadQueryBuilder<T> builder, List<DataWhere> wheres) {

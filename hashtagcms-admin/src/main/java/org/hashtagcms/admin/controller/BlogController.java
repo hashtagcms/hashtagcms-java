@@ -65,22 +65,9 @@ public class BlogController extends BaseController<Page, Long> {
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        Map<String, Object> saveData = pick(request,
-                "id", "category_id", "platform_id", "link_rewrite", "content_type",
-                "publish_status", "enable_comments", "exclude_in_listing", "menu_placement", "site_id");
-        saveData.put("content_type", "blog");
-
-        Map<String, Object> langData = pick(request,
-                "lang_name", "lang_title", "lang_description", "lang_page_content",
-                "lang_target", "lang_link_relation", "lang_meta_title", "lang_meta_keywords",
-                "lang_meta_description", "lang_meta_robots", "lang_meta_canonical");
-
-        Map<String, Object> cleanLangData = new HashMap<>();
-        for (var entry : langData.entrySet()) {
-            String key = entry.getKey().startsWith("lang_") ? entry.getKey().substring(5) : entry.getKey();
-            cleanLangData.put(key, entry.getValue());
-        }
-
-        return saveWithLang(request, saveData, cleanLangData, model);
+        // Same rows as a page (author, alias, title fallback), stored as a blog post.
+        Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
+        var rows = PageSaveSupport.fromRequest(this::pick, request, "blog", false, userId);
+        return saveWithLang(request, rows.page(), rows.lang(), model);
     }
 }

@@ -88,43 +88,8 @@ public class PageController extends BaseController<Page, Long> {
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        Map<String, Object> saveData = pick(request,
-                "id", "category_id", "platform_id", "link_rewrite", "content_type",
-                "publish_status", "enable_comments", "exclude_in_listing", "menu_placement", "site_id",
-                "alias", "required_login", "parent_id", "header_content", "footer_content");
-        saveData.putIfAbsent("content_type", "page");
-        if (!saveData.containsKey("alias") || saveData.get("alias") == null || saveData.get("alias").toString().isBlank()) {
-            saveData.put("alias", saveData.get("link_rewrite"));
-        }
-        saveData.putIfAbsent("site_id", 1L);
-
-        Map<String, Object> langData = pick(request,
-                "lang_name", "lang_title", "lang_description", "lang_page_content",
-                "lang_target", "lang_link_relation", "lang_meta_title", "lang_meta_keywords",
-                "lang_meta_description", "lang_meta_robots", "lang_meta_canonical", "lang_active_key");
-
-        Map<String, Object> cleanLangData = new HashMap<>();
-        for (var entry : langData.entrySet()) {
-            String key = entry.getKey().startsWith("lang_") ? entry.getKey().substring(5) : entry.getKey();
-            cleanLangData.put(key, entry.getValue());
-        }
-
-        if (cleanLangData.get("title") == null || cleanLangData.get("title").toString().isBlank()) {
-            cleanLangData.put("title", cleanLangData.get("name"));
-        }
-        if (cleanLangData.containsKey("target") && (cleanLangData.get("target") == null || cleanLangData.get("target").toString().isBlank())) {
-            cleanLangData.put("target", null);
-        }
-        if (cleanLangData.containsKey("link_relation") && (cleanLangData.get("link_relation") == null || cleanLangData.get("link_relation").toString().isBlank())) {
-            cleanLangData.put("link_relation", null);
-        }
-        cleanLangData.putIfAbsent("page_content", "");
-
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
-        boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
-        if (isCreate) saveData.put("insert_by", userId);
-        saveData.put("update_by", userId);
-
-        return saveWithLang(request, saveData, cleanLangData, model);
+        var rows = PageSaveSupport.fromRequest(this::pick, request, "page", true, userId);
+        return saveWithLang(request, rows.page(), rows.lang(), model);
     }
 }

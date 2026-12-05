@@ -29,6 +29,19 @@ public class UserOperations {
         }).orElse(false);
     }
 
+    /**
+     * PHP {@code User::isContributor()} and not an admin: a contributor may only manage records
+     * they created ({@code insert_by}, else {@code user_id}).
+     */
+    public boolean isContributorOnly() {
+        if (isAdmin()) return false;
+        return currentUser().map(u -> {
+            var user = u.getUser();
+            if (user == null || user.getRoles() == null) return false;
+            return user.getRoles().stream().anyMatch(r -> "contributor".equalsIgnoreCase(r.getName()));
+        }).orElse(false);
+    }
+
     public Set<String> getUserRights() {
         if (isSuperAdmin() || isAdmin()) {
             return Set.of("read", "edit", "delete", "approve", "publish");

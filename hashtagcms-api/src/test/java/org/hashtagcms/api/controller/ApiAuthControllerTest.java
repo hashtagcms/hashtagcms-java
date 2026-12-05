@@ -82,9 +82,18 @@ class ApiAuthControllerTest {
 
     @Test
     void logoutRevokesToken() {
+        when(tokenService.resolveUserId("Bearer 7|abc")).thenReturn(7L);
+        when(userRepository.findById(7)).thenReturn(Optional.of(user()));
         ResponseEntity<?> r = controller.logout("Bearer 7|abc");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         verify(tokenService).revoke("Bearer 7|abc");
+    }
+
+    @Test
+    void logoutWithoutValidTokenIs401() {
+        when(tokenService.resolveUserId(any())).thenReturn(null);
+        assertThat(controller.logout(null).getStatusCode().value()).isEqualTo(401);
+        org.mockito.Mockito.verify(tokenService, org.mockito.Mockito.never()).revoke(any());
     }
 
     @Test

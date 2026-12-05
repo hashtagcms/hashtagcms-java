@@ -42,8 +42,7 @@ public class ViewRenderer {
         java.util.Set<String> rights = java.util.Set.of();
         if (user != null) {
             model.addAttribute("username", user.getName());
-            Long userSite = userRepository.getSiteForUser(user.getId());
-            siteId = userSite == null ? 1L : userSite;
+            siteId = getActiveAdminSiteId();
             model.addAttribute("currentUserSite", siteId);
             List<Long> userRoles = userRepository.findRoleIdsByUserId(user.getId());
             boolean isAdmin = userRoles.contains(1L) || userRoles.contains(2L);
@@ -220,6 +219,12 @@ public class ViewRenderer {
     }
 
     public Long getActiveAdminSiteId() {
+        // The site picked in the admin's site switcher (session "admin_site_id", the same
+        // value SiteScope filters data by) wins; otherwise the user's own site.
+        Long chosen = chosenAdminSiteId();
+        if (chosen != null) {
+            return chosen;
+        }
         User user = getUser();
         if (user != null) {
             Long siteId = userRepository.getSiteForUser(user.getId());
@@ -228,6 +233,22 @@ public class ViewRenderer {
             }
         }
         return 1L;
+    }
+
+    private static Long chosenAdminSiteId() {
+        try {
+            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sa) {
+                var session = sa.getRequest().getSession(false);
+                Object value = session != null
+                        ? session.getAttribute(org.hashtagcms.core.eloquent.scope.SiteScope.SESSION_ATTRIBUTE) : null;
+                if (value instanceof Number n) return n.longValue();
+                if (value != null && !value.toString().isBlank()) return Long.valueOf(value.toString().trim());
+            }
+        } catch (Exception ignored) {
+            // no request (background thread) or a malformed value: fall back
+        }
+        return null;
     }
 
     /**

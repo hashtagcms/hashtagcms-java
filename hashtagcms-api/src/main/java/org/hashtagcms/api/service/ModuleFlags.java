@@ -16,8 +16,8 @@ import java.util.*;
  *       the page's meta title, description, keywords, robots and canonical URL (each falls
  *       back to the category's own value), extra head/footer HTML, and the page info
  *       ({@code id}, {@code name}, {@code link_rewrite}, {@code active_key}).</li>
- *   <li><b>Login:</b> the page requires login when the category does, or when a module's
- *       first row has {@code required_login = 1}.</li>
+ *   <li><b>Login:</b> the page requires login when the category does, or when the SEO
+ *       module's first row (the page being shown) has {@code required_login = 1}.</li>
  * </ul>
  */
 public final class ModuleFlags {
@@ -52,18 +52,17 @@ public final class ModuleFlags {
         return modules.stream().allMatch(ModuleFlags::isContentFound);
     }
 
-    /** True when the category requires login, or a module's first row has {@code required_login = 1}. */
+    /**
+     * True when the category requires login, or the page's main (SEO) module's first row has
+     * {@code required_login = 1}. Other modules do not count: a "latest posts" list on a public
+     * page may hold a members-only post, and that must not lock the page (PHP 3.1.2).
+     */
     static boolean loginRequired(CategoryData category, List<ModuleData> modules) {
         if (category != null && category.getRequiredLogin() == 1) {
             return true;
         }
-        for (ModuleData module : modules) {
-            Map<String, Object> row = firstRow(module.getData());
-            if (row != null && isOne(value(row, "required_login"))) {
-                return true;
-            }
-        }
-        return false;
+        Map<String, Object> page = seoRow(modules);
+        return page != null && isOne(value(page, "required_login"));
     }
 
     /** The first row of the first SEO module that returned data, or null. */

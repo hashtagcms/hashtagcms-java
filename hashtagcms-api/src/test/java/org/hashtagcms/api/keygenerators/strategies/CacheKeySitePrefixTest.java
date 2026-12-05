@@ -44,6 +44,22 @@ class CacheKeySitePrefixTest {
     }
 
     @Test
+    void moduleKeyCarriesTheSubPageSoEachPostHasItsOwnEntry() {
+        Module module = Module.builder().build();
+        module.setId(15L);
+        module.setDataKeyMap("link_rewrite,site_id,lang_id,category_id");
+        java.util.function.Function<String, String> keyFor = post -> new DefaultModuleCacheKeyStrategy()
+                .generateKey("prod", null, null, module, ModuleLoaderContext.builder()
+                        .storeId("s1").langId(1L).siteId(1L).platformId(1L).category("blog")
+                        .queryParameters(new java.util.HashMap<>(java.util.Map.of(
+                                "link_rewrite", post, "site_id", 1L, "lang_id", 1L, "category_id", 2L)))
+                        .build());
+
+        assertThat(keyFor.apply("first-post")).isEqualTo("site=1|s1_prod_15_1_1_blog_link_rewrite=first-post");
+        assertThat(keyFor.apply("first-post")).isNotEqualTo(keyFor.apply("second-post"));
+    }
+
+    @Test
     void sitePrefixIsMatchableAndDelimited() {
         // The prefix must be a clean, delimited leading segment (no false partial matches).
         assertThat(CacheConstant.sitePrefix("acme")).isEqualTo("site=acme|");

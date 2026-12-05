@@ -1,10 +1,10 @@
 <th:block xmlns:th="http://www.thymeleaf.org">
-    <link th:if="${withCss}" rel="stylesheet" th:href="${h != null ? h.asset('css/app.css') : '/assets/fe/modern/css/app.css'}" />
+    <link th:if="${withCss}" rel="stylesheet" th:href="${h != null ? h.css('app.css') : '/assets/fe/modern/css/app.css'}" />
     <script th:if="${withJs}" th:inline="javascript">
         /*<![CDATA[*/
         let _siteProps_ = /*[[${siteProps != null ? siteProps : {}}]]*/ {};
         /*]]>*/
     </script>
-    <script th:if="${withJs}" th:src="${h != null ? h.asset('js/app.js') : '/assets/fe/modern/js/app.js'}"></script>
+    <script th:if="${withJs}" th:src="${h != null ? h.js('app.js') : '/assets/fe/modern/js/app.js'}"></script>
     <div th:utext="${data != null ? data : ''}"></div>
 </th:block>

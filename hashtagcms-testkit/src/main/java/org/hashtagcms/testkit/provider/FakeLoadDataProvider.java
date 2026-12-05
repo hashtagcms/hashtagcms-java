@@ -90,7 +90,7 @@ public class FakeLoadDataProvider implements LoadDataProvider {
 
         SiteData site = SiteData.builder().id(1L).name("Test Site").build();
         CategoryData cat = CategoryData.builder().id(1L).title("Test Page Title").name("home").build();
-        ThemeData theme = ThemeData.builder().skeleton(bodyHtml).headerContent("").footerContent("").build();
+        ThemeData theme = ThemeData.builder().directory("modern").skeleton(bodyHtml).headerContent("").footerContent("").build();
         MetaData meta = MetaData.builder().site(site).category(cat).theme(theme).build();
         resp.setMetaData(meta);
 

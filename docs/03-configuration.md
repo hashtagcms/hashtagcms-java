@@ -23,8 +23,8 @@ behaviour rather than being read ad hoc.
 ## `hashtagcms.properties`
 Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
 -   `htcms.fe.site-name`: Public site name.
--   `htcms.fe.theme`: Active frontend theme id (e.g. `modern`).
--   `htcms.fe.theme_assets`: Frontend asset base directory.
+-   `htcms.fe.theme-assets-base`: Base folder of every theme's assets (default `assets/fe`). Which theme a page uses, and so its template and asset folder, comes from the themes table (`directory`), per category.
+-   `htcms.fe.version`: Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=` to theme assets and filled into `%{version}%`. Blank adds nothing.
 -   `htcms.fe.site`: Default site context (UUID) used when the host maps to no site.
 -   `htcms.fe.platform` / `htcms.fe.lang` / `htcms.fe.store-id`: Default platform, language, store.
 -   `htcms.fe.media-path`: Public media base path.
@@ -39,7 +39,7 @@ These feed the admin UI's `adminConfig` object (assembled by `AdminUiConfig`).
 -   `htcms.admin.site_label`: Admin panel title.
 -   `htcms.admin.theme` / `htcms.admin.theme_assets` / `htcms.admin.resource_dir`: Admin theme + asset/view directories.
 -   `htcms.admin.app-url`: Absolute app URL for link building (blank = context-relative).
--   `htcms.admin.version`: Backend asset cache-buster.
+-   `htcms.admin.version`: Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets.
 -   `htcms.admin.show_delete_popup` / `htcms.admin.show_download_button`: Listing UI toggles.
 -   `htcms.admin.permissions.*`: Permission cache tuning (`module-cache-ttl`, `cache-key-prefix`, `cache-ttl`).
 -   `AdminProperties` also carries the listing action config (action column title, AJAX actions, action icon CSS, module types, link fields) — previously hardcoded, now editable.
@@ -65,7 +65,7 @@ API-specific settings (mirrors PHP `hashtagcmsapi.php`).
 -   `cms.api.route-prefix`: Base prefix for API routes (`api/hashtagcms`).
 -   `cms.api.login-session`: Login session lifetime (e.g. `+ 1 year`).
 -   `cms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-config-ttl`).
--   `cms.api.throttle.*`: Per-endpoint rate limits as `requests,minutes`.
+-   `cms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).
 
 ## Media & File Storage (Pluggable Drivers)
 HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local disk, Amazon S3 / MinIO, and Google Cloud Storage (GCS).
@@ -174,6 +174,39 @@ Either way, HashtagCMS imposes no logging backend or version on the consumer.
 Form login issues a signed, HttpOnly `remember-me` cookie on **every** successful
 login (`alwaysRemember`, 14-day validity), so sessions survive browser restarts
 without the "Remember Me" checkbox. Configured in `WebSecurityConfig`.
+
+## Background jobs
+
+Site cloning (`/admin/site/cloneSiteAsync`) and language copies (`/admin/language/translateNow`,
+and the copy queued when a language is added) run as durable background jobs on
+[db-scheduler](https://github.com/kagkarlsson/db-scheduler). A queued job is a row in the
+database, not a thread in one server's memory, so:
+
+- **It survives restarts.** A job queued before a restart runs after it.
+- **It works across servers.** Every server runs a small scheduler that claims due jobs with a
+  row lock, so each job runs on exactly one server. If that server stops mid-job, its heartbeat
+  stops and another server takes the job over within about two minutes.
+- **It resumes.** A clone saves each of its 4 steps and a language copy saves each table, so a
+  retry or a takeover continues from the last finished step.
+- **It retries.** A failed attempt is retried after 5 s, then 10 s; after 3 attempts the job is
+  marked `failed` with the error. Bad input fails at once.
+- **Any server can report on it.** `GET /admin/site/clone/status/{jobId}` and
+  `GET /admin/language/copy/status/{jobId}` return `queued`, `processing`, `retrying`,
+  `completed` or `failed`, with progress, results and the last error.
+
+The jobs use two tables, `scheduled_tasks` (the queue) and `background_jobs` (status), from the
+`V2__background_jobs` migration. An install that has not run it gets them on startup. Finished
+jobs are deleted after `cms.jobs.retention-days`.
+
+| Key | Default | What it does |
+| :--- | :--- | :--- |
+| `cms.jobs.threads` | `2` | Jobs one server runs at the same time. |
+| `cms.jobs.polling-interval-seconds` | `5` | How often a server checks for due jobs. Jobs queued on a server start there at once. |
+| `cms.jobs.heartbeat-seconds` | `30` | Heartbeat of a running job. A job whose server missed 4 heartbeats is taken over. |
+| `cms.jobs.tries` | `3` | Attempts before a job is marked failed. |
+| `cms.jobs.retry-delay-seconds` | `5` | Wait before retry *n* is this × *n*. |
+| `cms.jobs.retention-days` | `7` | Days finished jobs are kept. |
+| `cms.site-cloner.timeout-seconds` | `3600` | A clone still running this long after its first attempt fails. |
 
 ## Schema & seed
 Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall).

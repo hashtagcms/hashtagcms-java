@@ -7,21 +7,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies that the frontend renders each category from its associated theme's
- * {@code directory}, and only falls back to the configured {@code htcms.fe.theme}
- * defaults when a theme has no directory.
+ * {@code directory} (themes table), with no theme or asset folder taken from properties.
  */
 class PageRendererThemeTest {
 
     private PageRenderer newRenderer() {
-        PageRenderer r = new PageRenderer(null, null);
-        // Emulate the @Value-injected configuration defaults.
-        ReflectionTestUtils.setField(r, "theme", "modern");
-        ReflectionTestUtils.setField(r, "themeAssets", "assets/fe/modern");
-        return r;
+        return new PageRenderer(null, null);
     }
 
     private ThemeData themeWithDirectory(String directory) {
@@ -51,8 +47,6 @@ class PageRendererThemeTest {
         ReflectionTestUtils.setField(helper, "themeAssets", "assets/fe/modern");
 
         PageRenderer r = new PageRenderer(null, helper);
-        ReflectionTestUtils.setField(r, "theme", "modern");
-        ReflectionTestUtils.setField(r, "themeAssets", "assets/fe/modern");
         ReflectionTestUtils.setField(r, "contextPath", "");
 
         ThemeData theme = themeWithDirectory("classic");
@@ -69,12 +63,21 @@ class PageRendererThemeTest {
     }
 
     @Test
-    void fallsBackToConfiguredDefaultsWhenDirectoryMissing() {
+    void aThemeWithoutADirectoryHasNoFolderAndNoPropertyFallback() {
         PageRenderer r = newRenderer();
-        assertEquals("modern", r.resolveThemeDir(themeWithDirectory(null)));
-        assertEquals("modern", r.resolveThemeDir(themeWithDirectory("  ")));
-        assertEquals("modern", r.resolveThemeDir(null));
-        assertEquals("assets/fe/modern", r.resolveThemeAssets(themeWithDirectory(null)));
-        assertEquals("assets/fe/modern", r.resolveThemeAssets(null));
+        assertNull(r.resolveThemeDir(themeWithDirectory(null)));
+        assertNull(r.resolveThemeDir(themeWithDirectory("  ")));
+        assertNull(r.resolveThemeDir(null));
+        assertNull(r.resolveThemeAssets(themeWithDirectory(null)));
+        assertNull(r.resolveThemeAssets(null));
+    }
+
+    @Test
+    void aPageWhoseThemeHasNoDirectorySaysSo() {
+        PageRenderer r = newRenderer();
+        ThemeData theme = themeWithDirectory(null);
+        theme.setSkeleton("<div>body</div>");
+        String html = r.render(ContentResponse.builder().metaData(MetaData.builder().theme(theme).build()).build());
+        assertTrue(html.contains("no directory"), html);
     }
 }

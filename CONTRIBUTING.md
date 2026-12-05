@@ -12,6 +12,8 @@ under the same terms as this project (see [LICENSE](LICENSE)).
 - **Add tests.** A patch without tests covering the change won't be accepted.
 - **Document any change in behaviour.** Keep `README.md`, `RUNNING.md`, and the
   relevant file(s) under `docs/` up to date.
+- **Add a line to `CHANGELOG.md`** under **Unreleased** for any change users
+  will notice, with upgrade steps if they need to do anything.
 - **New schema changes are a new Flyway migration.** Never edit
   `V1__baseline.sql`; add a new `V2__`, `V3__`, ... file under
   `hashtagcms-core/src/main/resources/db/migration/` (see

@@ -19,10 +19,11 @@
         <div class="px-8 py-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
             <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Page Content Management</h3>
             <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
-                  th:text="${data != null and data.contentType != null ? data.contentType : 'page'} + ' Page'">page Page</span>
+                  th:text="${data != null and data.contentType != null ? data.contentType : (defaultContentType != null ? defaultContentType : 'page')} + ' Page'">page Page</span>
         </div>
 
-        <form th:action="@{/admin/page/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+        <!-- Blogs share this form: they go back to the blog controller, which keeps content_type = blog. -->
+        <form th:with="ctype=${data != null and data.contentType != null ? data.contentType : (defaultContentType != null ? defaultContentType : 'page')}" th:action="${ctype == 'blog'} ? @{/admin/blog/save} : @{/admin/page/save}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-12 space-y-16">
                 <!-- Hidden fields -->
                 <input type="hidden" name="id"              th:value="${data != null ? data.id : 0}" />
@@ -30,7 +31,7 @@
                 <input type="hidden" name="actionPerformed" th:value="${actionPerformed}" />
                 <input type="hidden" name="site_id"         th:value="${currentUserSite != null ? currentUserSite : 1}" />
                 <input type="hidden" name="lang_id"         th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}" />
-                <input type="hidden" name="content_type"    th:value="${data != null and data.contentType != null ? data.contentType : 'page'}" />
+                <input type="hidden" name="content_type"    th:value="${ctype}" />
                 <input type="hidden" name="alias"           th:value="${data != null ? data.alias : ''}" />
                 <input type="hidden" name="lang_active_key" th:value="${lang != null ? lang.activeKey : ''}" />
                 <input type="hidden" name="link_navigation" th:value="${data != null ? data.linkNavigation : ''}" />
@@ -355,8 +356,8 @@
 </div>
 
 <th:block layout:fragment="scripts">
-    <script th:src="@{/assets/be/modern/js/vendors/tinymce/tinymce.min.js}"></script>
-    <script th:src="@{/assets/be/modern/js/editor.js}"></script>
+    <script th:src="${#adminAssets.asset('js/vendors/tinymce/tinymce.min.js')}"></script>
+    <script th:src="${#adminAssets.asset('js/editor.js')}"></script>
     <script>
         window.addEventListener("load", function () {
             try {
@@ -395,7 +396,7 @@
                 setupRawSourceToggle("raw_source_toggle_desc", "lang_description",  "raw_source_notice_desc", { height: 300 });
 
                 // Auto title / active-key / link-rewrite from Name — handled by the kit.
-                PageManager.init(/*[[${actionPerformed}]]*/ '', /*[[${data != null and data.contentType != null ? data.contentType : 'page'}]]*/ 'page', /*[[${data != null ? data.id : 0}]]*/ 0, {
+                PageManager.init(/*[[${actionPerformed}]]*/ '', /*[[${data != null and data.contentType != null ? data.contentType : (defaultContentType != null ? defaultContentType : 'page')}]]*/ 'page', /*[[${data != null ? data.id : 0}]]*/ 0, {
                     dependencies: [
                         {
                             onChangeId: "lang_name",

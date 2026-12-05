@@ -25,4 +25,15 @@ class SafeRedirectsTest {
         assertThat(SafeRedirects.isSafeRelative("javascript:alert(1)")).isFalse();
         assertThat(SafeRedirects.isSafeRelative("evil.example")).isFalse();
     }
+
+    @Test
+    void recognisesTheLoginPage() {
+        assertThat(SafeRedirects.isLoginPage("/login")).isTrue();
+        assertThat(SafeRedirects.isLoginPage("/login/")).isTrue();
+        assertThat(SafeRedirects.isLoginPage("/login?redirect=/login")).isTrue();
+        assertThat(SafeRedirects.isLoginPage("/en/web/login#x")).isTrue();
+        assertThat(SafeRedirects.isLoginPage("/blog/how-to-login")).isFalse();
+        assertThat(SafeRedirects.isLoginPage("/profile")).isFalse();
+        assertThat(SafeRedirects.isLoginPage(null)).isFalse();
+    }
 }

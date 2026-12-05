@@ -17,7 +17,7 @@ cd hashtagcms-java
 - **JDK 21** (`java -version`)
 - **Maven 3.9+** (`mvn -version`)
 - **MySQL 8.x, MariaDB 10.6+ or PostgreSQL 13+** (or H2 in-memory for evaluation — see [09-running-without-a-database.md](09-running-without-a-database.md))
-- **Redis** *(optional, only if `cache.enabled=true`)*
+- **Redis** *(optional, only if `REDIS_ENABLED=true`; the default cache is in memory)*
 
 ### Step 2: Configure Environment & Database
 Create an empty database (MySQL shown; for PostgreSQL use `createdb mycms` and a `jdbc:postgresql://` URL) and configure credentials (via environment variables or `hashtagcms-app/src/main/resources/application.properties`):

@@ -29,6 +29,13 @@ public class PermissionService {
     private static final long ROLE_ADMIN = 2L;
     private static final Set<String> WRITE_ACTIONS = Set.of("edit", "delete", "approve", "publish");
 
+    /**
+     * Admin controllers that are not CMS modules but check access themselves (PHP
+     * {@code CmsModuleInfo}: {@code ajax}, {@code dashboard} and the admin home). Any other
+     * controller missing from {@code cms_modules} is closed to non-admins.
+     */
+    private static final Set<String> UNREGISTERED_ALLOWED = Set.of("ajax", "dashboard", "");
+
     @Autowired
     private UserRepository userRepository;
 
@@ -53,17 +60,18 @@ public class PermissionService {
      * {@code controllerName}. {@code action} is one of read/edit/delete/approve/publish.
      */
     public boolean can(Long userId, String controllerName, String action) {
-        if (userId == null || controllerName == null || controllerName.isBlank()) {
+        if (userId == null || controllerName == null) {
             return false;
         }
         if (canSeeAll(userId)) {
             return true;
         }
 
-        CMSModules module = cmsModulesRepository.findByControllerName(controllerName);
+        CMSModules module = controllerName.isBlank() ? null : cmsModulesRepository.findByControllerName(controllerName);
         if (module == null) {
-            // Not a governed CMS module — leave access decisions to other layers.
-            return true;
+            // Fail closed (PHP CmsModuleInfo): an admin controller that is not a registered
+            // module is open to non-admins only when it is one of the self-checking utilities.
+            return UNREGISTERED_ALLOWED.contains(controllerName.toLowerCase());
         }
 
         CMSPermission.CMSPermissionId id = new CMSPermission.CMSPermissionId();

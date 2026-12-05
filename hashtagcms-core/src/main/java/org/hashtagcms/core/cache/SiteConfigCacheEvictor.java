@@ -59,6 +59,26 @@ public class SiteConfigCacheEvictor {
         }
     }
 
+    /**
+     * After a site's own row changes (name, domain, maintenance flag, ...): clears its config
+     * and also the cached site lookups and page data, so the frontend sees the change at once
+     * (for example, maintenance mode switching on). Site saves are rare, so the shared lookup
+     * and page caches are cleared whole.
+     */
+    public void clearSiteCaches(Long siteId) {
+        clearConfigCache(siteId);
+        CacheManager cm = cacheManager.getIfAvailable();
+        if (cm == null) return;
+        for (String name : new String[] {CacheConstant.JPA_REPOSITORY_CACHE, CacheConstant.LOAD_DATA_CACHE, CacheConstant.LOAD_DATA_MODULE_CACHE}) {
+            try {
+                Cache cache = cm.getCache(name);
+                if (cache != null) cache.clear();
+            } catch (Exception e) {
+                log.warn("Could not clear cache {} after a site change: {}", name, e.getMessage());
+            }
+        }
+    }
+
     private String contextOf(Long siteId) {
         JdbcTemplate jdbc = jdbcTemplate.getIfAvailable();
         if (jdbc == null) return null;

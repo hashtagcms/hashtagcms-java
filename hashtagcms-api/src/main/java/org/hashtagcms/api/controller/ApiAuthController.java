@@ -134,6 +134,8 @@ public class ApiAuthController {
     /** PHP: {@code AuthController::logout} — revoke the presented token. */
     @PostMapping({"/logout", "/v1/logout"})
     public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String auth) {
+        // PHP: auth:sanctum — no valid token, no logout (401).
+        if (currentUser(auth) == null) return unauthorized();
         tokenService.revoke(auth);
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }

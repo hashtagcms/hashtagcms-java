@@ -85,9 +85,11 @@
                                     <div>
                                         <p class="text-[9px] font-bold text-slate-500 uppercase mb-1.5">Assets</p>
                                         <div class="flex flex-wrap gap-2">
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{resource_path}%</code>
                                             <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{css_path}%</code>
                                             <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{js_path}%</code>
                                             <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{image_path}%</code>
+                                            <code class="text-[10px] bg-white px-2 py-1 rounded border border-blue-100 font-bold">%{version}%</code>
                                         </div>
                                     </div>
                                 </div>
@@ -113,7 +115,7 @@
                         <div>
                             <label for="header_content" th:class="${labelCls}">Global Header Injection</label>
                             <textarea id="header_content" name="header_content" rows="6" th:class="${inputCls}"
-                                      placeholder='&lt;link rel="stylesheet" href="%{css_path}%/app.css" /&gt;'
+                                      placeholder='&lt;link rel="stylesheet" href="%{css_path}%/app.css?v=%{version}%" /&gt;'
                                       th:text="${data != null ? data.headerContent : ''}"></textarea>
                             <p class="mt-1 text-[11px] text-slate-400">Injected into &lt;head&gt; on every page</p>
                         </div>

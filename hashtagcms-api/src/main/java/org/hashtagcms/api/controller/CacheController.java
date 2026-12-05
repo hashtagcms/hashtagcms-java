@@ -116,7 +116,8 @@ public class CacheController {
                                              @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();
         if (denied != null) return denied;
-        String context = (site != null && !site.isBlank()) ? site : siteHeader;
+        String context = siteContext(site, siteHeader);
+        if (context == null) return siteRequired();
         return clearNamedCaches("site config", context, CacheConstant.SITE_CONFIG_CACHE);
     }
 
@@ -126,11 +127,25 @@ public class CacheController {
                                            @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();
         if (denied != null) return denied;
-        String context = (site != null && !site.isBlank()) ? site : siteHeader;
+        String context = siteContext(site, siteHeader);
+        if (context == null) return siteRequired();
         return clearNamedCaches("load data", context, CacheConstant.LOAD_DATA_CACHE, CacheConstant.LOAD_DATA_MODULE_CACHE);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────
+
+    /** The site to clear, from {@code ?site=} or the {@code x-site} header; null when neither is given. */
+    private static String siteContext(String site, String siteHeader) {
+        if (site != null && !site.isBlank()) return site.trim();
+        if (siteHeader != null && !siteHeader.isBlank()) return siteHeader.trim();
+        return null;
+    }
+
+    /** PHP: a site-scoped clear without a site is refused (400), never widened to every site. */
+    private static ResponseEntity<?> siteRequired() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("success", false, "message", "Pass the site to clear (?site= or the x-site header).", "status", 400));
+    }
 
     /**
      * Clears the given named caches. When Redis is the backend and a {@code context} is
@@ -156,7 +171,14 @@ public class CacheController {
             } else {
                 for (String name : cacheNames) {
                     Cache cache = cacheManager.getCache(name);
-                    if (cache != null) {
+                    if (cache == null) continue;
+                    if (context != null && !context.isBlank() && cache.getNativeCache() instanceof Map<?, ?> store) {
+                        // In-memory: remove only this site's entries, keyed "site=<context>|…".
+                        String prefix = CacheConstant.sitePrefix(context);
+                        int before = store.size();
+                        store.keySet().removeIf(k -> String.valueOf(k).contains(prefix));
+                        cleared += before - store.size();
+                    } else {
                         cache.clear();
                         cleared++;
                     }

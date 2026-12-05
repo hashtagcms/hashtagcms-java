@@ -11,7 +11,7 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty;
  *
  * <p>The existing {@code @Value("${cms.api.prefix}")} lookups keep working; this
  * class gives the same key a typed home and surfaces the rest of the PHP API
- * config (route prefix, login-session lifetime, cache TTLs, throttles) as
+ * config (route prefix, login-session lifetime, cache TTLs) as
  * editable properties.
  */
 @Data
@@ -45,10 +45,6 @@ public class ApiProperties {
     @NestedConfigurationProperty
     private Cache cache = new Cache();
 
-    /** Per-endpoint rate limits (PHP: throttle_*), expressed as {@code requests,minutes}. */
-    @NestedConfigurationProperty
-    private Throttle throttle = new Throttle();
-
     @Data
     public static class Cache {
         /** Master switch (PHP: api_cache_enabled). */
@@ -61,17 +57,4 @@ public class ApiProperties {
         private long loadConfigTtl = 14400;
     }
 
-    @Data
-    public static class Throttle {
-        /** PHP: throttle_contact. */
-        private String contact = "2,1";
-        /** PHP: throttle_subscribe. */
-        private String subscribe = "2,1";
-        /** PHP: throttle_analytics. */
-        private String analytics = "100,1";
-        /** PHP: throttle_admin. */
-        private String admin = "60,1";
-        /** PHP: throttle_profile. */
-        private String profile = "5,1";
-    }
 }

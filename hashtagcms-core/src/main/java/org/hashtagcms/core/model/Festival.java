@@ -60,21 +60,16 @@ public class Festival extends CrudTimeProp implements Serializable {
 
     private Integer direction;
 
-    @Convert(converter = IntegerBooleanConverter.class)
     private Integer autoplay;
 
     @Column(name = "`loop`")
-    @Convert(converter = IntegerBooleanConverter.class)
     private Integer loop;
 
-    @Convert(converter = IntegerBooleanConverter.class)
     private Integer hover;
 
-    @Convert(converter = IntegerBooleanConverter.class)
     private Integer controls;
 
     @Column(name = "hide_on_complete")
-    @Convert(converter = IntegerBooleanConverter.class)
     private Integer hideOnComplete;
 
     @Column(columnDefinition = "TEXT")

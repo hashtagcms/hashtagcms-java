@@ -54,13 +54,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("POST", "/password/reset", "passwordReset"),
             new Rule("POST", "/contact", "contact"),
             new Rule("POST", "/newsletter", "newsletter"),
-            new Rule("POST", "/publish", "kpi"),
-            new Rule("GET", "/cache/keys", "cache"),
-            new Rule("GET", "/cache/clear-all", "cache"),
-            new Rule("GET", "/cache/clear-key", "cache"),
-            new Rule("GET", "/cache/clear-site-config", "cache"),
-            new Rule("GET", "/cache/clear-load-data", "cache")
+            new Rule("POST", "/subscribe", "newsletter"),
+            new Rule("POST", "/configure", "newsletter"),
+            new Rule("POST", "/update-profile", "profile"),
+            new Rule("POST", "/profile", "profile"),
+            new Rule("POST", "/publish", "kpi")
     );
+
+    /** Cache-management actions: limited on GET and POST, with or without a {@code /v1} segment. */
+    private static final java.util.Set<String> CACHE_ACTIONS = java.util.Set.of(
+            "keys", "clear-all", "clear-key", "clear-site-config", "clear-load-data");
+    private static final Rule CACHE_RULE = new Rule("*", "/cache/*", "cache");
 
     private final RateLimitProperties properties;
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
@@ -103,12 +107,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private Rule matchRule(HttpServletRequest request) {
         String path = request.getServletPath();
         String method = request.getMethod();
+        if (isCacheAction(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method))) {
+            return CACHE_RULE;
+        }
         for (Rule rule : RULES) {
             if (rule.method().equalsIgnoreCase(method) && path.endsWith(rule.pathSuffix())) {
                 return rule;
             }
         }
         return null;
+    }
+
+    /** {@code .../cache/<action>} or {@code .../cache/v1/<action>}. */
+    static boolean isCacheAction(String path) {
+        if (path == null) {
+            return false;
+        }
+        int slash = path.lastIndexOf('/');
+        if (slash < 0 || !CACHE_ACTIONS.contains(path.substring(slash + 1))) {
+            return false;
+        }
+        String parent = path.substring(0, slash);
+        if (parent.endsWith("/v1")) {
+            parent = parent.substring(0, parent.length() - 3);
+        }
+        return parent.endsWith("/cache");
     }
 
     private boolean tryConsume(String key, RateLimitProperties.Limit limit) {

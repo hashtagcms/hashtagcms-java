@@ -5,16 +5,13 @@ import org.hashtagcms.admin.controller.*;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.core.config.CoreAutoConfiguration;
 import org.hashtagcms.core.repo.jparepos.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
-import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.annotation.EnableAsync;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
  * Auto-configuration for the HashtagCMS Admin (backend panel) module.
@@ -84,47 +81,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
                         OauthController.class
                 }))
 public class AdminAutoConfiguration {
-
-    /**
-     * Dedicated, deliberately small thread pool for background site cloning (see
-     * {@code SiteClonerService#cloneSiteAsync}) — a minimal {@code @Async} layer scoped
-     * to this one feature, not a general-purpose task executor. Site cloning is rare and
-     * each job already does its own work sequentially; a couple of threads is enough to
-     * let a handful of clones run without blocking the admin UI's request thread.
-     */
-    @Bean(name = "siteClonerExecutor")
-    @ConditionalOnMissingBean(name = "siteClonerExecutor")
-    public TaskExecutor siteClonerExecutor(
-            @Value("${cms.site-cloner.core-pool-size:1}") int corePoolSize,
-            @Value("${cms.site-cloner.max-pool-size:2}") int maxPoolSize,
-            @Value("${cms.site-cloner.queue-capacity:50}") int queueCapacity) {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(corePoolSize);
-        executor.setMaxPoolSize(maxPoolSize);
-        executor.setQueueCapacity(queueCapacity);
-        executor.setThreadNamePrefix("site-clone-");
-        executor.initialize();
-        return executor;
-    }
-
-    /**
-     * Small pool for background language content copies (PHP: the queued
-     * {@code CopyLangData} event), used by {@code CopyLangDataListener}.
-     */
-    @Bean(name = "langCopyExecutor")
-    @ConditionalOnMissingBean(name = "langCopyExecutor")
-    public TaskExecutor langCopyExecutor(
-            @Value("${cms.lang-copy.core-pool-size:1}") int corePoolSize,
-            @Value("${cms.lang-copy.max-pool-size:2}") int maxPoolSize,
-            @Value("${cms.lang-copy.queue-capacity:50}") int queueCapacity) {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(corePoolSize);
-        executor.setMaxPoolSize(maxPoolSize);
-        executor.setQueueCapacity(queueCapacity);
-        executor.setThreadNamePrefix("lang-copy-");
-        executor.initialize();
-        return executor;
-    }
 
     // ── Overridable default controllers ──────────────────────────────────────────
 

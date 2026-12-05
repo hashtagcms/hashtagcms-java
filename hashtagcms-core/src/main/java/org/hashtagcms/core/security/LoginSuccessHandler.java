@@ -40,7 +40,7 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
                                         Authentication authentication) throws IOException, ServletException {
         // 1) explicit, app-relative redirect (e.g. the required-login bounce target)
         String redirect = request.getParameter("redirect");
-        if (isSafeRelative(redirect)) {
+        if (isSafeRelative(redirect) && !org.hashtagcms.core.web.SafeRedirects.isLoginPage(redirect)) {
             response.sendRedirect(redirect);
             return;
         }

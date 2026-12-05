@@ -3,7 +3,7 @@
          th:data-site-name="${siteLabel}"
          th:data-current-site="${currentUserSite}"
          th:data-is-admin="${isAdmin}"
-         th:data-logo="@{/assets/be/modern/img/logo.png}"
+         th:data-logo="${#adminAssets.asset('img/logo.png')}"
          data-site-combo="true"
          data-logo-height="35">
 </top-nav>

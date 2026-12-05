@@ -1,9 +1,11 @@
 /**
  * Frontend (fe) asset build for HashtagCMS Java.
- * Supports multiple theme folders (e.g. modern, classic, minimal, etc.).
- * Source lives in src/main/resources/assets/fe/<theme>,
- * output is written into src/main/resources/static/assets/fe/<theme> so it is
- * packaged in the jar and served at {context}/assets/fe/<theme>/...
+ * Builds EVERY theme folder found under src/main/resources/assets/fe/<theme> (no theme
+ * name is written here): each one's output goes to src/main/resources/static/assets/fe/<theme>,
+ * is packaged in the jar and served at {context}/assets/fe/<theme>/... The folder name is
+ * the theme's "directory" in the themes table. Build one theme with THEME=<name> or
+ * --env theme=<name>. A theme can list its assets itself in webpack.themes.json.
+ * Tailwind scans each theme's own templates (templates/views/fe/<theme>), plus any @source lines in its CSS.
  */
 const path = require('path');
 const fs = require('fs');
@@ -15,12 +17,29 @@ const CaseSensitivePathsPlugin = require('case-sensitive-paths-webpack-plugin');
 
 const RESOURCE_DIR = 'src/main/resources/assets/fe';
 const TARGET_DIR = 'src/main/resources/static/assets/fe';
+const TEMPLATES_DIR = 'src/main/resources/templates/views/fe';
 
-const TAILWIND_CONTENT_PATHS = [
-    './src/main/resources/assets/**/*.js',
-    './src/main/resources/assets/**/*.vue',
-    './src/main/resources/templates/**/*.html'
-];
+/**
+ * A CSS entry still makes webpack write an empty JS file next to the CSS (css/app.js).
+ * Drop those, so a theme's css/ folder holds only its stylesheets.
+ */
+class DropCssEntryScripts {
+    constructor(cssEntryNames) {
+        this.cssEntryNames = new Set(cssEntryNames);
+    }
+    apply(compiler) {
+        compiler.hooks.thisCompilation.tap('DropCssEntryScripts', compilation => {
+            compilation.hooks.processAssets.tap(
+                { name: 'DropCssEntryScripts', stage: compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER },
+                () => {
+                    for (const name of this.cssEntryNames) {
+                        if (compilation.getAsset(`${name}.js`)) compilation.deleteAsset(`${name}.js`);
+                    }
+                }
+            );
+        });
+    }
+}
 
 /**
  * Standard asset resolver for auto-discovered themes.
@@ -95,6 +114,7 @@ function getThemeAssets(resourceDir, themeName) {
 function makeArrays(themes, resourceDir, targetDir) {
     let entries = {};
     let copies = [];
+    let cssEntries = [];
     for (let i = 0; i < themes.length; i++) {
         const current = themes[i];
         const theme = current.theme.source;
@@ -108,6 +128,7 @@ function makeArrays(themes, resourceDir, targetDir) {
                 case 'js':
                 case 'css':
                     entries[`${targetDir}/${theme}/${currentKeyNode.target}`] = `./${resourceDir}/${theme}/${currentKeyNode.source}`;
+                    if (type === 'css') cssEntries.push(`${targetDir}/${theme}/${currentKeyNode.target}`);
                     break;
                 case 'copy':
                     let sourcePath = '';
@@ -131,7 +152,7 @@ function makeArrays(themes, resourceDir, targetDir) {
             }
         }
     }
-    return { entries, copies };
+    return { entries, copies, cssEntries };
 }
 
 /**
@@ -146,20 +167,10 @@ function discoverThemes(resourceDir) {
 }
 
 function resolveConfig(env = {}, argv = {}) {
-    // Explicit / default theme definitions
-    const themesForFrontend = [
-        {
-            theme: { source: 'modern', type: 'theme' },
-            assets: [
-                { source: 'js/app.js', target: 'js/app', type: 'js' },
-                { source: 'sass/app.scss', target: 'css/app', type: 'css' },
-                { source: 'img', target: 'img', type: 'copy' },
-                { source: 'fonts', target: 'fonts', type: 'copy' }
-            ]
-        }
-    ];
+    // No theme is named here: themes come from a manifest (optional) and from the folders found.
+    const themesForFrontend = [];
 
-    // Merge external theme manifest if present (matches PHP HashtagCMS parity)
+    // Themes that list their own assets (matches PHP HashtagCMS parity)
     const manifestPaths = [
         path.resolve(__dirname, 'config/webpack.themes.json'),
         path.resolve(__dirname, 'webpack.themes.json')
@@ -215,9 +226,24 @@ function resolveConfig(env = {}, argv = {}) {
 
     const isProduction = (argv && argv.mode === 'production') || process.env.NODE_ENV === 'production';
 
+    // Tailwind scans only the theme being built: its templates folder
+    // (templates/views/fe/<theme>), found from the stylesheet's own path.
+    const themePostcss = loaderContext => {
+        const rel = path.relative(path.resolve(__dirname, RESOURCE_DIR), loaderContext.resourcePath);
+        const theme = rel.split(path.sep)[0];
+        return {
+            plugins: [
+                require('@tailwindcss/postcss')({ base: path.resolve(__dirname, TEMPLATES_DIR, theme) }),
+                autoprefixer(),
+                ...(isProduction ? [cssnano()] : [])
+            ]
+        };
+    };
+
     const plugins = [
         new CaseSensitivePathsPlugin(),
-        new MiniCssExtractPlugin({ filename: '[name].css' })
+        new MiniCssExtractPlugin({ filename: '[name].css' }),
+        new DropCssEntryScripts(built.cssEntries)
     ];
     if (built.copies.length > 0) {
         plugins.push(new CopyWebpackPlugin({ patterns: built.copies }));
@@ -242,15 +268,7 @@ function resolveConfig(env = {}, argv = {}) {
                         { loader: 'css-loader', options: { url: false, importLoaders: 1 } },
                         {
                             loader: 'postcss-loader',
-                            options: {
-                                postcssOptions: {
-                                    plugins: [
-                                        require('@tailwindcss/postcss')({ content: TAILWIND_CONTENT_PATHS }),
-                                        autoprefixer(),
-                                        ...(isProduction ? [cssnano()] : [])
-                                    ]
-                                }
-                            }
+                            options: { postcssOptions: themePostcss }
                         }
                     ]
                 },
@@ -261,15 +279,7 @@ function resolveConfig(env = {}, argv = {}) {
                         { loader: 'css-loader', options: { url: false, importLoaders: 1 } },
                         {
                             loader: 'postcss-loader',
-                            options: {
-                                postcssOptions: {
-                                    plugins: [
-                                        require('@tailwindcss/postcss')({ content: TAILWIND_CONTENT_PATHS }),
-                                        autoprefixer(),
-                                        ...(isProduction ? [cssnano()] : [])
-                                    ]
-                                }
-                            }
+                            options: { postcssOptions: themePostcss }
                         },
                         {
                             loader: 'sass-loader',

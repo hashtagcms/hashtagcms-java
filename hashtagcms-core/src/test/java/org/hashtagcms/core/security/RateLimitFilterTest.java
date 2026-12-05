@@ -43,6 +43,44 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void cacheActionsAreLimitedOnGetAndPostWithOrWithoutV1() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setCache("2,1");
+        RateLimitFilter filter = new RateLimitFilter(props);
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilterInternal(request("GET", "/api/cache/keys", "5.5.5.5"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("POST", "/api/private/cache/v1/clear-all", "5.5.5.5"), responseWithWriter(), chain);
+        HttpServletResponse third = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/api/cache/clear-key", "5.5.5.5"), third, chain);
+
+        verify(chain, times(2)).doFilter(any(), any());
+        verify(third).setStatus(429);
+        assertThat(RateLimitFilter.isCacheAction("/admin/cache/settings")).isFalse();
+        assertThat(RateLimitFilter.isCacheAction("/cache/v1/clear-load-data")).isTrue();
+    }
+
+    @Test
+    void profileAndSubscribeAliasesAreLimited() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setProfile("1,1");
+        props.setNewsletter("1,1");
+        RateLimitFilter filter = new RateLimitFilter(props);
+        FilterChain chain = mock(FilterChain.class);
+
+        filter.doFilterInternal(request("POST", "/api/auth/update-profile", "6.6.6.6"), responseWithWriter(), chain);
+        HttpServletResponse profile2 = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/api/user/v1/profile", "6.6.6.6"), profile2, chain);
+        filter.doFilterInternal(request("POST", "/api/public/common/v1/subscribe", "6.6.6.6"), responseWithWriter(), chain);
+        HttpServletResponse configure = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/api/public/common/v1/configure", "6.6.6.6"), configure, chain);
+
+        verify(chain, times(2)).doFilter(any(), any());
+        verify(profile2).setStatus(429);
+        verify(configure).setStatus(429);
+    }
+
+    @Test
     void differentClientsHaveIndependentBudgets() throws Exception {
         RateLimitProperties props = new RateLimitProperties();
         props.setLogin("1,1");

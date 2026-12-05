@@ -22,27 +22,27 @@
 
         <form th:action="@{/admin/rolesright/save}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-6">
-                <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
+                <input type="hidden" name="id" th:value="${data != null ? data['id'] : 0}"/>
                 <input type="hidden" name="backURL" th:value="${backURL}"/>
                 <input type="hidden" name="actionPerformed" th:value="${actionPerformed}"/>
 
                 <div>
                     <label for="name" th:class="${labelCls}">Permission Name <span class="text-red-500">*</span></label>
                     <input type="text" id="name" name="name" th:class="${inputCls}"
-                           th:value="${data != null ? data.name : ''}" required placeholder="e.g. ADMIN_ACCESS"/>
+                           th:value="${data != null ? data['name'] : ''}" required placeholder="e.g. ADMIN_ACCESS"/>
                     <p class="mt-1 text-[11px] text-slate-400">Unique system key used in access checks</p>
                 </div>
 
                 <div>
                     <label for="label" th:class="${labelCls}">Display Label</label>
                     <input type="text" id="label" name="label" th:class="${inputCls}"
-                           th:value="${data != null ? data.label : ''}" placeholder="e.g. Admin Access"/>
+                           th:value="${data != null ? data['label'] : ''}" placeholder="e.g. Admin Access"/>
                 </div>
 
                 <div>
                     <label for="description" th:class="${labelCls}">Description</label>
                     <input type="text" id="description" name="description" th:class="${inputCls}"
-                           th:value="${data != null ? data.description : ''}" placeholder="Short description of this permission"/>
+                           th:value="${data != null ? data['description'] : ''}" placeholder="Short description of this permission"/>
                 </div>
             </div>
 

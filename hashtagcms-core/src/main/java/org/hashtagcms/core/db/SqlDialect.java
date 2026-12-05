@@ -120,13 +120,14 @@ public final class SqlDialect {
     // Catalog queries ------------------------------------------------------------------------
 
     /**
-     * Base tables of the current schema, ordered by name, without Flyway's history table.
+     * Base tables of the current schema, ordered by name, without Flyway's history table
+     * or the background-job tables ({@code scheduled_tasks}, {@code background_jobs}).
      * With {@code withNameLike} the query takes one parameter: a LIKE pattern for the name.
      */
     public String listTablesSql(boolean withNameLike) {
         return "SELECT table_name FROM information_schema.tables WHERE table_schema = "
                 + currentSchemaExpression() + " AND table_type = 'BASE TABLE'"
-                + " AND table_name <> 'flyway_schema_history'"
+                + " AND table_name NOT IN ('flyway_schema_history', 'scheduled_tasks', 'background_jobs')"
                 + (withNameLike ? " AND table_name LIKE ?" : "")
                 + " ORDER BY table_name";
     }

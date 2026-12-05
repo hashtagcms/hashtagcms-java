@@ -11,8 +11,8 @@ Bound to `HashtagCmsProperties` (prefix `htcms.fe`), mirroring PHP `hashtagcms.p
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `htcms.fe.site-name` | string | `Hashtag CMS` | Public site name. |
-| `htcms.fe.theme` | string | `modern` | Active frontend theme id. |
-| `htcms.fe.theme_assets` | string | `assets/fe/modern` | Frontend asset base directory. |
+| `htcms.fe.theme-assets-base` | string | `assets/fe` | Base folder of every theme's assets; a theme's folder is `<base>/<themes.directory>`. Themes themselves come from the themes table. |
+| `htcms.fe.version` | string | *(blank)* | Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=`; blank adds nothing. |
 | `htcms.fe.site` | string | *(uuid)* | Default site context when the host maps to no site. |
 | `htcms.fe.platform` | string | `web` | Default platform. |
 | `htcms.fe.lang` | string | `en` | Default language iso code. |
@@ -44,7 +44,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.default-page` | string | `dashboard` | Landing controller when none is given. |
 | `htcms.admin.site_label` | string | `HashtagCMS - Admin` | Admin panel title. |
 | `htcms.admin.app-url` | string | *(blank)* | Absolute app URL; blank = context-relative links. |
-| `htcms.admin.version` | string | *(build id)* | Backend asset cache-buster. |
+| `htcms.admin.version` | string | *(build id)* | Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets. |
 | `htcms.admin.theme-base` | string | `be` | Admin theme parent folder (the `be` in `be/modern`). |
 | `htcms.admin.theme-folder` | string | `modern` | **Admin theme folder — single knob.** Drives all four paths below; set to e.g. `classic` to switch themes. |
 | `htcms.admin.theme` | string | *(derived)* `<base>/<folder>` | Admin theme id. Set to override the derived value. |
@@ -52,7 +52,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.resource_dir` | string | *(derived)* `<base>/<folder>` | Admin view directory. Set to override. |
 | `htcms.admin.common_view_path` | string | *(derived)* `views/<base>/<folder>/common` | Shared admin fragments path. Set to override. |
 | `htcms.admin.media_path` | string | `/storage/media` | Media base path. |
-| `htcms.admin.show_delete_popup` | boolean | `false` | Confirm before delete. |
+| `htcms.admin.show_delete_popup` | boolean | `true` | Confirm before delete (with "Don't ask again" for the rest of the browser session). |
 | `htcms.admin.show_download_button` | boolean | `true` | Show the listing download button. |
 | `htcms.admin.records-per-page` | long | `20` | Listing page size. |
 | `htcms.admin.permissions.module-cache-ttl` | long | `86400` | Permission module cache TTL (seconds). |
@@ -79,14 +79,18 @@ Bound to `ApiProperties` (prefix `cms.api`), mirroring PHP `hashtagcmsapi.php`.
 | `cms.api.cache.load-data-ttl` | long | `14400` | load-data cache TTL (seconds). |
 | `cms.api.cache.load-data-mobile-ttl` | long | `14400` | load-data (mobile) cache TTL (seconds). |
 | `cms.api.cache.load-config-ttl` | long | `14400` | load-config cache TTL (seconds). |
-| `cms.api.throttle.contact` | string | `2,1` | Rate limit `requests,minutes`. |
-| `cms.api.throttle.subscribe` | string | `2,1` | Rate limit. |
-| `cms.api.throttle.analytics` | string | `100,1` | Rate limit. |
-| `cms.api.throttle.admin` | string | `60,1` | Rate limit. |
-| `cms.api.throttle.profile` | string | `5,1` | Rate limit. |
+| `cms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`CMS_SECURITY_RATE_LIMIT_ENABLED`). |
+| `cms.security.rate-limit.login` | string | `10,1` | `requests,minutes` for login (frontend and API). |
+| `cms.security.rate-limit.register` | string | `5,1` | Registration. |
+| `cms.security.rate-limit.password-reset` | string | `3,1` | Password reset email and reset. |
+| `cms.security.rate-limit.contact` | string | `2,1` | Contact form. |
+| `cms.security.rate-limit.newsletter` | string | `2,1` | Newsletter, subscribe and configure. |
+| `cms.security.rate-limit.profile` | string | `5,1` | Profile updates (frontend and API). |
+| `cms.security.rate-limit.kpi` | string | `100,1` | KPI / analytics publish. |
+| `cms.security.rate-limit.cache` | string | `30,1` | Cache-management calls, GET or POST. |
 
 > **Note:** The API path prefix is actively wired via `ApiWebConfig`. You can configure it using
 > `cms.api.prefix` (e.g. `/api`), `cms.api.route-prefix` (e.g. `api/hashtagcms`), PHP config key
 > `hashtagcmsapi.route_prefix`, or environment variable `HASHTAGCMS_API_PREFIX`. Prefixes are
 > automatically normalized (leading slash ensured, trailing slashes trimmed) and dynamically applied
-> across all API endpoints. Other properties (throttles, cache TTLs) mirror the PHP config surface.
+> across all API endpoints. Other properties (cache TTLs) mirror the PHP config surface; rate limits are `cms.security.rate-limit.*`.

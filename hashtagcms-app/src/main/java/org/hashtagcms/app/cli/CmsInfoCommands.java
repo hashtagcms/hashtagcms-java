@@ -54,8 +54,8 @@ public class CmsInfoCommands {
         return """
                 Hashtag CMS — getting started
                 ------------------------------
-                1. Configure the database + Redis in application.properties (and the
-                   config/hashtagcms*.properties files).
+                1. Configure the database in application.properties (and the
+                   config/hashtagcms*.properties files). Redis is optional: REDIS_ENABLED=true.
                 2. Ensure the schema/seed data is present (Flyway or an imported dump).
                 3. Start the web app:      java -jar hashtagcms-app.jar
                 4. Admin panel:            <context-path><admin-prefix>, default /hashtag-cms/admin
@@ -65,6 +65,7 @@ public class CmsInfoCommands {
                   ./htcms cms:user-password <email> <password>   reset a user's password
                   ./htcms cms:module                             create an admin module (wizard)
                   ./htcms cms:register-modules-from-view-folder  register frontend modules from a theme
+                  ./htcms cms:version-bump [--fe|--be]           bump the ?v= asset version after a release
                 """;
     }
 }

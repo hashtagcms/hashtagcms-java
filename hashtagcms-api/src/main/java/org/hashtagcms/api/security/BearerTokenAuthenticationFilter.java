@@ -1,5 +1,7 @@
 package org.hashtagcms.api.security;
 
+import org.hashtagcms.api.config.ApiProperties;
+import org.hashtagcms.api.config.ApiWebConfig;
 import org.hashtagcms.api.service.ApiTokenService;
 import org.hashtagcms.core.model.User;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
@@ -8,6 +10,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -38,15 +42,25 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     private final ApiTokenService apiTokenService;
     private final UserRepository userRepository;
 
+    /** The API URL prefix with a trailing slash, e.g. {@code /api/}; follows {@code cms.api.prefix}. */
+    private String apiPrefix = "/api/";
+
     public BearerTokenAuthenticationFilter(ApiTokenService apiTokenService, UserRepository userRepository) {
         this.apiTokenService = apiTokenService;
         this.userRepository = userRepository;
     }
 
+    /** Uses the same prefix resolution as the API controllers, so a custom prefix is honoured. */
+    @Autowired
+    void setPrefix(Environment env, org.springframework.beans.factory.ObjectProvider<ApiProperties> properties) {
+        String p = ApiWebConfig.resolvePrefix(env, properties.getIfAvailable());
+        this.apiPrefix = (p == null || p.isBlank() ? "/api" : p) + "/";
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!request.getServletPath().startsWith("/api/")) {
+        if (!request.getServletPath().startsWith(apiPrefix)) {
             chain.doFilter(request, response);
             return;
         }

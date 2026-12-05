@@ -26,8 +26,16 @@ public class FrontendHelper {
         this.contextPath = org.hashtagcms.core.web.ContextPaths.normalize(contextPath);
     }
 
-    @Value("${htcms.fe.theme_assets:assets/fe/modern}")
+    /** The theme asset base for this render ({@code assets/fe/<theme directory>}); set per page from the themes table. */
     private String themeAssets;
+
+    /** Frontend asset cache-buster (PHP: {@code FE_RESOURCE_VERSION}); blank adds nothing to asset URLs. */
+    private String version = "";
+
+    @Value("${htcms.fe.version:}")
+    void setVersion(String version) {
+        this.version = version == null ? "" : version.trim();
+    }
 
     /** Admin panel base path (PHP: {@code hashtagcmsadmin.cmsInfo.base_path}); used by {@link #adminPath(String)}. */
     @Value("${cms.admin.prefix:/admin}")
@@ -53,8 +61,9 @@ public class FrontendHelper {
 
     /** Copy constructor used to build per-render, theme-scoped instances. */
     private FrontendHelper(String contextPath, String themeAssets, String adminPrefix,
-                           TranslationService translationService, String locale, String urlPrefix) {
+                           TranslationService translationService, String locale, String urlPrefix, String version) {
         this.contextPath = contextPath;
+        this.version = version;
         this.themeAssets = themeAssets;
         this.adminPrefix = adminPrefix;
         this.translationService = translationService;
@@ -66,17 +75,17 @@ public class FrontendHelper {
      * Returns a per-render copy whose {@link #img(String)} / {@link #asset(String)}
      * resolve against the given theme asset base (e.g. {@code assets/fe/classic}),
      * so module templates reference the assets of the <b>category's</b> theme. When
-     * the override is blank the configured default asset base is kept.
+     * the override is blank the current asset base is kept.
      */
     public FrontendHelper withThemeAssets(String themeAssetsOverride) {
         String base = (themeAssetsOverride != null && !themeAssetsOverride.isBlank())
                 ? themeAssetsOverride : this.themeAssets;
-        return new FrontendHelper(this.contextPath, base, this.adminPrefix, this.translationService, this.locale, this.urlPrefix);
+        return new FrontendHelper(this.contextPath, base, this.adminPrefix, this.translationService, this.locale, this.urlPrefix, this.version);
     }
 
     /** Per-render copy bound to a render locale (used for {@link #trans(String, String)}). */
     public FrontendHelper withLocale(String localeIso) {
-        return new FrontendHelper(this.contextPath, this.themeAssets, this.adminPrefix, this.translationService, localeIso, this.urlPrefix);
+        return new FrontendHelper(this.contextPath, this.themeAssets, this.adminPrefix, this.translationService, localeIso, this.urlPrefix, this.version);
     }
 
     /**
@@ -86,7 +95,7 @@ public class FrontendHelper {
      */
     public FrontendHelper withUrlPrefix(String prefix) {
         String p = (prefix != null && !prefix.isBlank()) ? trimSlashes(prefix) : null;
-        return new FrontendHelper(this.contextPath, this.themeAssets, this.adminPrefix, this.translationService, this.locale, p);
+        return new FrontendHelper(this.contextPath, this.themeAssets, this.adminPrefix, this.translationService, this.locale, p, this.version);
     }
 
     /**
@@ -147,14 +156,51 @@ public class FrontendHelper {
         return s.substring(start, end);
     }
 
-    /** Theme image resource URL (mirrors htcms_get_image_resource). */
+    /** Theme image URL with the version (kept for older templates; same as {@link #image(String)}). */
     public String img(String name) {
-        return contextPath + "/" + themeAssets + "/img/" + name;
+        return image(name);
     }
 
-    /** Theme asset base (css/js live under here). */
+    /** Any file under the theme's asset folder, with the version: {@code asset('js/app.js')}. */
     public String asset(String rel) {
-        return contextPath + "/" + themeAssets + "/" + rel;
+        return versioned(contextPath + "/" + themeAssets + "/" + stripLeadingSlash(rel));
+    }
+
+    /** Theme CSS URL with the version (mirrors PHP {@code htcms_get_css_resource}). */
+    public String css(String name) {
+        return asset("css/" + stripLeadingSlash(name));
+    }
+
+    /** Theme JS URL with the version (mirrors PHP {@code htcms_get_js_resource}). */
+    public String js(String name) {
+        return asset("js/" + stripLeadingSlash(name));
+    }
+
+    /** Theme image URL with the version (mirrors PHP {@code htcms_get_image_resource}). */
+    public String image(String name) {
+        return asset("img/" + stripLeadingSlash(name));
+    }
+
+    /** The frontend asset version ({@code htcms.fe.version}); blank when not set. */
+    public String getVersion() {
+        return version;
+    }
+
+    /** Appends {@code ?v=<version>} (or {@code &v=} when the URL has a query); unchanged when the version is blank. */
+    public static String appendVersion(String url, String version) {
+        if (url == null || version == null || version.isBlank()) {
+            return url;
+        }
+        return url + (url.contains("?") ? "&" : "?") + "v=" + version;
+    }
+
+    private String versioned(String url) {
+        return appendVersion(url, version);
+    }
+
+    private static String stripLeadingSlash(String s) {
+        if (s == null) return "";
+        return s.startsWith("/") ? s.substring(1) : s;
     }
 
     /**
@@ -250,12 +296,20 @@ public class FrontendHelper {
         return formatDate(date, "yyyy-MM-dd");
     }
 
-    /** Sanitize string (mirrors PHP {@code sanitize}). */
+    private static final java.util.regex.Pattern SCRIPT_BLOCK = java.util.regex.Pattern.compile(
+            "(script.*?(?:/|&#47;|&#x0002F;)script)",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE | java.util.regex.Pattern.DOTALL);
+
+    /**
+     * Removes script blocks and keeps the rest of the text (PHP {@code sanitize}): the same
+     * pattern, so {@code <script>…</script>} (also with an encoded {@code /}) disappears and
+     * ordinary text, spaces and punctuation stay.
+     */
     public String sanitize(String str) {
         if (str == null) {
             return "";
         }
-        return str.replaceAll("[^a-zA-Z0-9-_]", "");
+        return SCRIPT_BLOCK.matcher(str).replaceAll("");
     }
 
     /**

@@ -19,7 +19,7 @@ There are two ways to run HashtagCMS Java:
 | JDK | **21** (the build uses Lombok; run Maven under JDK 21) |
 | Maven | 3.9+ |
 | Database | MySQL 8.x, MariaDB 10.6+ or PostgreSQL 13+ (the JDBC URL picks it) |
-| Redis | Optional; used for caching when `cache.enabled=true` |
+| Redis | Optional, off by default (in-memory cache). Set `REDIS_ENABLED=true` to use it |
 | Node.js | Only to rebuild admin/frontend assets (bundled via the Maven build) |
 
 > The bundle can also run against shared infrastructure from

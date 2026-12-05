@@ -83,13 +83,28 @@ class CacheControllerTest {
     }
 
     @Test
-    void clearSiteConfigClearsNamedCacheWhenNoRedis() {
+    void clearSiteConfigWithoutSiteIs400AndClearsNothing() {
         authenticate();
         CacheManager cm = mock(CacheManager.class);
         Cache sc = mock(Cache.class);
         when(cm.getCache(anyString())).thenReturn(sc);
-        ResponseEntity<?> r = controller(cm).clearSiteConfig(null, null);
+        assertThat(controller(cm).clearSiteConfig(null, null).getStatusCode().value()).isEqualTo(400);
+        assertThat(controller(cm).clearLoadData(" ", null).getStatusCode().value()).isEqualTo(400);
+        verify(sc, org.mockito.Mockito.never()).clear();
+    }
+
+    @Test
+    void inMemoryClearRemovesOnlyThatSitesEntries() {
+        authenticate();
+        org.springframework.cache.concurrent.ConcurrentMapCache cache =
+                new org.springframework.cache.concurrent.ConcurrentMapCache("x");
+        cache.put(org.hashtagcms.core.CacheConstant.sitePrefix("a") + "home", 1);
+        cache.put(org.hashtagcms.core.CacheConstant.sitePrefix("b") + "home", 2);
+        CacheManager cm = mock(CacheManager.class);
+        when(cm.getCache(anyString())).thenReturn(cache);
+        ResponseEntity<?> r = controller(cm).clearSiteConfig(null, "a");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
-        verify(sc).clear();
+        assertThat(cache.getNativeCache()).hasSize(1);
+        assertThat(cache.get(org.hashtagcms.core.CacheConstant.sitePrefix("b") + "home")).isNotNull();
     }
 }

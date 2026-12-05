@@ -51,7 +51,7 @@ public class SiteController extends BaseController<Site, Long> {
     @Autowired private org.hashtagcms.admin.baseoperations.UserOperations userOperations;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private org.hashtagcms.admin.service.SiteClonerService siteClonerService;
-    @Autowired private org.hashtagcms.admin.service.SiteCloneJobRegistry siteCloneJobRegistry;
+    @Autowired private org.hashtagcms.admin.jobs.BackgroundJobs backgroundJobs;
     @org.springframework.beans.factory.annotation.Value("${server.servlet.context-path:}") private String contextPath;
     @org.springframework.beans.factory.annotation.Value("${cms.admin.prefix}") private String adminPrefix;
 
@@ -132,7 +132,15 @@ public class SiteController extends BaseController<Site, Long> {
         if (isCreate) saveData.put("insert_by", userId);
         saveData.put("update_by", userId);
 
-        return saveWithLang(request, saveData, langData, model);
+        String view = saveWithLang(request, saveData, langData, model);
+        if (!isCreate) {
+            try {
+                clearSiteCaches(Long.valueOf(String.valueOf(request.get("id"))));
+            } catch (NumberFormatException ignored) {
+                // no id: nothing cached for this site yet
+            }
+        }
+        return view;
     }
 
     // ── Settings panel ───────────────────────────────────────────────────────────
@@ -383,6 +391,7 @@ public class SiteController extends BaseController<Site, Long> {
             }
         }
 
+        clearSiteConfigCache(siteId);
         return ResponseEntity.ok(Map.of("isSaved", 1, "ids", ids));
     }
 
@@ -421,6 +430,7 @@ public class SiteController extends BaseController<Site, Long> {
             }
         }
 
+        clearSiteConfigCache(siteId);
         Object freshData = getBySiteData(siteId, removeWhat);
         return ResponseEntity.ok(Map.of("deleted", 1, "siteData", freshData));
     }
@@ -448,6 +458,7 @@ public class SiteController extends BaseController<Site, Long> {
         Long toSiteId   = Long.valueOf(tId.toString());
 
         Map<String, Integer> counts = siteClonerService.copySettingsItem(copyWhat, fromSiteId, toSiteId);
+        clearSiteConfigCache(toSiteId);
         Object freshData = getBySiteData(toSiteId, copyWhat);
 
         int copied  = counts.getOrDefault("copied", 0);
@@ -566,11 +577,12 @@ public class SiteController extends BaseController<Site, Long> {
 
     // ── Async clone site (PHP: AsyncSiteCloning trait) ──────────────────────────────
     // PHP dispatches a queue job (SmartJobDispatcher + CloneSiteJob) and reports progress
-    // via SiteCloning{Started,Progress,Completed,Failed} events. Here, SiteClonerService
-    // .cloneSiteAsync runs on the dedicated "siteClonerExecutor" (@Async, see
-    // AdminAutoConfiguration) and publishes the same four events; SiteCloneJobRegistry
-    // listens for them and is what getCloneStatus polls. The current admin UI uses the
-    // synchronous /cloneSite endpoint; these give API parity for async callers.
+    // via SiteCloning{Started,Progress,Completed,Failed} events. Here the clone is a durable
+    // "site-clone" background job (BackgroundJobs, on db-scheduler): it is stored in the
+    // database, runs on whichever server claims it, survives restarts, and resumes from the
+    // last finished step. SiteCloneJobHandler publishes the same four events, and
+    // getCloneStatus reads the job's row, so any server can answer it. The current admin UI
+    // uses the synchronous /cloneSite endpoint; these give API parity for async callers.
 
     /**
      * PHP-parity: {@code AsyncSiteCloning::cloneSiteAsync} — validates the source/target
@@ -607,17 +619,21 @@ public class SiteController extends BaseController<Site, Long> {
         }
 
         Long userId = userOperations != null ? userOperations.getUserId() : 1L;
-        String jobId = "clone_" + System.currentTimeMillis() + "_" + Long.toHexString(Double.doubleToLongBits(Math.random()));
-        siteCloneJobRegistry.register(jobId, sourceSiteId, targetSiteId);
-
-        siteClonerService.cloneSiteAsync(sourceSiteId, targetSiteId, userId, jobId);
+        String jobId;
+        try {
+            jobId = backgroundJobs.enqueue(org.hashtagcms.admin.jobs.SiteCloneJobHandler.TYPE,
+                    org.hashtagcms.admin.jobs.BackgroundJobs.newJobId("clone"),
+                    org.hashtagcms.admin.jobs.SiteCloneJobHandler.payload(sourceSiteId, targetSiteId, userId), userId);
+        } catch (Exception e) {
+            return ResponseEntity.status(503).body(Map.of("status", 503, "title", "Error", "message", "Could not queue the clone: " + e.getMessage()));
+        }
 
         Map<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("status", 202);
         body.put("title", "Cloning Started");
         body.put("message", "Site cloning has started in the background.");
         body.put("job_id", jobId);
-        body.put("dispatch_method", "async_task_executor");
+        body.put("dispatch_method", "background_job");
         body.put("source_site", Map.of("id", sourceSite.getId(), "name", sourceSite.getName()));
         body.put("target_site", Map.of("id", targetSite.getId(), "name", targetSite.getName()));
         body.put("polling_url", getAdminPath() + "/site/clone/status/" + jobId);
@@ -630,10 +646,8 @@ public class SiteController extends BaseController<Site, Long> {
      */
     @GetMapping({"/getCloneStatus/{jobId}", "/clone/status/{jobId}"})
     public ResponseEntity<?> getCloneStatus(@PathVariable("jobId") String jobId) {
-        Map<String, Object> status = siteCloneJobRegistry.get(jobId);
-        if (status == null) {
-            return ResponseEntity.status(404).body(Map.of("status", 404, "message", "Job not found or expired"));
-        }
-        return ResponseEntity.ok(status);
+        return backgroundJobs.status(jobId, org.hashtagcms.admin.jobs.SiteCloneJobHandler.TYPE)
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.status(404).body(Map.of("status", 404, "message", "Job not found or expired")));
     }
 }

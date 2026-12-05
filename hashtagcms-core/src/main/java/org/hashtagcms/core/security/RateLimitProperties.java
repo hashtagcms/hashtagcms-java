@@ -11,8 +11,7 @@ import org.springframework.stereotype.Component;
  * and the API module's equivalents/aliases (matched by path suffix in
  * {@link RateLimitFilter}, since the API prefix is configurable). Bound from
  * {@code cms.security.rate-limit.*}; each limit is {@code "<maxRequests>,<windowMinutes>"},
- * matching the string style already used by {@code ApiProperties.Throttle} (PHP:
- * {@code throttle_*}).
+ * the same style as PHP's {@code throttle_*} settings.
  *
  * <p>Enforced by {@link RateLimitFilter}. Previously these limits existed only as
  * config (unread anywhere) — none of these routes were actually throttled.</p>
@@ -31,6 +30,8 @@ public class RateLimitProperties {
     private String kpi = "100,1";
     private String newsletter = "2,1";
     private String cache = "30,1";
+    /** Profile updates (frontend and API), PHP: throttle_profile. */
+    private String profile = "5,1";
 
     Limit limitFor(String key) {
         String spec = switch (key) {
@@ -41,6 +42,7 @@ public class RateLimitProperties {
             case "kpi" -> kpi;
             case "newsletter" -> newsletter;
             case "cache" -> cache;
+            case "profile" -> profile;
             default -> throw new IllegalArgumentException("Unknown rate-limit key: " + key);
         };
         String[] parts = spec.split(",");

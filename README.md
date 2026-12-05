@@ -52,7 +52,7 @@ instead, see [Install (consumer app)](#install-consumer-app) below. The longer g
 | JDK 21 | Run Maven under JDK 21 too (the build uses Lombok) |
 | Maven 3.9+ | Builds the modules and the bundle jar |
 | A database | MySQL 8, MariaDB 10.6+ or PostgreSQL 13+ |
-| Redis | Optional. Used for caching; you can turn caching off instead (step 5) |
+| Redis | Optional and off by default. Turn it on for a shared cache (step 5) |
 | Node.js | Only if you change the admin or site assets |
 
 ### 2. Get the code and build
@@ -95,16 +95,20 @@ export SPRING_DATASOURCE_USERNAME=root
 export SPRING_DATASOURCE_PASSWORD='your-db-password'
 ```
 
-### 5. Choose a cache
+### 5. Choose a cache (optional)
 
-With Redis running on `localhost:6379` there is nothing to do. Otherwise point to your
-Redis with `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT` and
-`SPRING_DATA_REDIS_PASSWORD`, or run without Redis:
+Nothing to do by default: Redis is off and HashtagCMS caches in memory. To use Redis
+instead (for example when several instances should share one cache), turn it on and
+point to it:
 
 ```bash
-export CACHE_ENABLED=false
-export SPRING_CACHE_TYPE=simple
+export REDIS_ENABLED=true
+export SPRING_DATA_REDIS_HOST=localhost
+export SPRING_DATA_REDIS_PORT=6379
+export SPRING_DATA_REDIS_PASSWORD='your-redis-password'
 ```
+
+To turn caching off altogether, set `CACHE_ENABLED=false`.
 
 ### 6. Create the tables, the CMS data and your admin
 
@@ -173,7 +177,7 @@ See [docs/14-github-setup-and-upgrade.md](docs/14-github-setup-and-upgrade.md).
 ### Troubleshooting
 
 - **`Application jar not found`** from `./htcms`: build first (step 2).
-- **Cannot connect to Redis** at startup: start Redis or turn caching off (step 5).
+- **Cannot connect to Redis**: you set `REDIS_ENABLED=true`; start Redis, check the `SPRING_DATA_REDIS_*` settings, or remove `REDIS_ENABLED` to cache in memory (step 5).
 - **Admin login fails after install**: reset the password with
   `./htcms cms:user-password you@example.com 'New-password1!'`.
 - **Trying it without a database**: see

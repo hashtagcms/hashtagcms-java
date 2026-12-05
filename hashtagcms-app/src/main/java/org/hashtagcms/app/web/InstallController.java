@@ -65,7 +65,9 @@ import java.util.regex.Pattern;
 @ConditionalOnProperty(name = "htcms.installer.enabled", havingValue = "true", matchIfMissing = true)
 public class InstallController {
 
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InstallController.class);
+    /** Writes the install code to the local log only: never shipped to Graylog/Last9. */
+    private static final org.slf4j.Logger codeLog = org.slf4j.LoggerFactory.getLogger(
+            org.hashtagcms.core.logging.LogShipper.LOCAL_ONLY_LOGGER + ".installer");
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     static final String CODE_HEADER = "X-Install-Code";
 
@@ -120,7 +122,7 @@ public class InstallController {
     }
 
     private void logCode() {
-        log.warn("HashtagCMS is not installed yet. Open /install in your browser and enter this install code: {}", installCode);
+        codeLog.warn("HashtagCMS is not installed yet. Open /install in your browser and enter this install code: {}", installCode);
     }
 
     /** Constant-time check of the code a request carries; normalises case, spaces and dashes. */

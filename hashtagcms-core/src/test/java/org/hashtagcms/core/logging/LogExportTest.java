@@ -70,6 +70,15 @@ class LogExportTest {
     }
 
     @Test
+    void localOnlyLoggerIsNeverShipped() {
+        Capture c = new Capture();
+        LogShipper s = new LogShipper(props(false, "debug"), c);
+        s.offer("WARN", "install code: ABCD-EFGH-JKLM", LogShipper.LOCAL_ONLY_LOGGER + ".installer", "t", null, null, 1);
+        s.offer("WARN", "keep", "app.A", "t", null, null, 2);
+        assertThat(c.entries).extracting(LogEntry::message).containsExactly("keep");
+    }
+
+    @Test
     void failingExporterNeverThrowsAndCountsDrops() {
         LogShipper s = new LogShipper(props(false, "error"), entry -> { throw new RuntimeException("down"); });
         s.offer("ERROR", "x", "app.A", "t", null, null, 1);

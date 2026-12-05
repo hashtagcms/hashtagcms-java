@@ -103,7 +103,9 @@ class FrontendHelperTest {
         assertEquals("13/09/2026", h.formatDate(date, "dd/MM/yyyy"));
         assertEquals("", h.formatDate(null));
 
-        assertEquals("hello-world_123", h.sanitize("hello-world_123!@#"));
+        assertEquals("Hello, world! 1 < 2", h.sanitize("Hello, world! 1 < 2"));
+        assertEquals("a <> b", h.sanitize("a <script>alert(1)</script> b"));
+        assertEquals("a <> b", h.sanitize("a <SCRIPT src=x>&#47;script> b"));
         assertEquals("", h.sanitize(null));
     }
 

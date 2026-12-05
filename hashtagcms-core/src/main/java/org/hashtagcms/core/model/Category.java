@@ -75,6 +75,16 @@ public class Category extends CrudTimeProp implements Serializable {
     @Column(name = "wap_url")
     private String wapUrl;
 
+    /** Start showing the category (PHP {@code publish_at}); null shows it straight away. */
+    @Column(name = "publish_at")
+    @Temporal(TemporalType.TIMESTAMP)
+    private java.util.Date publishAt;
+
+    /** Stop showing the category (PHP {@code expire_at}); null never expires. */
+    @Column(name = "expire_at")
+    @Temporal(TemporalType.TIMESTAMP)
+    private java.util.Date expireAt;
+
     @Transient
     @HasOne(mappedBy = "langs", linkedId = "lang_id", linkedIValue = "1")
     private CategoryLang lang;

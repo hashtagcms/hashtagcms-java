@@ -3,6 +3,7 @@ package org.hashtagcms.core.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.persistence.Convert;
@@ -61,19 +62,17 @@ class PostgresMappingTest {
         assertFalse(CrudTimeProp.class.isAssignableFrom(CmsLog.class));
     }
 
-    /** The festival flags are real booleans in PostgreSQL but 0/1 numbers in the entity. */
+    /**
+     * The festival flags are smallint (PostgreSQL) / tinyint(1) (MySQL) columns, as in the V1
+     * baselines, so the Integer fields map to them directly. A boolean converter here made
+     * every festival save fail on PostgreSQL ("autoplay is of type smallint").
+     */
     @Test
-    void festivalFlagsConvertToBoolean() throws Exception {
+    void festivalFlagsStayNumbers() throws Exception {
         for (String name : List.of("autoplay", "loop", "hover", "controls", "hideOnComplete")) {
-            Convert convert = Festival.class.getDeclaredField(name).getAnnotation(Convert.class);
-            assertNotNull(convert, name);
-            assertEquals(IntegerBooleanConverter.class, convert.converter());
+            assertNull(Festival.class.getDeclaredField(name).getAnnotation(Convert.class), name);
+            assertEquals(Integer.class, Festival.class.getDeclaredField(name).getType(), name);
         }
-        IntegerBooleanConverter c = new IntegerBooleanConverter();
-        assertEquals(Boolean.TRUE, c.convertToDatabaseColumn(1));
-        assertEquals(Boolean.FALSE, c.convertToDatabaseColumn(0));
-        assertEquals(1, c.convertToEntityAttribute(true));
-        assertEquals(0, c.convertToEntityAttribute(false));
     }
 
     /**

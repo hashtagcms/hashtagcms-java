@@ -39,6 +39,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HomeController {
 
+    /** HTML with its charset named, so the browser never guesses (a guess turns an em dash into "â€”"). */
+    private static final MediaType HTML_UTF8 = new MediaType(MediaType.TEXT_HTML, java.nio.charset.StandardCharsets.UTF_8);
+
     private final LoadDataProvider loadDataProvider;
     private final PageRenderer pageRenderer;
     private final SiteRepository siteRepository;
@@ -59,6 +62,22 @@ public class HomeController {
      */
     @Value("${htcms.fe.mandatory-module-check:true}")
     private boolean mandatoryModuleCheck = true;
+
+    /** Posts on the blog home (PHP: blog_per_page). */
+    @Value("${htcms.fe.blog-per-page:10}")
+    private int blogPerPage = 10;
+
+    /** Body of the 503 page while a site is under maintenance; plain text is wrapped in a page. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.fe.maintenance-html:Site is under maintenance}")
+    private String maintenanceHtml = "Site is under maintenance";
+
+    /** The site's theme (for its 404 page); absent in setups with no local database. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.ThemeRepository themeRepository;
+
+    /** Reads the latest posts for the blog home; absent in setups with no local database. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     /** Home page (category "/"). */
     @GetMapping("/")
@@ -169,20 +188,32 @@ public class HomeController {
             Map<String, Object> queryParams = new java.util.HashMap<>();
             ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, false);
 
+            // Maintenance mode (PHP SiteConfigResolver): a site flagged under_maintenance answers
+            // every frontend page with 503 and Retry-After, so search engines come back later.
+            if (data != null && data.getMetaData() != null && data.getMetaData().getSite() != null
+                    && data.getMetaData().getSite().getUnderMaintenance() == 1) {
+                return maintenance();
+            }
+
+            // Blog home (PHP BlogController::index): /blog with no post in the URL lists the
+            // latest posts in place of the single-post module, so it has no mandatory content.
+            List<Map<String, Object>> blogPosts = blogHomePosts(data, category);
+
             // Mandatory-module guard (PHP FrontendBaseController): a mandatory module that
             // returned nothing means there is no content for this URL → 404.
-            if (mandatoryModuleCheck && data != null && Boolean.FALSE.equals(data.getIsContentFound())) {
+            if (mandatoryModuleCheck && blogPosts == null && data != null && Boolean.FALSE.equals(data.getIsContentFound())) {
                 log.debug("[frontend] mandatory module returned no content for '{}'", category);
-                return notFound(category);
+                return notFound(category, site);
             }
 
             // Required-login guard (Laravel: guests hitting a protected category, or a page
-            // whose module row has required_login=1, are bounced to /login?redirect=<intended>,
+            // whose SEO module row has required_login=1, are bounced to /login?redirect=<intended>,
             // then returned after login).
             CategoryData cat = data != null && data.getMetaData() != null ? data.getMetaData().getCategory() : null;
             boolean loginRequired = (cat != null && cat.getRequiredLogin() == 1)
                     || (data != null && Boolean.TRUE.equals(data.getIsLoginRequired()));
-            if (loginRequired && !isAuthenticated()) {
+            // Never from the login page itself: that would send the guest to itself in a loop.
+            if (loginRequired && !isAuthenticated() && !"login".equals(category)) {
                 // Bounce to the (lang/platform-prefixed) login page, and remember the ORIGINAL
                 // localized URL so the visitor returns to it in the same language after signing in.
                 String ctx = httpRequest.getContextPath();
@@ -204,28 +235,96 @@ public class HomeController {
             if (redirect != null && !redirect.isBlank()) {
                 extras.put("redirect", redirect);
             }
+            if (blogPosts != null) {
+                extras.put(PageRenderer.VIEW_OVERRIDES, Map.of("story",
+                        new PageRenderer.ViewOverride("stories", Map.of("results", blogPosts))));
+                extras.put("isBlogHome", true);
+            }
             return ResponseEntity.ok()
-                    .contentType(MediaType.TEXT_HTML)
+                    .contentType(HTML_UTF8)
                     .body(pageRenderer.render(data, extras, langOrPlatformInUrl));
         } catch (org.hashtagcms.core.exceptions.ResourceNotFoundException nf) {
             // Unknown category/page → 404 (not a server error).
             log.debug("[frontend] no such page '{}': {}", category, nf.getMessage());
-            return notFound(category);
+            return notFound(category, site);
         } catch (Exception ex) {
             log.warn("[frontend] could not render category '{}'", category, ex);
             return ResponseEntity.status(502)
-                    .contentType(MediaType.TEXT_HTML)
+                    .contentType(HTML_UTF8)
                     .body("<!doctype html><html><body style='font-family:sans-serif;padding:2rem'>"
                             + "<h1>Page temporarily unavailable</h1><p>Could not load content for <code>"
                             + escapeHtml(category) + "</code>.</p></body></html>");
         }
     }
 
-    /** The theme's 404 page, or a plain one when the theme has none. */
-    private ResponseEntity<String> notFound(String category) {
-        String themed = pageRenderer.renderNotFound(category);
+    /** The 503 page of a site under maintenance (PHP {@code hashtagcms.message.maintenance.html}). */
+    private ResponseEntity<String> maintenance() {
+        String content = maintenanceHtml != null && !maintenanceHtml.isBlank() ? maintenanceHtml : "Site is under maintenance";
+        if (!content.contains("<html")) {
+            content = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Maintenance</title></head><body>" + content + "</body></html>";
+        }
+        return ResponseEntity.status(503)
+                .header("Retry-After", "3600")
+                .contentType(HTML_UTF8)
+                .body(content);
+    }
+
+    /**
+     * The latest published posts when this is the blog home (the {@code blog} category with no
+     * post in the URL), newest first; otherwise null.
+     */
+    private List<Map<String, Object>> blogHomePosts(ContentResponse data, String category) {
+        if (jdbcTemplate == null || data == null || data.getMetaData() == null) {
+            return null;
+        }
+        var meta = data.getMetaData();
+        CategoryData cat = meta.getCategory();
+        if (cat == null || !"blog".equalsIgnoreCase(cat.getLinkRewrite()) || !"blog".equalsIgnoreCase(category)
+                || meta.getSite() == null || meta.getLang() == null) {
+            return null;
+        }
+        try {
+            return jdbcTemplate.queryForList(
+                    "SELECT p.id, p.link_rewrite, p.category_id, p.read_count, p.author, p.created_at, "
+                    + "c.link_rewrite AS category_link_rewrite, pl.name, pl.title, pl.description, pl.page_content, "
+                    + "(SELECT COUNT(*) FROM comments cm WHERE cm.page_id = p.id AND cm.deleted_at IS NULL) AS comments_count "
+                    + "FROM pages p JOIN page_langs pl ON pl.page_id = p.id AND pl.lang_id = ? "
+                    + "JOIN categories c ON c.id = p.category_id "
+                    + "WHERE p.site_id = ? AND p.category_id = ? AND p.content_type = 'blog' AND p.publish_status = 1 "
+                    + "AND p.deleted_at IS NULL "
+                    + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
+                    + "AND (p.expire_at IS NULL OR p.expire_at >= CURRENT_TIMESTAMP) "
+                    + "ORDER BY p.created_at DESC, p.id DESC LIMIT " + Math.max(1, Math.min(blogPerPage, 100)),
+                    meta.getLang().getId(), meta.getSite().getId(), cat.getId());
+        } catch (Exception e) {
+            log.warn("[frontend] could not list the latest blog posts: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** The directory of the site's theme (sites.theme_id), or null when it can't be found. */
+    private String siteThemeDirectory(String siteContext) {
+        if (themeRepository == null || siteContext == null || siteContext.isBlank()) {
+            return null;
+        }
+        try {
+            Site site = siteRepository.findByContext(siteContext);
+            if (site == null || site.getThemeId() == null) {
+                return null;
+            }
+            var theme = themeRepository.findThemeByIdCached(site.getThemeId());
+            return theme != null ? theme.getDirectory() : null;
+        } catch (Exception e) {
+            log.debug("[frontend] no theme for site '{}': {}", siteContext, e.getMessage());
+            return null;
+        }
+    }
+
+    /** The site theme's 404 page, or a plain one when the theme has none. */
+    private ResponseEntity<String> notFound(String category, String siteContext) {
+        String themed = pageRenderer.renderNotFound(category, siteThemeDirectory(siteContext));
         return ResponseEntity.status(404)
-                .contentType(MediaType.TEXT_HTML)
+                .contentType(HTML_UTF8)
                 .body(themed != null ? themed : "<!doctype html><html><body style='font-family:sans-serif;padding:2rem'>"
                         + "<h1>404 — Page not found</h1><p>No page exists for <code>"
                         + escapeHtml(category) + "</code>.</p></body></html>");

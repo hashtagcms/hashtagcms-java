@@ -6,7 +6,7 @@
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=EDGE; chrome=1">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="shortcut icon" th:href="@{/assets/be/modern/img/favicon.png}">
+    <link rel="shortcut icon" th:href="${#adminAssets.asset('img/favicon.png')}">
     <meta name="csrf-token" th:content="${_csrf != null ? _csrf.token : ''}">
     <title layout:fragment="title">HashtagCMS - Admin</title>
 
@@ -15,9 +15,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <link href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet" type="text/css">
-    <link rel="stylesheet" th:href="@{/assets/be/modern/css/app.css}"/>
+    <link rel="stylesheet" th:href="${#adminAssets.asset('css/app.css')}"/>
     <!-- Styling shim for legacy Bootstrap-markup add/edit forms (see admin-forms.css) -->
-    <link rel="stylesheet" th:href="@{/assets/be/modern/css/admin-forms.css}"/>
+    <link rel="stylesheet" th:href="${#adminAssets.asset('css/admin-forms.css')}"/>
 
     <script th:inline="javascript">
         (function () {
@@ -39,7 +39,7 @@
             };
             window.APP_URL = window.hashtagcms.contextPath;
             window.ADMIN_URL = window.hashtagcms.contextPath + window.hashtagcms.adminPrefix;
-            window.ASSETS_URL = window.hashtagcms.contextPath + '/assets/be/modern';
+            window.ASSETS_URL = /*[[${#adminAssets.assetBase}]]*/ '';
             window.Laravel = Object.assign({}, window.Laravel, {
                 csrfToken: csrf,
                 adminConfig: htcmsAdminConfig,
@@ -85,7 +85,7 @@
     <input type="hidden" th:name="${_csrf != null ? _csrf.parameterName : '_csrf'}" th:value="${_csrf != null ? _csrf.token : ''}"/>
 </form>
 
-<script type="text/javascript" th:src="@{/assets/be/modern/js/app.js}"></script>
+<script type="text/javascript" th:src="${#adminAssets.asset('js/app.js')}"></script>
 <th:block layout:fragment="scripts"></th:block>
 </body>
 </html>

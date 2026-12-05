@@ -28,6 +28,7 @@ public class LanguageController extends BaseController<Lang, Long> {
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     @Autowired private org.hashtagcms.admin.service.LangDataCopier langDataCopier;
     @Autowired private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Autowired private org.hashtagcms.admin.jobs.BackgroundJobs backgroundJobs;
 
     /** Queue acknowledgement returned by PHP {@code Lang::copyLangData(..., isQueue=true)}. */
     private static final java.util.List<Map<String, Object>> QUEUED = java.util.List.of(
@@ -87,13 +88,20 @@ public class LanguageController extends BaseController<Lang, Long> {
      * when the target has no rows yet), returning a per-table status report.
      *
      * <p>Like PHP ({@code copyLangData(..., isQueue=true)}) the copy runs in the background:
-     * a {@link org.hashtagcms.core.event.lang.CopyLangDataEvent} is published and handled
-     * asynchronously by {@code CopyLangDataListener}; the response only acknowledges the
-     * queued job.</p>
+     * a {@link org.hashtagcms.core.event.lang.CopyLangDataEvent} is published and
+     * {@code CopyLangDataListener} queues a durable {@code lang-copy} job for it. The
+     * response acknowledges the queued job and returns its {@code job_id}, which
+     * {@link #copyStatus} reports on.</p>
      */
     @PostMapping("/translateNow")
     @org.springframework.web.bind.annotation.ResponseBody
-    public org.springframework.http.ResponseEntity<?> translateNow(@RequestParam Map<String, Object> request) {
+    public org.springframework.http.ResponseEntity<?> translateNow(
+            @RequestParam(required = false) Map<String, Object> formParams,
+            @org.springframework.web.bind.annotation.RequestBody(required = false) Map<String, Object> bodyParams) {
+        // The admin's Content Copier posts JSON ({sourceLang, targetLang, tables: [...]});
+        // form posts are accepted too.
+        Map<String, Object> request = bodyParams != null && !bodyParams.isEmpty() ? bodyParams
+                : (formParams != null ? formParams : Map.of());
         var validation = validator.validate(request, Map.of(
                 "sourceLang", "required",
                 "targetLang", "required",
@@ -108,7 +116,10 @@ public class LanguageController extends BaseController<Lang, Long> {
 
         // tables may arrive as repeated params (Map keeps first) — read all raw values.
         java.util.List<String> tables = new java.util.ArrayList<>();
-        try {
+        if (request.get("tables") instanceof java.util.Collection<?> list) {
+            for (Object v : list) if (v != null && !v.toString().isBlank()) tables.add(v.toString().trim());
+        }
+        if (tables.isEmpty()) try {
             var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
             if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sa) {
                 String[] vals = sa.getRequest().getParameterValues("tables");
@@ -121,8 +132,25 @@ public class LanguageController extends BaseController<Lang, Long> {
             }
         }
 
-        eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(sourceLang, targetLang, tables));
-        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", 1, "message", QUEUED));
+        String jobId = org.hashtagcms.admin.jobs.BackgroundJobs.newJobId("langcopy");
+        try {
+            eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(sourceLang, targetLang, tables, jobId));
+        } catch (Exception e) {
+            return org.springframework.http.ResponseEntity.status(503).body(Map.of("isSaved", 0,
+                    "message", java.util.List.of(Map.of("table", "Queue", "status", 0,
+                            "message", "Could not queue the copy: " + e.getMessage()))));
+        }
+        return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", 1, "message", QUEUED, "job_id", jobId));
+    }
+
+    /** Status of a language copy queued by {@link #translateNow}: queued, processing, retrying, completed or failed. */
+    @org.springframework.web.bind.annotation.GetMapping("/copy/status/{jobId}")
+    @org.springframework.web.bind.annotation.ResponseBody
+    public org.springframework.http.ResponseEntity<?> copyStatus(@org.springframework.web.bind.annotation.PathVariable("jobId") String jobId) {
+        return backgroundJobs.status(jobId, org.hashtagcms.admin.jobs.LangCopyJobHandler.TYPE)
+                .<org.springframework.http.ResponseEntity<?>>map(org.springframework.http.ResponseEntity::ok)
+                .orElseGet(() -> org.springframework.http.ResponseEntity.status(404)
+                        .body(Map.of("status", 404, "message", "Job not found or expired")));
     }
 
     /**
