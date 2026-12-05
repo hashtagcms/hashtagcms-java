@@ -1,5 +1,6 @@
 package org.hashtagcms.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,6 +25,7 @@ public class Head implements Serializable {
     /** SEO meta values for the page. */
     private CategoryMeta meta;
 
-    /** Link element for the page head. */
-    private Links links;
+    /** Link elements for the page head (favicon and the like). */
+    @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) // the PHP API sends a list
+    private List<Links> links;
 }

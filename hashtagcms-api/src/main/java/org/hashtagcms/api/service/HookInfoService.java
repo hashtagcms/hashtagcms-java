@@ -112,7 +112,7 @@ public class HookInfoService {
 
         final Map<Long, Set<Long>> hookModuleMapping = new HashMap<>();
         moduleSites.forEach(ms -> {
-            Set<Long> ids = hookModuleMapping.computeIfAbsent(ms.getModuleSitePk().getHookId(), key -> new HashSet<>());
+            Set<Long> ids = hookModuleMapping.computeIfAbsent(ms.getModuleSitePk().getHookId(), key -> new java.util.TreeSet<>());
             ids.add(ms.getModuleSitePk().getModuleId());
         });
 
@@ -134,6 +134,8 @@ public class HookInfoService {
                     }
                 }
 
+                // As PHP: by position, and equal positions by module id (module_site's primary key order). The ids
+                // are walked in ascending order and the sort is stable.
                 moduleDataList.sort(Comparator.comparing(ModuleData::getPosition));
                 hookDataWithModule.setModules(moduleDataList);
             }

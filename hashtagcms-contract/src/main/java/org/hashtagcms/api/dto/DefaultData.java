@@ -18,6 +18,7 @@ import java.io.Serializable;
 @NoArgsConstructor
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@com.fasterxml.jackson.annotation.JsonPropertyOrder({"categoryId", "themeId", "platformId", "langId", "countryId", "currencyId", "category"})
 public class DefaultData implements Serializable {
     /** 
      * The default category ID for the site.
@@ -43,4 +44,10 @@ public class DefaultData implements Serializable {
      * The default country ID for the site.
      */
     private long countryId;
+
+    /** The site's default theme, as the PHP API sends it. */
+    private long themeId;
+
+    /** The site's default category, as the PHP API sends it. */
+    private CategoryAllData category;
 }

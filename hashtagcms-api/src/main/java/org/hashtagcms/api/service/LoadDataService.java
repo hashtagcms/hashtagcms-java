@@ -58,6 +58,26 @@ public class LoadDataService {
     @Autowired
     private ModuleInfoService moduleInfoService;
 
+    @Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.SiteLangRepository siteLangRepository;
+
+    // Where the theme assets are served, to fill the asset placeholders in the theme and category HTML the answer
+    // carries, as PHP's parseStringForPath does. The frontend's settings, so a bundle fills them as it serves them.
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.assets-base-url:${ASSET_URL:}}")
+    private String assetsBaseUrl = "";
+
+    @org.springframework.beans.factory.annotation.Value("${server.servlet.context-path:}")
+    private String contextPath = "";
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.theme-assets-base:assets/fe}")
+    private String themeAssetsBase = "assets/fe";
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.version:}")
+    private String assetVersion = "";
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.media-path:/storage/media}")
+    private String mediaPath = "/storage/media";
+
     @Autowired
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
@@ -114,6 +134,13 @@ public class LoadDataService {
         }
         final Theme theme = themeInfoService.getThemeInfo(resolvedThemeId, isCacheDown);
         final SiteData siteData = siteDataMapper.convert(site);
+        if (siteData.getTitle() == null && siteLangRepository != null) {
+            // PHP SiteResource: the site's title in the page's language.
+            org.hashtagcms.core.model.SiteLang siteLang = isCacheDown
+                    ? siteLangRepository.getSiteLangBySiteIdAndLangId(site.getId(), lang.getId())
+                    : siteLangRepository.getSiteLangBySiteIdAndLangIdCached(site.getId(), lang.getId());
+            if (siteLang != null) siteData.setTitle(siteLang.getTitle());
+        }
         final LangData langData = langDataMapper.convert(lang);
 
         final ModuleLoaderContext context = createContext(lang, categoryData,
@@ -137,7 +164,16 @@ public class LoadDataService {
         final List<ModuleData> modules = ModuleFlags.modules(themeData);
         final Map<String, Object> seoRow = ModuleFlags.seoRow(modules);
         meta.setPage(ModuleFlags.pageInfo(seoRow));
-        final Html html = ModuleFlags.html(categoryData, siteData, seoRow);
+        // PHP getHtmlMetaData: the theme's and category's HTML with the asset paths filled in, in meta.theme and html.
+        final String themeBase = org.hashtagcms.support.util.AssetPaths.themesBase(assetsBaseUrl, contextPath, themeAssetsBase)
+                + "/" + (themeData.getDirectory() == null ? "" : themeData.getDirectory());
+        final String favicon = StringUtils.isNotBlank(siteData.getFavicon())
+                ? org.hashtagcms.support.util.AssetPaths.media(siteData.getFavicon(), contextPath, mediaPath)
+                : themeBase + "/img/favicon.png";
+        final Html html = ModuleFlags.html(categoryData, siteData, seoRow, themeData, themeBase, assetVersion, favicon);
+        themeData.setHeaderContent(org.hashtagcms.support.util.AssetPaths.fill(themeData.getHeaderContent(), themeBase, assetVersion));
+        themeData.setFooterContent(org.hashtagcms.support.util.AssetPaths.fill(themeData.getFooterContent(), themeBase, assetVersion));
+        themeData.setSkeleton(org.hashtagcms.support.util.AssetPaths.fill(themeData.getSkeleton(), themeBase, assetVersion));
 
         ContentResponse response = ContentResponse.builder()
                 .html(html)
@@ -193,7 +229,7 @@ public class LoadDataService {
     private MetaData buildMetaData(final SiteData siteData, final CategoryData categoryData,
                                  final LangData langData, final PlatformData platformData,
                                  final ThemeData themeData, final List<SiteProp> sitePropList) {
-        List<KeyValuePair> props = sitePropList.stream().map(siteProp -> new KeyValuePair(siteProp.getName(), siteProp.getValue()))
+        List<KeyValuePair> props = sitePropList.stream().map(siteProp -> new KeyValuePair(siteProp.getName(), siteProp.getValue(), siteProp.getGroupName()))
                 .toList();
 
         return MetaData.builder()
@@ -237,7 +273,7 @@ public class LoadDataService {
         requestParams.put(Constants.CATEGORY_ID, category.getId());
         requestParams.put(Constants.PLATFORM_ID, platform.getId());
         requestParams.put(Constants.PLATFORM_NAME, platform.getName());
-        requestParams.put(Constants.STORE_ID, storeId);
+        requestParams.put(Constants.STORE_ID, storeId == null ? "" : storeId); // optional, as in the PHP API
 
         return ModuleLoaderContext.builder()
                 .langId(lang.getId())

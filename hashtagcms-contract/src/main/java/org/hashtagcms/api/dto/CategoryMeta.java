@@ -13,7 +13,7 @@ import lombok.NoArgsConstructor;
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-@JsonInclude(JsonInclude.Include.NON_NULL)
+@JsonInclude(JsonInclude.Include.ALWAYS) // all five keys, nulls included, as the PHP API sends them
 public class CategoryMeta implements Serializable {
 
     /** Canonical URL for the page ({@code <link rel="canonical">}). */

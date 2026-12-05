@@ -182,6 +182,7 @@ public class SiteConfigService {
                 .platformId(site.getPlatformId())
                 .currencyId(site.getCurrencyId())
                 .countryId(site.getCountryId())
+                .themeId(site.getThemeId() == null ? 0 : site.getThemeId())
                 .build();
 
         List<Platform> platforms = platformService.getAllPlatformForSite(site.getId(), isCacheDown);
@@ -201,9 +202,9 @@ public class SiteConfigService {
 
         List<CategoryAllData> categories = categoryService.getAllCategories(site.getId(), langId, platformId, isCacheDown);
 
-        CurrencySite currencySite = isCacheDown
-                ? currencySiteRepository.findByPkSiteId(site.getId())
-                : currencySiteRepository.findByPkSiteIdCached(site.getId());
+        List<CurrencySite> currencySites = isCacheDown
+                ? currencySiteRepository.findAllByPkSiteId(site.getId())
+                : currencySiteRepository.findAllByPkSiteIdCached(site.getId());
 
         List<Zone> zoneList = isCacheDown
                 ? zoneRepository.findAllBySiteId(site.getId())
@@ -222,6 +223,10 @@ public class SiteConfigService {
                 .map(platform -> platformDataMapper.convert(platform))
                 .toList();
 
+        // PHP: defaultData.category is the site's default category.
+        categories.stream().filter(c -> c.getId() != null && site.getCategoryId() != null && c.getId().equals(site.getCategoryId()))
+                .findFirst().ifPresent(defaultData::setCategory);
+
         return ConfigData.builder()
                 .site(siteTitleData)
                 .defaultData(defaultData)
@@ -229,7 +234,8 @@ public class SiteConfigService {
                 .categories(categories)
                 .zone(zoneList.stream().map(SiteConfigService::zoneData).toList())
                 .props(propData)
-                .currency(currencyData(currencySite))
+                .currencies(currencySites.stream().map(SiteConfigService::currencyData)
+                        .filter(java.util.Objects::nonNull).toList())
                 .countries(countryData(countries, langId))
                 .platformData(platformData)
                 .festivals(festivals(site.getId()))

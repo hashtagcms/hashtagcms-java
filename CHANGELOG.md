@@ -12,6 +12,12 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **The API answers with PHP's JSON names.** load-data: `metaData` is now `meta`, and `html.body.bodyContent` and
+  `bodyFooter` are `content` and `footer`. site-configs: `lang` is `langs`, `platformData` `platforms`, `zone`
+  `zones`, and the one `currency` is a `currencies` list. A client that reads the JSON itself changes those names;
+  the contract DTOs read both, and their Java getters are unchanged (`ConfigData.getCurrency()` still gives the
+  site's currency). `html.head.headerContent` and `html.body.footer` now start with the theme's own head and footer
+  HTML, as in PHP, and the asset placeholders come filled in; see the API entry below.
 - **New module `hashtagcms-support`, and helpers changed package.** The database-free helpers moved out of
   `hashtagcms-core` into `hashtagcms-support`, from `org.hashtagcms.core.*` to `org.hashtagcms.support.*`:
   `config.Constants`, `config.DataWhere`, `CacheConstant`, the `exceptions`, `httpclient`, `resilience4j`, `web` and
@@ -113,6 +119,10 @@ yet, so these changes will ship in the first Maven Central release.
   - Page views are sent in the background.
   - A page or category the API doesn't know shows the theme's 404 page (it was a 502).
   - Startup warns when no internal key is set, or when `api-base-url` is plain `http` to a host other than localhost.
+  - **Works with the PHP API too.** An empty object sent as `[]` is read as none, and the API's filled-in theme asset
+    paths go back to placeholders (`PageHtml`: the default favicon's folder, `htcms.frontend.data.api-asset-path`,
+    default `/assets/hashtagcms/fe`, or the frontend's own) so the frontend serves its own assets and the theme's
+    HTML once. Checked with the same browser flow against both APIs.
 - **Forms and the blog use the request's site**, from `htcms.frontend.domains`, before falling back to
   `htcms.frontend.site`.
 - **The frontend reads and writes through gateways.** Controllers no longer use repositories or SQL: content (sites,
@@ -258,6 +268,22 @@ yet, so these changes will ship in the first Maven Central release.
 - Entities: `Category` has `publishAt` and `expireAt`, `CMSModules` has `package`, and the `metaRobots` typo is fixed.
 
 ### API
+- **load-data and site-configs answer like PHP's API.**
+  - `html` is built as PHP's `DataLoader::getHtmlMetaData` builds it: the head is a generator tag, the theme's head
+    HTML, the category's (`header_content`, new) and the SEO module's; the footer the theme's, the category's and the
+    SEO module's; `head.links` the favicon; `head.meta` all five keys. The asset placeholders are filled in there and
+    in `meta.theme` with the theme's asset folder (`htcms.frontend.assets-base-url`, `server.servlet.context-path`,
+    `htcms.frontend.theme-assets-base`, `htcms.frontend.version`).
+  - PHP's field names (see the upgrade note) and fields: the site's defaults and title, a numeric `langCount`, hook
+    `id` and `direction`, module `id`, `siteId`, `placeholder`, `description`, `linkedModule`, `liveEdit` and
+    `cacheGroup`, category `activeKey`, `isExternal`, `linkRelation`, `position` and `updateBy` (also in the site
+    config's categories, with `content`), site property `groupName`, and `defaultData.themeId` and `category`.
+    Modules' SQL (`dataHandler`, `dataKeyMap`) is not sent.
+  - `currencies` lists all the site's currencies; with more than one, site-configs used to fail.
+  - `storeId` is optional, as in PHP.
+- **Modules with the same position keep a fixed order.** In a hook, modules with equal positions now come in
+  module-id order, as in PHP (module_site's primary key order). They came in any order before, so a page could
+  show its comments above its story.
 - **Comments:** `GET /public/common/v1/comments` (by `category_id` and/or `page_id`, `order`) lists a site's comments
   without e-mail addresses, and `POST /public/common/v1/comment` saves one. The user comes from the bearer token, or
   from `user_id` when the caller has the internal key. Same as PHP.

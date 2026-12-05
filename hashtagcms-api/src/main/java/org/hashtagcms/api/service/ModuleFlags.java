@@ -102,8 +102,31 @@ public final class ModuleFlags {
                 .build();
     }
 
-    /** The page's head and footer: SEO module values first, then the category's, then the site title. */
-    static Html html(CategoryData category, SiteData site, Map<String, Object> seo) {
+    /** PHP DataLoader's generator tag, which starts the page's head HTML. */
+    static final String GENERATOR = "<meta name=\"generator\" content=\"#CMS (https://www.hashtagcms.org/)\">";
+
+    /**
+     * The page's {@code html}, built as PHP's {@code DataLoader::getHtmlMetaData} builds it.
+     *
+     * <ul>
+     *   <li>{@code head.headerContent}: the generator tag, the theme's head HTML, the category's, then the SEO
+     *       module's, as one item;</li>
+     *   <li>{@code head.meta}: SEO module values first, then the category's, then the site title; all five keys,
+     *       nulls included;</li>
+     *   <li>{@code head.links}: the favicon;</li>
+     *   <li>{@code body.content.skeleton}: the theme's skeleton;</li>
+     *   <li>{@code body.footer.footerContent}: the theme's footer HTML, the category's, then the SEO module's.</li>
+     * </ul>
+     *
+     * <p>The theme's asset placeholders are filled with {@code themeBase} in all of it, as PHP's
+     * {@code parseStringForPath} does; the caller fills {@code meta.theme} the same way.</p>
+     *
+     * @param themeBase the theme's asset folder, for example {@code /assets/fe/modern}
+     * @param version   the frontend asset version, or blank
+     * @param favicon   the favicon's URL
+     */
+    static Html html(CategoryData category, SiteData site, Map<String, Object> seo, ThemeData theme,
+                     String themeBase, String version, String favicon) {
         String categoryTitle = category == null ? null
                 : (isBlank(category.getMetaTitle()) ? category.getTitle() : category.getMetaTitle());
         String categoryRobots = category == null || isBlank(category.getMetaRobots()) ? DEFAULT_ROBOTS : category.getMetaRobots();
@@ -120,18 +143,33 @@ public final class ModuleFlags {
                 .metaCanonical(pick(seo, "meta_canonical", category == null ? null : category.getMetaCanonical()))
                 .build();
 
-        Head head = Head.builder().title(title).meta(meta).build();
-        Body body = Body.builder().build();
-        String seoHeader = seo == null ? null : text(seo, "header_content", null);
-        String seoFooter = seo == null ? null : text(seo, "footer_content", null);
-        if (!isBlank(seoHeader)) {
-            head.setHeaderContent(List.of(HtmlContent.builder().order(1).html(seoHeader).build()));
-        }
-        if (!isBlank(seoFooter)) {
-            body.setBodyFooter(BodyFooter.builder()
-                    .footerContent(List.of(HtmlContent.builder().order(1).html(seoFooter).build())).build());
-        }
-        return Html.builder().head(head).body(body).build();
+        String head = GENERATOR
+                + nullToEmpty(theme == null ? null : theme.getHeaderContent())
+                + nullToEmpty(category == null ? null : category.getHeaderContent())
+                + nullToEmpty(seo == null ? null : text(seo, "header_content", null));
+        String footer = nullToEmpty(theme == null ? null : theme.getFooterContent())
+                + nullToEmpty(category == null ? null : category.getFooterContent())
+                + nullToEmpty(seo == null ? null : text(seo, "footer_content", null));
+        String skeleton = theme == null ? null : theme.getSkeleton();
+
+        Head headTag = Head.builder()
+                .title(title)
+                .meta(meta)
+                .headerContent(List.of(HtmlContent.builder().order(1)
+                        .html(org.hashtagcms.support.util.AssetPaths.fill(head, themeBase, version)).build()))
+                .links(List.of(Links.builder().rel("shortcut icon").href(favicon).build()))
+                .build();
+        Body body = Body.builder()
+                .bodyContent(BodyContent.builder()
+                        .skeleton(org.hashtagcms.support.util.AssetPaths.fill(skeleton, themeBase, version)).build())
+                .bodyFooter(BodyFooter.builder().footerContent(List.of(HtmlContent.builder().order(1)
+                        .html(org.hashtagcms.support.util.AssetPaths.fill(footer, themeBase, version)).build())).build())
+                .build();
+        return Html.builder().head(headTag).body(body).build();
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
     }
 
     // Helpers ---------------------------------------------------------------------------

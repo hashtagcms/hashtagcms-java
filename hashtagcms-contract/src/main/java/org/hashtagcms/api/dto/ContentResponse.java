@@ -1,5 +1,6 @@
 package org.hashtagcms.api.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,6 +17,7 @@ import java.io.Serializable;
 @AllArgsConstructor
 @Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
+@com.fasterxml.jackson.annotation.JsonPropertyOrder({"isLoginRequired", "isContentFound", "totalModules", "html", "meta"})
 public class ContentResponse implements Serializable {
 
     /**
@@ -45,6 +47,8 @@ public class ContentResponse implements Serializable {
      * This includes information about the site, category, language, platform and theme data.
      * This defines the structure and the data of the web/app page.
      */
+    @com.fasterxml.jackson.annotation.JsonProperty("meta") // the PHP API's name
+    @JsonAlias("metaData") // the Java API's name before 1.0
     private MetaData metaData;
 
 }

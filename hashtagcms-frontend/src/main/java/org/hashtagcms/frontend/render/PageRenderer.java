@@ -62,6 +62,13 @@ public class PageRenderer {
     @Value("${htcms.frontend.theme-assets-base:assets/fe}")
     private String themeAssetsBase = "assets/fe";
 
+    /**
+     * The PHP API's theme asset folder ({@code assets_path.base_path}), one of the folders the API's filled-in asset
+     * paths are looked for in (see {@link PageHtml}).
+     */
+    @Value("${htcms.frontend.data.api-asset-path:/assets/hashtagcms/fe}")
+    private String apiAssetPath = "/assets/hashtagcms/fe";
+
     @Value("${htcms.frontend.lang:en}")
     private String defaultLang;
 
@@ -140,12 +147,18 @@ public class PageRenderer {
         themedHelper = themedHelper.withHost(requestHost()).withPage(new PageState(meta,
                 configExtra instanceof org.hashtagcms.api.dto.ConfigData cd ? cd : null, pageModules(theme)));
         String assetBase = themedHelper.assetBase();
+        // The theme's and the extra HTML, with the API's asset paths back to placeholders and the theme's HTML once.
+        String dir = resolveThemeDir(theme);
+        PageHtml pageHtml = PageHtml.of(response, java.util.Arrays.asList(
+                apiAssetPath == null ? null : apiAssetPath.trim().replaceAll("/+$", "") + "/" + dir,
+                helper.withThemeAssets(themeAssetBase).assetBase(),
+                assetBase));
         String cssPath = assetBase + "/css";
         String jsPath = assetBase + "/js";
         String imgPath = assetBase + "/img";
 
         // 1) Body: fill hook placeholders in the skeleton with rendered modules.
-        String body = theme.getSkeleton() != null ? theme.getSkeleton() : "";
+        String body = pageHtml.skeleton();
         if (theme.getHooks() != null) {
             for (HookDataWithModule hook : theme.getHooks()) {
                 String hookHtml = renderHook(hook, meta, ex, themedHelper);
@@ -167,8 +180,8 @@ public class PageRenderer {
         body = flashBanner(ex) + body;
 
         // 2) Head + footer content from the theme.
-        String headContent = nullToEmpty(theme.getHeaderContent());
-        String footerContent = nullToEmpty(theme.getFooterContent());
+        String headContent = pageHtml.themeHead();
+        String footerContent = pageHtml.themeFooter();
         Html html = response.getHtml();
         String title = resolveTitle(meta, html);
         // Festivals showing today (PHP LayoutManager::getBodyCss / getBodyBackgroundImage): the first one's body
@@ -186,9 +199,8 @@ public class PageRenderer {
         String favicon = meta.getSite() != null && meta.getSite().getFavicon() != null && !meta.getSite().getFavicon().isBlank()
                 ? themedHelper.media(meta.getSite().getFavicon()) : imgPath + "/favicon.png";
         String seoHead = "<link rel=\"shortcut icon\" href=\"" + escapeAttr(favicon) + "\">\n"
-                + seoMeta(html, meta.getCategory()) + joinHtml(html != null && html.getHead() != null ? html.getHead().getHeaderContent() : null);
-        String seoFooter = joinHtml(html != null && html.getBody() != null && html.getBody().getBodyFooter() != null
-                ? html.getBody().getBodyFooter().getFooterContent() : null);
+                + seoMeta(html, meta.getCategory()) + lines(pageHtml.headExtras());
+        String seoFooter = lines(pageHtml.footerExtras());
 
         Map<String, Object> layoutExtras = new java.util.HashMap<>(ex);
         layoutExtras.putIfAbsent("festivals", festivals);
@@ -227,17 +239,7 @@ public class PageRenderer {
      * URLs stay clean.
      */
     static String replaceAssetPlaceholders(String html, String assetBase, String version) {
-        String v = version == null ? "" : version.trim();
-        if (v.isEmpty()) {
-            html = html.replaceAll("[?&](?:v|version)=%\\{version\\}%", "");
-        }
-        return html
-                .replace("%{resource_path}%", assetBase)
-                .replace("%{css_path}%", assetBase + "/css")
-                .replace("%{js_path}%", assetBase + "/js")
-                .replace("%{image_path}%", assetBase + "/img")
-                .replace("%{img_path}%", assetBase + "/img")
-                .replace("%{version}%", v);
+        return org.hashtagcms.support.util.AssetPaths.fill(html, assetBase, version);
     }
 
     /**
@@ -602,17 +604,8 @@ public class PageRenderer {
         return sb.toString();
     }
 
-    /** Snippets joined in their {@code order}. */
-    private static String joinHtml(java.util.List<HtmlContent> parts) {
-        if (parts == null || parts.isEmpty()) {
-            return "";
-        }
-        StringBuilder sb = new StringBuilder();
-        parts.stream()
-                .filter(p -> p != null && p.getHtml() != null)
-                .sorted(java.util.Comparator.comparing(p -> p.getOrder() == null ? 0 : p.getOrder()))
-                .forEach(p -> sb.append(p.getHtml()).append("\n"));
-        return sb.toString();
+    private static String lines(String html) {
+        return html == null || html.isEmpty() ? "" : html + "\n";
     }
 
     /**

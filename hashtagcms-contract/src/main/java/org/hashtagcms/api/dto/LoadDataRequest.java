@@ -44,9 +44,8 @@ public class LoadDataRequest implements Serializable {
     private String category;
 
     /**
-     * The store id for which to load menu.
+     * The store id for which to load menu. Optional, as in the PHP API.
      */
-    @NotBlank(message = "Store ID is mandatory")
     private String storeId;
 
 }

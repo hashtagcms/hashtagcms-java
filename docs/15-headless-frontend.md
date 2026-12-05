@@ -225,6 +225,50 @@ With it, the API also:
 The frontend warns at startup when it has no key, and when `api-base-url` is plain
 `http://` to a host other than localhost, since the key would travel unencrypted.
 
+## Working with the PHP API
+
+The frontend reads the PHP edition's API as well as the Java one; this was checked with the same browser
+flow against both (step 7). The Java API now answers like PHP's, the older of the two, so a client written
+for one works with the other:
+
+- **Field names.** load-data says `meta`, `body.content` and `body.footer`, and the site config `langs`,
+  `platforms`, `zones` and `currencies` (a list), in PHP's order. The contract DTOs still read the Java
+  API's old names (`metaData`, `bodyContent`, `bodyFooter`, `lang`, `platformData`, `zone`, `currency`).
+  `ConfigData.getCurrency()` gives the site's own currency: the one matching `defaultData.currencyId`, else
+  the first.
+- **Fields.** As in PHP: the page's `site` carries its defaults (`categoryId`, `themeId`, `platformId`,
+  `langId`, `countryId`, `currencyId`) and `title`, and `langCount` is a number; hooks carry `id` and
+  `direction`; modules `id`, `siteId`, `placeholder` (`%{cms.module.<alias>}%`), `description`,
+  `linkedModule`, `liveEdit` and `cacheGroup`; the category `activeKey`, `isExternal`, `linkRelation`,
+  `position` and `updateBy`; site properties `groupName`; `defaultData` `themeId` and `category`. The
+  module's `dataHandler` and `dataKeyMap` (its SQL) are left out on purpose: PHP sends them, but a public
+  answer shouldn't.
+- **`storeId` is optional** in load-data, as in PHP.
+- **Empty objects.** PHP sends an empty object as `[]`; the frontend's reader treats an empty array as no
+  object.
+- **Theme HTML.** Both APIs build `html` as PHP's `DataLoader::getHtmlMetaData` does:
+  `html.head.headerContent` is a generator tag, the theme's head HTML, the category's, then the SEO
+  module's; `html.body.footer` the theme's footer HTML, the category's, then the SEO module's;
+  `html.head.links` the favicon; `html.head.meta` all five keys, nulls included. The asset placeholders
+  (`%{css_path}%` and the rest) are filled in there and in `meta.theme`, with the API's own asset folder
+  (the Java API uses the frontend's settings: `htcms.frontend.assets-base-url`,
+  `server.servlet.context-path`, `htcms.frontend.theme-assets-base` and `htcms.frontend.version`).
+  The frontend (`PageHtml`) keeps the theme's HTML once and only the category and SEO extras from `html`,
+  and turns the API's asset folder back into placeholders so it serves its own copy of the theme's assets.
+  It finds that folder from the default favicon (`<folder>/img/favicon.png`), else
+  `htcms.frontend.data.api-asset-path` (default `/assets/hashtagcms/fe`, PHP's), else its own. The answer
+  itself is never changed, so a cached one is safe.
+- **Module order.** Modules with the same position come in module-id order in both APIs (the Java API
+  used to return them in any order).
+
+`PhpApiAnswersTest` reads answers captured from a fresh PHP install (`src/test/resources/php-api`) and
+checks the names the Java API writes, so a change on either side that breaks this shows up in the tests.
+
+What still differs comes from the two installers' seed data, not the APIs: the PHP seeder publishes the
+Home category (a "Home" menu link), seeds page authors (the blog shows "Written by"), and seeds real
+translations when a language is installed, where the Java installer copies the English text. PHP's
+`cms:language-install` also doesn't link the new language to the site; the Java one does.
+
 ## API endpoints the frontend uses
 
 | Purpose | Endpoint | Exists |
@@ -258,7 +302,7 @@ Each step is its own commit, and the bundle keeps working after every step.
 | 4 | **API gateways.** Make `htcms.frontend.domains` the only site lookup in `api` mode, add language and platform checks against the site config, and HTTP gateways for content, forms and analytics. Add the frontend's config and page-data cache with its two lifetime settings, `cacheDown`, and the cache-clear endpoint. Pass the visitor's IP to the API (`X-Forwarded-For`, trusted only with the internal key) so the API's rate limits count visitors, not the frontend server. Send analytics asynchronously. Warn at startup when `api-base-url` is plain `http://` and not localhost, since the internal key would travel unencrypted. Add the comment and password-reset endpoints to the Java and PHP APIs. Map an unknown category to the theme's 404 page, as in `database` mode (today the API answers 400 and the frontend shows a 502). Guard the database gateways with `FrontendDataMode.Database`, as the load-data provider already is. | Done. Checked live: in `api` mode pages, forms, comments, blog, analytics and password reset give the same results and rows as `database` mode. Left for step 5: signing in and the profile (no API token yet). Not yet remote: module placeholders that need `load-module` render empty |
 | 5 | **Frontend security on `UserGateway`.** The database store in `database` mode; the session-backed user and API token in `api` mode. Send the visitor's API token with load-data, so a signed-in visitor gets the full page of a login-required category (today, in `api` mode, the profile page comes back without its menu). | Done. Checked live in `api` mode: register, login, a wrong password, the profile (read and save), the members-only profile page with its menu, logout (the API token is ended) and admin login in a bundle |
 | 6 | **Split out `hashtagcms-support` and drop core from the frontend.** Move the non-database helpers out of core, remove `hashtagcms-core` from the frontend's dependencies, and update the testkit and the consumer-app example. This is the largest step. | Done. The testkit already needed only common and contract; the consumer app is a bundle that uses core's entities, so it keeps core. |
-| 7 | **Verify and document.** Start a frontend-only jar with no datasource against the bundle's API and run a browser smoke test of pages, language switching, forms, comments, login, profile and password reset. Update this page, the config reference and both changelogs. | Not started |
+| 7 | **Verify and document.** Start a frontend-only jar with no datasource against the bundle's API and run a browser smoke test of pages, language switching, forms, comments, login, profile and password reset. Update this page, the config reference and both changelogs. | Done. Checked against the Java API and the PHP API; see [Working with the PHP API](#working-with-the-php-api). |
 
 ## See also
 

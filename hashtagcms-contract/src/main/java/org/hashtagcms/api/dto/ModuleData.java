@@ -98,4 +98,21 @@ public class ModuleData implements Serializable {
     /** Flag (0/1): other modules on the page can read this module's data (PHP {@code htcms_get_shared_data}). */
     private byte shared;
 
+    /** The module's id, as the PHP API sends it. */
+    private Long id;
+
+    /** The site the module belongs to. */
+    private Long siteId;
+
+    /** {@code %{cms.module.<alias>}%}, the placeholder for the module in a theme's skeleton. */
+    private String placeholder;
+
+    private String description;
+
+    private String linkedModule;
+
+    private byte liveEdit;
+
+    private String cacheGroup;
+
 }

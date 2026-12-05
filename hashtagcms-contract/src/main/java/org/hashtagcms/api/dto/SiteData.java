@@ -25,6 +25,24 @@ public class SiteData implements Serializable {
      */
     private String name;
 
+    /** The site's default category, as the PHP API sends it (as do the other defaults below). */
+    private long categoryId;
+
+    /** The site's default theme. */
+    private long themeId;
+
+    /** The site's default platform. */
+    private long platformId;
+
+    /** The site's default language. */
+    private long langId;
+
+    /** The site's country. */
+    private long countryId;
+
+    /** The site's currency. */
+    private long currencyId;
+
     /** Flag (0/1): the site is in maintenance mode. */
     private byte underMaintenance;
 
@@ -42,8 +60,18 @@ public class SiteData implements Serializable {
     /** Path or URL of the site favicon. */
     private String favicon;
 
-    /** Number of languages the site supports. */
+    /** Number of languages the site supports (a number in the JSON, as the PHP API sends it). */
     private String langCount;
+
+    /** {@link #langCount} as a number, as the PHP API sends it; null when it is not one. */
+    @com.fasterxml.jackson.annotation.JsonGetter("langCount")
+    Integer langCountForJson() {
+        try {
+            return langCount == null ? null : Integer.valueOf(langCount.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     /**
      * The default title of the site.

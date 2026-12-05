@@ -46,6 +46,14 @@ public class FrontendDataProperties implements InitializingBean {
      */
     private java.time.Duration dataCacheTtl = java.time.Duration.ofMinutes(30);
 
+    /**
+     * The PHP API's theme asset folder (its {@code hashtagcms.info.assets_path}: {@code ASSET_URL} plus
+     * {@code base_path}). Both APIs fill the asset paths in the theme's HTML; the frontend looks for the API's folder
+     * (this one, the favicon's folder, then its own), turns those paths back into placeholders and serves its own copy
+     * of the theme's assets.
+     */
+    private String apiAssetPath = "/assets/hashtagcms/fe";
+
     /** The parsed mode. */
     public FrontendDataMode dataMode() {
         return FrontendDataMode.of(mode);

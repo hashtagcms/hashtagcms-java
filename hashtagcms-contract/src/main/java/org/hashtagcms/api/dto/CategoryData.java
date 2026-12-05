@@ -125,4 +125,15 @@ public class CategoryData implements Serializable {
      */
     private String b2bMapping;
 
+    /** As the PHP API sends them (its {@code CategoryResource}). */
+    private String activeKey;
+
+    private Byte isExternal;
+
+    private String linkRelation;
+
+    private Integer position;
+
+    private Long updateBy;
+
 }

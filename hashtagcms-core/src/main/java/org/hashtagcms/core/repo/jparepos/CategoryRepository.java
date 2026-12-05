@@ -23,7 +23,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + "c.special_module_alias as specialModuleAlias, c.wap_url as wapUrl, cs.platform_id as platformId, cs.cache_category as cacheCategory, "
             + "cs.exclude_in_listing as excludeInListing, " + "cs.icon, cs.icon_css as iconCss, cs.theme_id as themeId,"
             + "cl.name,cl.title, cl.excerpt as excerpt, cl.content as content, cl.meta_canonical as metaCanonical, cl.meta_description as metaDescription, cl.meta_keywords as metaKeywords,cl.meta_robots as metaRobots, "
-            + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping "
+            + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping, "
+            + "cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation, cs.position as position, c.update_by as updateBy "
             + "from categories c inner join category_langs cl on c.id=cl.category_id "
             + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and "
             + "cs.platform_id=:platformId", nativeQuery = true)
@@ -40,7 +41,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + "c.special_module_alias as specialModuleAlias, c.wap_url as wapUrl, cs.platform_id as platformId, cs.cache_category as cacheCategory, "
             + "cs.exclude_in_listing as excludeInListing, " + "cs.icon, cs.icon_css as iconCss, cs.theme_id as themeId,"
             + "cl.name,cl.title, cl.excerpt as excerpt, cl.content as content, cl.meta_canonical as metaCanonical, cl.meta_description as metaDescription, cl.meta_keywords as metaKeywords,cl.meta_robots as metaRobots, "
-            + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping "
+            + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping, "
+            + "cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation, cs.position as position, c.update_by as updateBy "
             + "from categories c inner join category_langs cl on c.id=cl.category_id "
             + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and "
             + "cs.platform_id=:platformId", nativeQuery = true)
@@ -55,7 +57,9 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + " c.link_rewrite as linkRewrite,c.link_rewrite_pattern as linkRewritePattern,c.parent_id as parentId,"
             + " c.publish_status as publishStatus,c.read_count as readCount,c.required_login as requiredLogin,c.site_id as siteId,"
             + " c.special_module_alias as specialModuleAlias,c.wap_url as wapUrl,cl.excerpt,cl.title,cl.name,cl.lang_id as langId,"
-            + " cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping from categories c inner "
+            + " cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping,"
+            + " cl.content as content, cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation,"
+            + " cs.position as position, c.update_by as updateBy from categories c inner "
             + " join category_langs cl on c.id=cl.category_id"
             + " inner join category_site cs on c.id=cs.category_id where c.site_id = :siteId"
             + " and cl.lang_id = :langId and cs.platform_id=:platformId and c.deleted_at is null and c.publish_status>0 ", nativeQuery = true)
@@ -68,7 +72,9 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + " c.link_rewrite as linkRewrite,c.link_rewrite_pattern as linkRewritePattern,c.parent_id as parentId,"
             + " c.publish_status as publishStatus,c.read_count as readCount,c.required_login as requiredLogin,c.site_id as siteId,"
             + " c.special_module_alias as specialModuleAlias,c.wap_url as wapUrl,cl.excerpt,cl.title,cl.name,cl.lang_id as langId,"
-            + " cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping from categories c inner "
+            + " cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping,"
+            + " cl.content as content, cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation,"
+            + " cs.position as position, c.update_by as updateBy from categories c inner "
             + " join category_langs cl on c.id=cl.category_id"
             + " inner join category_site cs on c.id=cs.category_id where c.site_id = :siteId"
             + " and cl.lang_id = :langId and cs.platform_id=:platformId and c.deleted_at is null and c.publish_status>0 ", nativeQuery = true)

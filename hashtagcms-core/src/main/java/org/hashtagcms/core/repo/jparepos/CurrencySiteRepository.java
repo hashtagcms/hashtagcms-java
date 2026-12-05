@@ -1,5 +1,7 @@
 package org.hashtagcms.core.repo.jparepos;
 
+import java.util.List;
+
 import org.hashtagcms.support.CacheConstant;
 import org.hashtagcms.core.model.CurrencySite;
 import org.springframework.cache.annotation.Cacheable;
@@ -15,4 +17,11 @@ public interface CurrencySiteRepository extends JpaRepository<CurrencySite, Curr
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
     @Query(value = "select * from currency_site cs where cs.site_id = :siteId", nativeQuery = true)
     CurrencySite findByPkSiteIdCached(long siteId);
+
+    /** All the site's currencies (PHP {@code $site->currency}). */
+    List<CurrencySite> findAllByPkSiteId(long siteId);
+
+    @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR)
+    @Query(value = "select * from currency_site cs where cs.site_id = :siteId", nativeQuery = true)
+    List<CurrencySite> findAllByPkSiteIdCached(long siteId);
 }

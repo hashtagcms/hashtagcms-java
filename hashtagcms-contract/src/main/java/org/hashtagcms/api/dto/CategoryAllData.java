@@ -102,4 +102,17 @@ public class CategoryAllData implements Serializable {
      * Contains URL from which menu fallback is to be loaded in case menu can not be loaded via thirdPartyMappingKey.
      */
     private String b2bMapping;
+
+    /** As the PHP API sends them (its {@code CategoryResource}). */
+    private String activeKey;
+
+    private Byte isExternal;
+
+    private String linkRelation;
+
+    private Integer position;
+
+    private Long updateBy;
+
+    private String content;
 }

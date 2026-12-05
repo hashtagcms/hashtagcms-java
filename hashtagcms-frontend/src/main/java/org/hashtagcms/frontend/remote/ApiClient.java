@@ -85,10 +85,12 @@ public class ApiClient {
      */
     public ApiClient(CloseableHttpClient http, ObjectMapper mapper, String baseUrl, String internalKey) {
         this.http = http;
-        // Lenient reading: an API (PHP's in particular) may leave a field out or send null for a number.
+        // Lenient reading: an API (PHP's in particular) may leave a field out, send null for a number, send an empty
+        // object as [] (an empty PHP array), or send a number as a string.
         this.mapper = mapper.rebuild()
                 .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
                 .disable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .enable(tools.jackson.databind.DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)
                 .build();
         this.baseUrl = baseUrl;
         this.internalKey = internalKey == null ? "" : internalKey.trim();

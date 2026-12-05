@@ -58,7 +58,7 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 | `cms.frontend.data.api-base-url` | `htcms.frontend.data.api-base-url` |
 | `cms.frontend.data.internal-key` | `htcms.api.internal-key`: one key, read by the API and by a frontend in `api` mode |
 | `hashtagcms.redirect-with-message-design.*` | `htcms.frontend.redirect-with-message-design.*` |
-| *(new)* | `htcms.frontend.data.config-cache-ttl`, `htcms.frontend.data.data-cache-ttl` |
+| *(new)* | `htcms.frontend.data.config-cache-ttl`, `htcms.frontend.data.data-cache-ttl`, `htcms.frontend.data.api-asset-path` |
 
 ### Admin
 

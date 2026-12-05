@@ -16,7 +16,7 @@ public interface LoadedModuleMapper {
 
     @Named("customPlaceholder")
     default String customPlaceholder(String alias) {
-        return Constants.HOOK_PLACEHOLDER_PREFIX + alias + Constants.HOOK_PLACEHOLDER_SUFFIX;
+        return Constants.MODULE_PLACEHOLDER_PREFIX + alias + Constants.HOOK_PLACEHOLDER_SUFFIX; // PHP: %{cms.module.<alias>}%
     }
 
     ModuleData convertToModuleData(LoadedModule loadedModule);

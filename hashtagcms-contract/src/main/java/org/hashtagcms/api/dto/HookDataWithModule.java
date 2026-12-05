@@ -44,4 +44,10 @@ public class HookDataWithModule implements Serializable {
      * The list of loaded modules attached to this hook.
      */
     private List<ModuleData> modules;
+
+    /** The hook's id, as the PHP API sends it. */
+    private Long id;
+
+    /** How the hook lays out its modules: {@code vertical} or {@code horizontal}. */
+    private String direction;
 }

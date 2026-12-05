@@ -23,5 +23,6 @@ public final class Constants {
     public static final String LINK_REWRITE = "link_rewrite";
     public static final String HOOK_PLACEHOLDER_PREFIX = "%{cms.hook.";
     public static final String HOOK_PLACEHOLDER_SUFFIX = "}%";
+    public static final String MODULE_PLACEHOLDER_PREFIX = "%{cms.module.";
     public static final String MODULE_LOADER_MAPPING = "moduleLoaderMappingBean";
 }

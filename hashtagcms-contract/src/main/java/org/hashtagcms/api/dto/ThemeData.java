@@ -20,6 +20,9 @@ public class ThemeData implements Serializable {
      * Primary Key.
      */
     private long id;
+
+    /** The site the theme belongs to. */
+    private Long siteId;
     /**
      * Name of theme.
      */

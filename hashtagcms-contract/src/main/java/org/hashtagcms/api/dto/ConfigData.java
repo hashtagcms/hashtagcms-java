@@ -1,6 +1,9 @@
 package org.hashtagcms.api.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +21,7 @@ import java.util.List;
 @NoArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Builder
+@JsonPropertyOrder({"site", "defaultData", "platforms", "langs", "currencies", "zones", "countries", "categories", "props", "festivals"})
 public class ConfigData implements Serializable {
 
     /**
@@ -37,12 +41,16 @@ public class ConfigData implements Serializable {
      * The list of platforms supported by the site.
      * Each platform represents a different device type (e.g., web, ios, android).
      */
+    @JsonProperty("platforms") // the PHP API's name; the Java API's name before 1.0 is still read
+    @JsonAlias("platformData")
     private List<PlatformData> platformData;
 
     /**
      * The list of languages available for the site's content.
      * This enables multi-language support and internationalization.
      */
+    @JsonProperty("langs") // the PHP API's name; the Java API's name before 1.0 is still read
+    @JsonAlias("lang")
     private List<LangData> lang;
 
     /**
@@ -50,14 +58,21 @@ public class ConfigData implements Serializable {
      */
     private List<CategoryAllData> categories;
 
+    /** The site's currencies, as the PHP API sends them. */
+    private List<CurrencyData> currencies;
+
     /**
-     * The default currency used for the site.
+     * The site's own currency ({@link #getCurrency()}). Not sent; read from the Java API's answers before 1.0, which
+     * sent this one currency.
      */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private CurrencyData currency;
 
     /**
      * The list of geographical zones/regions configured for the site.
      */
+    @JsonProperty("zones") // the PHP API's name; the Java API's name before 1.0 is still read
+    @JsonAlias("zone")
     private List<ZoneData> zone;
 
     /**
@@ -77,4 +92,13 @@ public class ConfigData implements Serializable {
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<java.util.Map<String, Object>> festivals;
 
+
+    /** The site's own currency: the one in {@link #currencies} whose id is {@code defaultData.currencyId}, else the first. */
+    public CurrencyData getCurrency() {
+        if (currency != null || currencies == null || currencies.isEmpty()) return currency;
+        long wanted = defaultData != null ? defaultData.getCurrencyId() : 0;
+        return currencies.stream()
+                .filter(c -> c != null && c.getId() != null && c.getId() == wanted)
+                .findFirst().orElse(currencies.get(0));
+    }
 }

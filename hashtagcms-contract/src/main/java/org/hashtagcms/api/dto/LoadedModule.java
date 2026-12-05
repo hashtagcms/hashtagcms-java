@@ -116,6 +116,16 @@ public class LoadedModule implements Serializable {
     /** Flag (0/1): other modules on the page can read this module's data (PHP {@code htcms_get_shared_data}). */
     private byte shared;
 
+    private Long siteId;
+
+    private String description;
+
+    private String linkedModule;
+
+    private byte liveEdit;
+
+    private String cacheGroup;
+
     /**
      * Query or Service URL or filtration for this module.
      */

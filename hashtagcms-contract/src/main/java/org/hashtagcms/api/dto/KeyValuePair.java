@@ -16,4 +16,11 @@ public class KeyValuePair implements Serializable {
     private String name;
 
     private String value;
+
+    /** The site property's group, as the PHP API sends it. */
+    private String groupName;
+
+    public KeyValuePair(String name, String value) {
+        this(name, value, null);
+    }
 }

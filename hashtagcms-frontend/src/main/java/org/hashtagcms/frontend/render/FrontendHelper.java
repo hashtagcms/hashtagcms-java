@@ -416,7 +416,9 @@ public class FrontendHelper {
             case "defaultData" -> c.getDefaultData();
             case "platforms" -> c.getPlatformData();
             case "langs" -> c.getLang();
-            case "currencies", "currency" -> c.getCurrency();
+            case "currencies" -> c.getCurrencies() != null ? c.getCurrencies()
+                    : (c.getCurrency() != null ? List.of(c.getCurrency()) : null);
+            case "currency" -> c.getCurrency();
             case "zones" -> c.getZone();
             case "countries" -> c.getCountries();
             case "categories" -> c.getCategories();
@@ -503,24 +505,7 @@ public class FrontendHelper {
      * Media resource URL (mirrors PHP {@code htcms_get_media}). Returns an absolute or context-relative path.
      */
     public String media(String file) {
-        if (file == null || file.isBlank()) {
-            return "";
-        }
-        if (file.startsWith("http://") || file.startsWith("https://") || file.startsWith("//")) {
-            return file;
-        }
-        if (file.startsWith("/uploads/") || file.startsWith("/media/") || file.startsWith("/storage/media/")) {
-            return contextPath + file;
-        }
-        if (file.startsWith("uploads/") || file.startsWith("storage/media/")) {
-            return contextPath + "/" + file;
-        }
-        String f = file.startsWith("/") ? file.substring(1) : file;
-        String base = mediaPath.endsWith("/") ? mediaPath.substring(0, mediaPath.length() - 1) : mediaPath;
-        if (base.startsWith("http://") || base.startsWith("https://") || base.startsWith("//")) {
-            return base + "/" + f;   // files kept in S3, GCS or behind a CDN
-        }
-        return contextPath + (base.startsWith("/") ? base : "/" + base) + "/" + f;
+        return org.hashtagcms.support.util.AssetPaths.media(file, contextPath, mediaPath);
     }
 
     /** Format a Date, LocalDate, LocalDateTime or Timestamp (mirrors PHP {@code getFormattedDate}). */

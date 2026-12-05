@@ -78,12 +78,12 @@ class ModuleFlagsTest {
 
         Map<String, Object> seo = ModuleFlags.seoRow(mods);
         CategoryData cat = CategoryData.builder().title("Blog").metaDescription("Category description").build();
-        Html html = ModuleFlags.html(cat, null, seo);
+        Html html = ModuleFlags.html(cat, null, seo, null, "/fe/modern", "", "/fe/modern/img/favicon.png");
 
         assertEquals("Launch | Blog", html.getHead().getTitle());
         assertEquals("Category description", html.getHead().getMeta().getMetaDescription());
         assertEquals("noindex", html.getHead().getMeta().getMetaRobots());
-        assertEquals("<style>.x{}</style>", html.getHead().getHeaderContent().getFirst().getHtml());
+        assertEquals(ModuleFlags.GENERATOR + "<style>.x{}</style>", html.getHead().getHeaderContent().getFirst().getHtml());
         assertEquals("<script>1</script>", html.getBody().getBodyFooter().getFooterContent().getFirst().getHtml());
 
         PageInfo page = ModuleFlags.pageInfo(seo);
@@ -96,17 +96,40 @@ class ModuleFlagsTest {
     @Test
     void withoutSeoModuleTheCategoryThenSiteFill_theHead() {
         CategoryData cat = CategoryData.builder().title("About").metaTitle("").build();
-        Html html = ModuleFlags.html(cat, null, null);
+        Html html = ModuleFlags.html(cat, null, null, null, "/fe/modern", "", "/fe/modern/img/favicon.png");
         assertEquals("About", html.getHead().getTitle());
         assertEquals(ModuleFlags.DEFAULT_ROBOTS, html.getHead().getMeta().getMetaRobots());
-        assertNull(html.getHead().getHeaderContent());
+        assertEquals(ModuleFlags.GENERATOR, html.getHead().getHeaderContent().getFirst().getHtml());
 
         SiteData site = new SiteData();
         site.setTitle("My Site");
-        assertEquals("My Site", ModuleFlags.html(CategoryData.builder().build(), site, null).getHead().getTitle());
+        assertEquals("My Site", ModuleFlags.html(CategoryData.builder().build(), site, null, null, "", "", "").getHead().getTitle());
 
         PageInfo none = ModuleFlags.pageInfo(null);
         assertEquals(-1L, none.getId());
         assertEquals("", none.getLinkRewrite());
+    }
+
+    /** PHP getHtmlMetaData: generator, theme, category, then SEO HTML, with the asset paths filled in. */
+    @Test
+    void theHeadAndFooterAreTheThemesThenTheCategorysThenTheSeoModules() {
+        ThemeData theme = ThemeData.builder().directory("modern")
+                .headerContent("<link href=\"%{css_path}%/app.css?v=%{version}%\">").footerContent("<script src=\"%{js_path}%/app.js\"></script>")
+                .skeleton("<img src=\"%{image_path}%/logo.png\">%{cms.hook.header}%").build();
+        CategoryData cat = CategoryData.builder().title("Blog")
+                .headerContent("<meta name=\"c\">").footerContent("<i>c</i>").build();
+        Map<String, Object> seo = new HashMap<>();
+        seo.put("header_content", "<meta name=\"s\">");
+        seo.put("footer_content", "<i>s</i>");
+
+        Html html = ModuleFlags.html(cat, null, seo, theme, "/assets/fe/modern", "7", "/assets/fe/modern/img/favicon.png");
+
+        assertEquals(ModuleFlags.GENERATOR + "<link href=\"/assets/fe/modern/css/app.css?v=7\"><meta name=\"c\"><meta name=\"s\">",
+                html.getHead().getHeaderContent().getFirst().getHtml());
+        assertEquals("<script src=\"/assets/fe/modern/js/app.js\"></script><i>c</i><i>s</i>",
+                html.getBody().getBodyFooter().getFooterContent().getFirst().getHtml());
+        assertEquals("<img src=\"/assets/fe/modern/img/logo.png\">%{cms.hook.header}%", html.getBody().getBodyContent().getSkeleton());
+        assertEquals("shortcut icon", html.getHead().getLinks().getFirst().getRel());
+        assertEquals("/assets/fe/modern/img/favicon.png", html.getHead().getLinks().getFirst().getHref());
     }
 }
