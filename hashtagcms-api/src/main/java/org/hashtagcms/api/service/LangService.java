@@ -1,7 +1,7 @@
 package org.hashtagcms.api.service;
 
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.Lang;
 import org.hashtagcms.core.repo.jparepos.LangRepository;
 import lombok.extern.slf4j.Slf4j;

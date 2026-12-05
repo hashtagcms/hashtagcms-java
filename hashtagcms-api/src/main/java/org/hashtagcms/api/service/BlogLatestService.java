@@ -1,6 +1,6 @@
 package org.hashtagcms.api.service;
 
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.JdbcTemplate;

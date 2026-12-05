@@ -21,7 +21,7 @@ class FrontendFormControllerValidationTest {
     @BeforeEach
     void setUp() {
         gateway = mock(InteractionGateway.class);
-        controller = new FrontendFormController(gateway);
+        controller = new FrontendFormController(gateway, new org.hashtagcms.frontend.web.SiteResolver(mock(org.hashtagcms.api.gateway.ContentGateway.class), "", ""));
     }
 
     @SuppressWarnings("unchecked")

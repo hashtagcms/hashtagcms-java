@@ -4,7 +4,7 @@ import org.hashtagcms.admin.cmsmodel.PageWrapper;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
-import org.hashtagcms.core.config.DataWhere;
+import org.hashtagcms.support.config.DataWhere;
 import org.hashtagcms.core.model.Page;
 import org.hashtagcms.core.repo.jparepos.CategoryRepository;
 import org.hashtagcms.core.repo.jparepos.PlatformRepository;
@@ -53,7 +53,7 @@ public class PageController extends BaseController<Page, Long> {
             @RequestParam(value = "lang_id", required = false) Long langId) {
         if (categoryId == null) return java.util.Collections.emptyList();
         Long siteId = (viewRenderer != null) ? viewRenderer.getActiveAdminSiteId() : 1L;
-        Long lang = (langId != null) ? langId : org.hashtagcms.core.config.Constants.DEFAULT_LANG_ID;
+        Long lang = (langId != null) ? langId : org.hashtagcms.support.config.Constants.DEFAULT_LANG_ID;
         return jdbcTemplate.queryForList(
                 "SELECT p.id, p.link_rewrite, p.category_id, p.content_type, " +
                 "COALESCE(pl.name, p.link_rewrite) AS name, pl.title AS title " +

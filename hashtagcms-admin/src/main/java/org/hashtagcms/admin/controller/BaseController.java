@@ -5,8 +5,8 @@ import org.hashtagcms.admin.baseoperations.dto.ListingInfo;
 import org.hashtagcms.core.eloquent.EloquentWrapper;
 import org.hashtagcms.admin.config.AdminUiConfig;
 import org.hashtagcms.admin.service.ViewRenderer;
-import org.hashtagcms.core.config.DataWhere;
-import org.hashtagcms.core.exceptions.CustomServiceException;
+import org.hashtagcms.support.config.DataWhere;
+import org.hashtagcms.support.exceptions.CustomServiceException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
@@ -206,7 +206,7 @@ public abstract class BaseController<T, ID> {
 
         String path = this.getClass().getAnnotation(RequestMapping.class).value()[0];
         this.moduleName = path.startsWith("/") ? path.substring(1) : path;
-        this.basePath2  = org.hashtagcms.core.web.ContextPaths.join(
+        this.basePath2  = org.hashtagcms.support.web.ContextPaths.join(
                 uiConfig.getContextPath(), uiConfig.getAdminPrefix(), path);
 
         if (dataSource == null) {
@@ -318,7 +318,7 @@ public abstract class BaseController<T, ID> {
         if ((!showAddButton && id == null) || (id != null && !canEdit)) {
             // Spring prefixes the context path to "redirect:/..." itself, so use the
             // context-relative path here (basePath2 already includes the context path).
-            return "redirect:" + org.hashtagcms.core.web.ContextPaths.join(uiConfig.getAdminPrefix(), moduleName);
+            return "redirect:" + org.hashtagcms.support.web.ContextPaths.join(uiConfig.getAdminPrefix(), moduleName);
         }
         Map<String, Object> response = addEditOperations.createFormResponse(listingInfo, id, bindData);
         String targetView = (editView != null && !editView.isBlank()) ? editView : (moduleName + "/addedit");
@@ -611,7 +611,7 @@ public abstract class BaseController<T, ID> {
                 } catch (NumberFormatException ignored) {}
             }
         }
-        return org.hashtagcms.core.config.Constants.DEFAULT_LANG_ID;
+        return org.hashtagcms.support.config.Constants.DEFAULT_LANG_ID;
     }
 
     /** Save with lang and render saveinfo view. */

@@ -1,6 +1,6 @@
 package org.hashtagcms.core.repo;
 
-import org.hashtagcms.core.config.Constants;
+import org.hashtagcms.support.config.Constants;
 import org.hashtagcms.core.dto.ManyToManyRshipMeta;
 import org.hashtagcms.core.dto.RshipMeta;
 import org.hashtagcms.core.dto.SimpleRshipMeta;

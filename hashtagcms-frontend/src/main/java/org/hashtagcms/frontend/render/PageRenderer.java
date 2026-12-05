@@ -1,11 +1,7 @@
 package org.hashtagcms.frontend.render;
 
 import org.hashtagcms.api.dto.*;
-import org.hashtagcms.core.security.CustomUserDetails;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -54,7 +50,7 @@ public class PageRenderer {
     /** Normalised so a root context ({@code /}) never yields {@code //path} links. */
     @Value("${server.servlet.context-path:}")
     void setContextPath(String contextPath) {
-        this.contextPath = org.hashtagcms.core.web.ContextPaths.normalize(contextPath);
+        this.contextPath = org.hashtagcms.support.web.ContextPaths.normalize(contextPath);
     }
 
     /**
@@ -642,15 +638,9 @@ public class PageRenderer {
 
     /** Current viewer auth state exposed to module templates as {@code auth}. */
     private Map<String, Object> currentAuth() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        boolean loggedIn = a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken);
-        String name = "";
-        boolean staff = false;
-        if (loggedIn && a.getPrincipal() instanceof CustomUserDetails cud && cud.getUser() != null) {
-            name = cud.getUser().getName();
-            staff = cud.getUser().getUserType() != null && "Staff".equals(cud.getUser().getUserType().name());
-        }
-        return Map.of("loggedIn", loggedIn, "name", name != null ? name : "", "staff", staff);
+        return Map.of("loggedIn", org.hashtagcms.frontend.security.CurrentVisitor.isSignedIn(),
+                "name", org.hashtagcms.frontend.security.CurrentVisitor.name(),
+                "staff", org.hashtagcms.frontend.security.CurrentVisitor.isStaff());
     }
 
     private static String nullToEmpty(String s) {

@@ -1,7 +1,7 @@
 package org.hashtagcms.api.keygenerators.strategies;
 
 import org.hashtagcms.api.dto.LoadDataRequest;
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.apache.http.Header;
 
 import java.lang.reflect.Method;

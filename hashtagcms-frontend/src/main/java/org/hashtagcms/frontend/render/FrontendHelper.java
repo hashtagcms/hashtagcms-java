@@ -23,7 +23,7 @@ public class FrontendHelper {
     /** Normalised so a root context ({@code /}) never yields {@code //path} links. */
     @Value("${server.servlet.context-path:}")
     void setContextPath(String contextPath) {
-        this.contextPath = org.hashtagcms.core.web.ContextPaths.normalize(contextPath);
+        this.contextPath = org.hashtagcms.support.web.ContextPaths.normalize(contextPath);
     }
 
     /** The theme asset base for this render ({@code assets/fe/<theme directory>}); set per page from the themes table. */
@@ -552,7 +552,7 @@ public class FrontendHelper {
      * ordinary text, spaces and punctuation stay.
      */
     public String sanitize(String str) {
-        return str == null ? "" : org.hashtagcms.core.util.PublicFormRules.sanitize(str);
+        return str == null ? "" : org.hashtagcms.support.util.PublicFormRules.sanitize(str);
     }
 
     /** PHP {@code getHeaderMenuHtml}'s default classes (Bootstrap nav). */

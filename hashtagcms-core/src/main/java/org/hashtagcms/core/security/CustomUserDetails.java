@@ -8,7 +8,7 @@ import java.util.Collection;
 import java.util.List;
 
 @Slf4j
-public class CustomUserDetails implements UserDetails {
+public class CustomUserDetails implements UserDetails, org.hashtagcms.support.security.CmsPrincipal {
 
     private final User user;
 
@@ -37,8 +37,19 @@ public class CustomUserDetails implements UserDetails {
         return user.getDeletedAt() == null;
     }
 
+    @Override
     public Long getUserId() {
         return user.getId();
+    }
+
+    @Override
+    public String getDisplayName() {
+        return user.getName();
+    }
+
+    @Override
+    public boolean isStaff() {
+        return user.getUserType() == org.hashtagcms.core.config.UserType.Staff;
     }
 
     public User getUser() {

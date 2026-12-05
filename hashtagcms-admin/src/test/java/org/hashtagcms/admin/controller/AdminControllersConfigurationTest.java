@@ -2,7 +2,7 @@ package org.hashtagcms.admin.controller;
 
 import org.hashtagcms.admin.cmsmodel.*;
 import org.hashtagcms.admin.service.ViewRenderer;
-import org.hashtagcms.core.config.DataWhere;
+import org.hashtagcms.support.config.DataWhere;
 import org.hashtagcms.core.model.Category;
 import org.hashtagcms.core.model.Site;
 import org.hashtagcms.core.model.Theme;

@@ -2,8 +2,8 @@ package org.hashtagcms.api.service;
 
 import org.hashtagcms.api.dto.*;
 import org.hashtagcms.api.mappers.ThemeDataMapper;
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.*;
 import org.hashtagcms.core.repo.jparepos.ThemeRepository;
 import io.micrometer.common.util.StringUtils;

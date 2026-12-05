@@ -5,8 +5,8 @@ import org.hashtagcms.api.dto.ContentResponse;
 import org.hashtagcms.api.dto.LoadDataRequest;
 import org.hashtagcms.api.dto.MetaData;
 import org.hashtagcms.api.spi.LoadDataProvider;
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +30,7 @@ class HomeControllerRoutingTest {
     private LoadDataProvider loadDataProvider;
     private PageRenderer pageRenderer;
     private HomeController controller;
+    private org.hashtagcms.frontend.web.SiteResolver siteResolver;
     private CategoryData category;
     private ContentGateway content;
 
@@ -38,8 +39,8 @@ class HomeControllerRoutingTest {
         loadDataProvider = mock(LoadDataProvider.class);
         pageRenderer = mock(PageRenderer.class);
         content = mock(ContentGateway.class);
-        controller = new HomeController(loadDataProvider, pageRenderer, content);
-        ReflectionTestUtils.setField(controller, "defaultSite", "ctx-1");
+        siteResolver = new org.hashtagcms.frontend.web.SiteResolver(content, "", "ctx-1");
+        controller = new HomeController(loadDataProvider, pageRenderer, content, siteResolver);
         ReflectionTestUtils.setField(controller, "defaultPlatform", "web");
         ReflectionTestUtils.setField(controller, "defaultLang", "en");
         ReflectionTestUtils.setField(controller, "defaultStoreId", "1");
@@ -81,7 +82,7 @@ class HomeControllerRoutingTest {
 
     @Test
     void theDomainMapFixesTheSiteForAHost() throws Exception {
-        ReflectionTestUtils.setField(controller, "domainsSpec", "dev.example.com=htcms, other.test = shop");
+        ReflectionTestUtils.setField(siteResolver, "domainsSpec", "dev.example.com=htcms, other.test = shop");
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/example");
         req.setServerName("other.test");
         controller.path("example", null, null, req);

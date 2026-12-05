@@ -58,10 +58,10 @@ class FrontendControllersTest {
         ProfileController c = new ProfileController(mock(UserGateway.class));
         org.springframework.mock.web.MockHttpServletRequest req = new org.springframework.mock.web.MockHttpServletRequest();
         // simulate what LangPlatformResolveFilter records for a /hi/web/... request
-        req.setAttribute(org.hashtagcms.core.web.LangPlatformRedirects.ATTR_FOUND_LANG, Boolean.TRUE);
-        req.setAttribute(org.hashtagcms.core.web.LangPlatformRedirects.ATTR_FOUND_PLATFORM, Boolean.TRUE);
-        req.setAttribute(org.hashtagcms.core.web.LangPlatformRedirects.ATTR_LANG, "hi");
-        req.setAttribute(org.hashtagcms.core.web.LangPlatformRedirects.ATTR_PLATFORM, "web");
+        req.setAttribute(org.hashtagcms.support.web.LangPlatformRedirects.ATTR_FOUND_LANG, Boolean.TRUE);
+        req.setAttribute(org.hashtagcms.support.web.LangPlatformRedirects.ATTR_FOUND_PLATFORM, Boolean.TRUE);
+        req.setAttribute(org.hashtagcms.support.web.LangPlatformRedirects.ATTR_LANG, "hi");
+        req.setAttribute(org.hashtagcms.support.web.LangPlatformRedirects.ATTR_PLATFORM, "web");
         String view = c.store("Name", null, null, "999", null, null, req, mock(RedirectAttributes.class));
         assertThat(view).isEqualTo("redirect:/hi/web/login?redirect=/hi/web/profile");
     }
@@ -78,9 +78,8 @@ class FrontendControllersTest {
     void blogStory404WhenNotFound() {
         ContentGateway content = mock(ContentGateway.class);
         when(content.blogStory(any(), any(), any(), any())).thenReturn(java.util.Optional.empty());
-        BlogController c = new BlogController(content);
-        ReflectionTestUtils.setField(c, "siteContext", "");
-        ResponseEntity<?> r = c.story("missing", "blog", "en");
+        BlogController c = new BlogController(content, new org.hashtagcms.frontend.web.SiteResolver(content, "", ""));
+        ResponseEntity<?> r = c.story("missing", "blog", "en", new org.springframework.mock.web.MockHttpServletRequest());
         assertThat(r.getStatusCode().value()).isEqualTo(404);
     }
 
@@ -88,9 +87,8 @@ class FrontendControllersTest {
     void blogStoryFound() {
         ContentGateway content = mock(ContentGateway.class);
         when(content.blogStory("", "hi", "news", "hello")).thenReturn(java.util.Optional.of(Map.of("id", 3L)));
-        BlogController c = new BlogController(content);
-        ReflectionTestUtils.setField(c, "siteContext", "");
-        ResponseEntity<?> r = c.story("hello", "news", "hi");
+        BlogController c = new BlogController(content, new org.hashtagcms.frontend.web.SiteResolver(content, "", ""));
+        ResponseEntity<?> r = c.story("hello", "news", "hi", new org.springframework.mock.web.MockHttpServletRequest());
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         assertThat(r.getBody()).isEqualTo(Map.of("id", 3L));
     }
@@ -99,10 +97,9 @@ class FrontendControllersTest {
     void blogLatestAsksForTheBlogCategoryInTheDefaultLanguage() {
         ContentGateway content = mock(ContentGateway.class);
         when(content.latestBlogs("", "en", null, "blog", 5, 1)).thenReturn(List.of(Map.of("id", 3L, "name", "Test Blog")));
-        BlogController c = new BlogController(content);
-        ReflectionTestUtils.setField(c, "siteContext", "");
-        assertThat(c.latest(null, null, 5)).hasSize(1);
-        c.latest("news", "hi", 500);
+        BlogController c = new BlogController(content, new org.hashtagcms.frontend.web.SiteResolver(content, "", ""));
+        assertThat(c.latest(null, null, 5, new org.springframework.mock.web.MockHttpServletRequest())).hasSize(1);
+        c.latest("news", "hi", 500, new org.springframework.mock.web.MockHttpServletRequest());
         verify(content).latestBlogs("", "hi", null, "news", 100, 1);
     }
 
@@ -118,8 +115,6 @@ class FrontendControllersTest {
     }
 
     private FrontendFormController newFormController(InteractionGateway gateway) {
-        FrontendFormController c = new FrontendFormController(gateway);
-        ReflectionTestUtils.setField(c, "siteContext", "");
-        return c;
+        return new FrontendFormController(gateway, new org.hashtagcms.frontend.web.SiteResolver(mock(ContentGateway.class), "", ""));
     }
 }

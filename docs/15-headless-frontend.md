@@ -119,15 +119,22 @@ hashtagcms-frontend   controllers, templates, API gateways (HTTP)
 hashtagcms-admin  ─▶ hashtagcms-core ─▶ database          (unchanged)
 
 hashtagcms-contract   DTOs + the three gateway interfaces, no JPA
-hashtagcms-support    non-database helpers moved out of core: HTTP client,
-                      cache, language/platform URL helpers, form rules, constants
-hashtagcms-core       JPA models, repositories, Flyway, database security
+hashtagcms-support    non-database helpers moved out of core: web security and
+                      rate limits, HTTP client, resilience, password-reset mail,
+                      exceptions, language/platform URL helpers, form rules, constants
+hashtagcms-core       JPA models, repositories, Flyway, the database login
                       (depends on hashtagcms-support)
 ```
 
 A frontend-only deployment ships `hashtagcms-frontend`, `hashtagcms-contract` and
 `hashtagcms-support`. No JPA, JDBC driver or Flyway is on the classpath. Because it is
 enforced by the build, the frontend can't reach a database by accident.
+
+The shared security reads the signed-in user through `org.hashtagcms.support.security.CmsPrincipal`
+(user id, display name, staff or not). Core's `CustomUserDetails` and the frontend's
+`VisitorPrincipal` both implement it, so neither side needs the other's classes. Core's
+`DatabaseLoginConfig` registers the database login in `database` mode, and the frontend's
+`ApiAuthenticationProvider` the API login in `api` mode.
 
 ### One request in `api` mode
 
@@ -172,27 +179,51 @@ are three ways to handle that, and they can be combined:
 1. Shorter lifetimes, using the two settings above.
 2. `?cacheDown=true` on a page URL fetches that page fresh and refreshes the copy
    (same as PHP).
-3. A protected endpoint on the frontend, `POST /cms/cache/clear`, checked with the
-   internal key, that the admin or a deploy script can call to clear the frontend's
-   copy. *To build; PHP has no equivalent.*
+3. `POST /cms/cache/clear` on the frontend clears its whole copy. The caller sends the
+   internal key as `X-Htcms-Internal-Key`; a wrong key gets 403, and without a configured
+   key the endpoint answers 404. Meant for the admin or a deploy script. PHP has no
+   equivalent.
 
 In `database` mode nothing changes: the API services' existing caches are used
 directly, with no HTTP calls.
 
 ### Sign-in in `api` mode
 
-- On login, `UserGateway` calls `POST /user/v1/login`. The frontend keeps the returned
-  token (`data.token.access_token`) and user (`data.user`) in the HTTP session.
-- A session-backed authentication provider rebuilds the signed-in user from the
-  session on each request, so Spring Security and the templates work as they do in
-  `database` mode. This is the Java version of PHP's `ExternalApiUserProvider`.
+- The login form and the sign-in after registering go to `ApiAuthenticationProvider`,
+  which calls `UserGateway.login`, that is `POST /public/user/v1/login`. Both APIs answer
+  `{user: {id, name, email, userType}, token: {access_token, ...}}`. This is the Java
+  version of PHP's `ExternalApiUserProvider`. Core registers its database login only in
+  `database` mode, so there is one provider in each mode.
+- The result is an `ApiSignInToken` that holds the API token. Spring Security keeps it
+  in the HTTP session, so the visitor stays signed in on later requests.
+- In a frontend-only deployment the principal is a `VisitorPrincipal` (id, name, email,
+  user type). In a bundle running in `api` mode, where a local user store exists, the
+  principal is the local user, so the admin's checks keep working.
+- `CurrentVisitor` gives the signed-in user's id and API token in either mode.
 - Profile reads and updates call `/user/v1/me` and `/user/v1/profile` with the token as
-  `Authorization: Bearer ...`. Logout calls `/user/v1/logout` and clears the session.
-- **Limit:** "remember me" can't use the database token table in `api` mode, so sign-in
-  lasts only as long as the session. PHP behaves the same way.
+  `Authorization: Bearer ...`. Load-data and comments send it too, so the API knows the
+  user on a login-required page. Logout calls `/user/v1/logout`, which ends the token,
+  and clears the session.
+- **Limit:** "remember me" is off in `api` mode, so sign-in lasts only as long as the
+  session. PHP behaves the same way.
 
 In `database` mode, `UserGateway` uses the database user store and remember-me works
 as it does today.
+
+### The internal key in `api` mode
+
+`htcms.api.internal-key` (PHP: `HASHTAGCMS_API_INTERNAL_KEY`) is a shared secret between
+the frontend and the API. The frontend sends it on every call as `X-Htcms-Internal-Key`.
+With it, the API also:
+
+- takes the visitor's IP from `X-Forwarded-For`, so its rate limits count visitors and
+  not the frontend server. Without the key that header is ignored;
+- returns a password-reset token instead of mailing the link, so the frontend sends the
+  mail and the link points at the frontend's own domain;
+- accepts `user_id` on a comment from the frontend that signed the visitor in.
+
+The frontend warns at startup when it has no key, and when `api-base-url` is plain
+`http://` to a host other than localhost, since the key would travel unencrypted.
 
 ## API endpoints the frontend uses
 
@@ -202,12 +233,17 @@ as it does today.
 | Page data | `GET /sites/v1/load-data` | Yes |
 | Module data | `GET /service/v1/load-module` | Yes |
 | Blog listing | `GET /sites/v1/blog/latests` | Yes |
+| Blog story | `GET /sites/v1/blog/story` (`category`, `link_rewrite`; 404 when there is none) | Yes, since step 4 (Java and PHP) |
 | Login, logout, register | `POST /user/v1/login`, `/logout`, `/register` | Yes |
 | Current user, profile | `GET /user/v1/me`, `POST /user/v1/profile` | Yes |
 | Contact, newsletter | `POST /common/v1/contact`, `/common/v1/newsletter` | Yes |
 | Analytics | `POST /kpi/v1/publish` | Yes |
-| Password reset | `POST /user/v1/password/forgot`, `/user/v1/password/reset` | **No.** To add in Java and PHP |
-| Comments | `POST /common/v1/comment` (and a list endpoint) | **No.** To add in Java and PHP |
+| Password reset | `POST /user/v1/password/forgot`, `/user/v1/password/reset` | Yes, since step 4 (Java and PHP) |
+| Comments | `GET /common/v1/comments`, `POST /common/v1/comment` | Yes, since step 4 (Java and PHP) |
+
+All of these are under `/public` (for example `/public/sites/v1/load-data`), except
+`/user/v1/me`, `/user/v1/profile` and `/user/v1/logout`. An unknown site or category
+answers 404 in both APIs, and the frontend then shows the theme's 404 page.
 
 ## Plan
 
@@ -219,9 +255,9 @@ Each step is its own commit, and the bundle keeps working after every step.
 | 1 | **Mode values and the ordering fix.** Accept `database`/`local` and `api`/`remote`, default `database`, and refuse to start in `api` mode without a URL. Fix today's bug where the bundle ignores remote mode, because two `LoadDataProvider` beans compete with no set order. Update `cms:setup-standalone` to write `api`. | Done |
 | 2 | **Contract cleanup.** Make `hashtagcms-contract` independent of core (for example, `ConfigData` stops holding the JPA `Lang` entity) and add the three gateway interfaces. | Done |
 | 3 | **Database gateways in `hashtagcms-api`.** Move the frontend's repository and JDBC code into API services and switch the controllers to the gateways. The bundle behaves exactly as before, and the existing tests prove it. | Done. Until step 4 the database gateways are registered in both modes, so a bundle in `api` mode keeps working |
-| 4 | **API gateways.** Make `htcms.frontend.domains` the only site lookup in `api` mode, add language and platform checks against the site config, and HTTP gateways for content, forms and analytics. Add the frontend's config and page-data cache with its two lifetime settings, `cacheDown`, and the cache-clear endpoint. Pass the visitor's IP to the API (`X-Forwarded-For`, trusted only with the internal key) so the API's rate limits count visitors, not the frontend server. Send analytics asynchronously. Warn at startup when `api-base-url` is plain `http://` and not localhost, since the internal key would travel unencrypted. Add the comment and password-reset endpoints to the Java and PHP APIs. Map an unknown category to the theme's 404 page, as in `database` mode (today the API answers 400 and the frontend shows a 502). Guard the database gateways with `FrontendDataMode.Database`, as the load-data provider already is. | Not started |
-| 5 | **Frontend security on `UserGateway`.** The database store in `database` mode; the session-backed user and API token in `api` mode. Send the visitor's API token with load-data, so a signed-in visitor gets the full page of a login-required category (today, in `api` mode, the profile page comes back without its menu). | Not started |
-| 6 | **Split out `hashtagcms-support` and drop core from the frontend.** Move the non-database helpers out of core, remove `hashtagcms-core` from the frontend's dependencies, and update the testkit and the consumer-app example. This is the largest step. | Not started |
+| 4 | **API gateways.** Make `htcms.frontend.domains` the only site lookup in `api` mode, add language and platform checks against the site config, and HTTP gateways for content, forms and analytics. Add the frontend's config and page-data cache with its two lifetime settings, `cacheDown`, and the cache-clear endpoint. Pass the visitor's IP to the API (`X-Forwarded-For`, trusted only with the internal key) so the API's rate limits count visitors, not the frontend server. Send analytics asynchronously. Warn at startup when `api-base-url` is plain `http://` and not localhost, since the internal key would travel unencrypted. Add the comment and password-reset endpoints to the Java and PHP APIs. Map an unknown category to the theme's 404 page, as in `database` mode (today the API answers 400 and the frontend shows a 502). Guard the database gateways with `FrontendDataMode.Database`, as the load-data provider already is. | Done. Checked live: in `api` mode pages, forms, comments, blog, analytics and password reset give the same results and rows as `database` mode. Left for step 5: signing in and the profile (no API token yet). Not yet remote: module placeholders that need `load-module` render empty |
+| 5 | **Frontend security on `UserGateway`.** The database store in `database` mode; the session-backed user and API token in `api` mode. Send the visitor's API token with load-data, so a signed-in visitor gets the full page of a login-required category (today, in `api` mode, the profile page comes back without its menu). | Done. Checked live in `api` mode: register, login, a wrong password, the profile (read and save), the members-only profile page with its menu, logout (the API token is ended) and admin login in a bundle |
+| 6 | **Split out `hashtagcms-support` and drop core from the frontend.** Move the non-database helpers out of core, remove `hashtagcms-core` from the frontend's dependencies, and update the testkit and the consumer-app example. This is the largest step. | Done. The testkit already needed only common and contract; the consumer app is a bundle that uses core's entities, so it keeps core. |
 | 7 | **Verify and document.** Start a frontend-only jar with no datasource against the bundle's API and run a browser smoke test of pages, language switching, forms, comments, login, profile and password reset. Update this page, the config reference and both changelogs. | Not started |
 
 ## See also

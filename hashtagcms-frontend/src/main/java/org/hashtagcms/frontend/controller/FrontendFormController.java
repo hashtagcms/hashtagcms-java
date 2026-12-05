@@ -1,7 +1,7 @@
 package org.hashtagcms.frontend.controller;
 
 import org.hashtagcms.api.gateway.InteractionGateway;
-import org.hashtagcms.core.util.PublicFormRules;
+import org.hashtagcms.support.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,11 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import org.hashtagcms.core.security.CustomUserDetails;
 import org.hashtagcms.frontend.render.PageRenderer;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Map;
 
@@ -33,9 +29,17 @@ public class FrontendFormController {
 
     private final InteractionGateway interactionGateway;
 
-    /** The site the forms belong to; blank means the default site. */
-    @Value("${htcms.frontend.site:}")
-    private String siteContext;
+    /** The site the forms belong to: the request's site; blank means the default site. */
+    private final org.hashtagcms.frontend.web.SiteResolver siteResolver;
+
+    /** The site of the request being handled, else {@code htcms.frontend.site}. */
+    private String siteContext() {
+        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attrs) {
+            return siteResolver.context(attrs.getRequest());
+        }
+        return siteResolver.defaultSite();
+    }
 
     /** PHP {@code CommonController::contact}. */
     @PostMapping("/common/contact")
@@ -57,7 +61,7 @@ public class FrontendFormController {
         Map<String, java.util.List<String>> errors = PublicFormRules.validateContact(name, email, phone, comment);
         if (!errors.isEmpty()) return result(false, errors, 422);
         try {
-            interactionGateway.saveContact(siteContext, name, email, phone, PublicFormRules.sanitize(comment));
+            interactionGateway.saveContact(siteContext(), name, email, phone, PublicFormRules.sanitize(comment));
         } catch (RuntimeException e) {
             log.error("Contact form could not be saved: {}", e.getMessage());
             return result(false, e.getMessage(), 500);
@@ -90,7 +94,7 @@ public class FrontendFormController {
         Map<String, java.util.List<String>> errors = PublicFormRules.validateSubscriber(email);
         if (!errors.isEmpty()) return result(false, errors, 422);
         try {
-            interactionGateway.subscribe(siteContext, email);
+            interactionGateway.subscribe(siteContext(), email);
         } catch (RuntimeException e) {
             log.error("Newsletter sign-up could not be saved: {}", e.getMessage());
             return result(false, e.getMessage(), 500);
@@ -130,7 +134,7 @@ public class FrontendFormController {
             @RequestParam(name = "category_id", required = false, defaultValue = "0") Long categoryId,
             @RequestParam(name = "page_id", required = false, defaultValue = "0") Long pageId,
             @RequestParam(name = "order", required = false, defaultValue = "desc") String order) {
-        return interactionGateway.comments(siteContext, categoryId, pageId, !"asc".equalsIgnoreCase(order));
+        return interactionGateway.comments(siteContext(), categoryId, pageId, !"asc".equalsIgnoreCase(order));
     }
 
     /**
@@ -163,7 +167,7 @@ public class FrontendFormController {
         data.put("category_id", categoryId);
         data.put("page_id", pageId);
         if (parentId != null) data.put("parent_id", parentId);
-        InteractionGateway.CommentResult saved = interactionGateway.saveComment(siteContext, new InteractionGateway.CommentInput(
+        InteractionGateway.CommentResult saved = interactionGateway.saveComment(siteContext(), new InteractionGateway.CommentInput(
                 name, email, PublicFormRules.sanitize(comment), categoryId, pageId, parentId), userId);
         data.put("site_id", saved.siteId());
         if (userId != null) data.put("user_id", userId);
@@ -246,9 +250,7 @@ public class FrontendFormController {
     }
 
     private static Long currentUserId() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        if (a == null || !a.isAuthenticated() || a instanceof AnonymousAuthenticationToken) return null;
-        return a.getPrincipal() instanceof CustomUserDetails cud && cud.getUser() != null ? cud.getUser().getId() : null;
+        return org.hashtagcms.frontend.security.CurrentVisitor.userId();
     }
 
     private static String trim(String value) {

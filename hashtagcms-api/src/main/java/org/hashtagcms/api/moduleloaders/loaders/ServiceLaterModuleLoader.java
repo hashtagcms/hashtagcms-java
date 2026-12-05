@@ -27,7 +27,7 @@ public class ServiceLaterModuleLoader implements ModuleLoader {
      * handed to the frontend to call, so the client receives a concrete URL.
      */
     @Autowired
-    private org.hashtagcms.core.util.PlaceholderResolver placeholderResolver;
+    private org.hashtagcms.support.util.PlaceholderResolver placeholderResolver;
 
     /**
      * Prepares a module for client-side loading by setting up the basic module structure

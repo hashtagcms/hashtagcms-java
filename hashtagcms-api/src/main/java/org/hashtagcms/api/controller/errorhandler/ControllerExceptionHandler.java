@@ -3,8 +3,8 @@ package org.hashtagcms.api.controller.errorhandler;
 import org.hashtagcms.api.dto.ErrorDetail;
 import org.hashtagcms.api.dto.ErrorResponse;
 import org.hashtagcms.common.web.HashtagApiController;
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.BaseException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
@@ -76,6 +76,13 @@ public final class ControllerExceptionHandler {
         return createResponse(exception, exception.getCode());
     }
 
+    /** The same for {@link org.hashtagcms.support.exceptions.BaseException}, the base of ResourceNotFoundException and ApiException. */
+    @ExceptionHandler(org.hashtagcms.support.exceptions.BaseException.class)
+    public ResponseEntity<ErrorResponse> handleSupportBaseException(final org.hashtagcms.support.exceptions.BaseException exception) {
+        log.error(EXCEPTION, exception);
+        return createResponse(exception, exception.getCode());
+    }
+
 
     /**
      * A request that matched no API handler and no static resource — return a proper
@@ -110,8 +117,10 @@ public final class ControllerExceptionHandler {
      */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFoundException(final ResourceNotFoundException exception) {
-        log.error(EXCEPTION, exception);
-        return createResponse(exception.getMessage(), HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+        // PHP answers 404 for an unknown site or category ("Category not found"); a frontend in api mode shows its
+        // theme's 404 page for it. Expected for any mistyped URL, so not logged as an error.
+        log.debug("Not found: {}", exception.getMessage());
+        return createResponse(exception.getMessage(), HttpStatus.NOT_FOUND, ErrorCode.INVALID_REQUEST);
     }
 
     /**

@@ -1,7 +1,7 @@
 package org.hashtagcms.frontend.controller;
 
 import org.hashtagcms.api.gateway.UserGateway;
-import org.hashtagcms.core.web.LangPlatformRedirects;
+import org.hashtagcms.support.web.LangPlatformRedirects;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +79,13 @@ public class AuthController {
             return "redirect:" + LangPlatformRedirects.apply(request,
                     "/register?error_code=1&error_message=" + enc(error));
         }
-        userGateway.register(name, email, password);
+        try {
+            userGateway.register(name, email, password);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // In api mode the API checks the email (and its own rules) when registering.
+            return "redirect:" + LangPlatformRedirects.apply(request,
+                    "/register?error_code=1&error_message=" + enc(e.getMessage()));
+        }
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));
@@ -123,7 +129,7 @@ public class AuthController {
      * lang/platform prefix. Only same-app relative redirects are allowed (open-redirect guard).
      */
     private static String postAuthTarget(HttpServletRequest request, String redirect) {
-        if (org.hashtagcms.core.web.SafeRedirects.isSafeRelative(redirect)) {
+        if (org.hashtagcms.support.web.SafeRedirects.isSafeRelative(redirect)) {
             return redirect;
         }
         return LangPlatformRedirects.apply(request, "/");

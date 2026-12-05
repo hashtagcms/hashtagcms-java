@@ -1,6 +1,6 @@
 package org.hashtagcms.api.service;
 
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.Site;
 import org.hashtagcms.core.model.SiteProp;
 import org.hashtagcms.core.repo.jparepos.SitePropRepository;

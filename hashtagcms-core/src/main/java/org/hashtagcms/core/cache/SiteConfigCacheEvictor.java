@@ -1,7 +1,7 @@
 package org.hashtagcms.core.cache;
 
 import lombok.extern.slf4j.Slf4j;
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;

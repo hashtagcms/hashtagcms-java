@@ -2,7 +2,7 @@ package org.hashtagcms.admin.controller;
 
 import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.*;
 import org.hashtagcms.core.model.Currency;
 import org.hashtagcms.core.model.Module;
@@ -56,7 +56,7 @@ public class SiteController extends BaseController<Site, Long> {
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix}") private String adminPrefix;
 
     private String getAdminPath() {
-        return org.hashtagcms.core.web.ContextPaths.join(contextPath, adminPrefix != null ? adminPrefix : "/admin");
+        return org.hashtagcms.support.web.ContextPaths.join(contextPath, adminPrefix != null ? adminPrefix : "/admin");
     }
 
     public SiteController() {

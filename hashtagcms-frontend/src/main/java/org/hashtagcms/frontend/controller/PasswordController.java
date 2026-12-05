@@ -1,6 +1,6 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.web.LangPlatformRedirects;
+import org.hashtagcms.support.web.LangPlatformRedirects;
 import org.hashtagcms.frontend.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -51,13 +51,13 @@ public class PasswordController {
             ra.addFlashAttribute("error", "Please enter a valid e-mail address.");
             return backToRequest;
         }
-        // Laravel reveals whether the user exists; mirror that here.
-        if (!passwordResetService.userExists(email)) {
+        // Laravel reveals whether the user exists; mirror that here. No token means no account uses the e-mail.
+        String token = passwordResetService.createToken(email);
+        if (token == null) {
             ra.addFlashAttribute("error", "We can't find a user with that e-mail address.");
             ra.addFlashAttribute("email", email);
             return backToRequest;
         }
-        String token = passwordResetService.createToken(email);
         passwordResetService.sendResetLink(email, token, baseUrl(request));
         ra.addFlashAttribute("status", "We have e-mailed your password reset link!");
         return backToRequest;

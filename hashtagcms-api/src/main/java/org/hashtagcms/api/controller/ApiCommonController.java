@@ -7,7 +7,7 @@ import org.hashtagcms.core.model.Subscriber;
 import org.hashtagcms.core.repo.jparepos.ContactRepository;
 import org.hashtagcms.core.repo.jparepos.SiteRepository;
 import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
-import org.hashtagcms.core.util.PublicFormRules;
+import org.hashtagcms.support.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

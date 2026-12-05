@@ -6,7 +6,7 @@ import org.hashtagcms.api.dto.LoadDataRequest;
 import org.hashtagcms.api.spi.LoadDataProvider;
 import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.api.gateway.SiteRef;
-import org.hashtagcms.core.web.LangPlatformRedirects;
+import org.hashtagcms.support.web.LangPlatformRedirects;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.hashtagcms.frontend.web.LangPlatformResolveFilter;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,9 +46,7 @@ public class HomeController {
     private final LoadDataProvider loadDataProvider;
     private final PageRenderer pageRenderer;
     private final ContentGateway contentGateway;
-
-    @Value("${htcms.frontend.site:}")
-    private String defaultSite;
+    private final org.hashtagcms.frontend.web.SiteResolver siteResolver;
     @Value("${htcms.frontend.platform:web}")
     private String defaultPlatform;
     @Value("${htcms.frontend.lang:en}")
@@ -69,13 +67,6 @@ public class HomeController {
     /** Body of the 503 page while a site is under maintenance; plain text is wrapped in a page. */
     @org.springframework.beans.factory.annotation.Value("${htcms.frontend.maintenance-html:Site is under maintenance}")
     private String maintenanceHtml = "Site is under maintenance";
-
-    /**
-     * Fixed host to site-context pairs, checked before the sites' domains (PHP {@code hashtagcms.domains}), as
-     * {@code host=context} separated by commas: {@code dev.example.com=htcms,www.example.com=htcms}.
-     */
-    @Value("${htcms.frontend.domains:}")
-    private String domainsSpec = "";
 
     /** The application's page controllers by bean name (PHP per-category controllers). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -154,12 +145,15 @@ public class HomeController {
         boolean foundLangAttr = Boolean.TRUE.equals(httpRequest.getAttribute(LangPlatformResolveFilter.ATTR_FOUND_LANG));
         boolean foundPlatformAttr = Boolean.TRUE.equals(httpRequest.getAttribute(LangPlatformResolveFilter.ATTR_FOUND_PLATFORM));
 
+        String siteParam = httpRequest.getParameter("site");
+        String site = (siteParam != null && !siteParam.isBlank()) ? siteParam : siteResolver.context(httpRequest);
+
         // Peel an optional leading language (by ISO code), then platform (by link-rewrite).
         String urlLang = null, urlPlatform = null;
-        if (!segments.isEmpty() && isKnownLang(segments.get(0))) {
+        if (!segments.isEmpty() && isKnownLang(site, segments.get(0))) {
             urlLang = segments.remove(0);
         }
-        if (!segments.isEmpty() && isKnownPlatform(segments.get(0))) {
+        if (!segments.isEmpty() && isKnownPlatform(site, segments.get(0))) {
             urlPlatform = segments.remove(0);
         }
         String urlCategory = segments.isEmpty() ? null : String.join("/", segments);
@@ -177,13 +171,11 @@ public class HomeController {
             String home = httpRequest.getContextPath() + LangPlatformRedirects.apply(httpRequest, "/");
             return ResponseEntity.status(302).header("Location", home).build();
         }
-        String siteParam = httpRequest.getParameter("site");
-        String site = (siteParam != null && !siteParam.isBlank()) ? siteParam : resolveSiteContext(httpRequest);
         // PHP LanguageResolver / PlatformResolver: a known x-lang / x-platform header picks the language and platform.
         String headerLang = httpRequest.getHeader("x-lang");
-        headerLang = headerLang != null && !headerLang.isBlank() && isKnownLang(headerLang.trim()) ? headerLang.trim() : null;
+        headerLang = headerLang != null && !headerLang.isBlank() && isKnownLang(site, headerLang.trim()) ? headerLang.trim() : null;
         String headerPlatform = httpRequest.getHeader("x-platform");
-        headerPlatform = headerPlatform != null && !headerPlatform.isBlank() && isKnownPlatform(headerPlatform.trim()) ? headerPlatform.trim() : null;
+        headerPlatform = headerPlatform != null && !headerPlatform.isBlank() && isKnownPlatform(site, headerPlatform.trim()) ? headerPlatform.trim() : null;
         String platform = firstNonBlank(httpRequest.getParameter("platform"), headerPlatform, attrPlatform, urlPlatform, defaultPlatform);
         String lang = firstNonBlank(httpRequest.getParameter("lang"), headerLang, attrLang, urlLang, defaultLang);
         String storeId = firstNonBlank(httpRequest.getParameter("storeId"), defaultStoreId);
@@ -198,7 +190,9 @@ public class HomeController {
         try {
             List<Header> headers = new java.util.ArrayList<>();
             Map<String, Object> queryParams = new java.util.HashMap<>();
-            ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, false);
+            // ?cacheDown=true fetches the page fresh (PHP); in api mode it also refreshes the frontend's copy.
+            boolean cacheDown = "true".equalsIgnoreCase(httpRequest.getParameter("cacheDown"));
+            ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, cacheDown);
 
             // Maintenance mode (PHP SiteConfigResolver): a site flagged under_maintenance answers
             // every frontend page with 503 and Retry-After, so search engines come back later.
@@ -269,7 +263,7 @@ public class HomeController {
             });
             // Festivals showing today come with the site config, as in PHP (Site::festival via the config resource).
             try {
-                var config = loadDataProvider.getSiteConfig(request, false);
+                var config = loadDataProvider.getSiteConfig(request, cacheDown);
                 if (config != null) {
                     extras.put(PageRenderer.CONFIG_DATA, config); // h.configData(...)
                 }
@@ -287,7 +281,7 @@ public class HomeController {
             return ResponseEntity.ok()
                     .contentType(HTML_UTF8)
                     .body(pageRenderer.render(data, extras, langOrPlatformInUrl));
-        } catch (org.hashtagcms.core.exceptions.ResourceNotFoundException nf) {
+        } catch (org.hashtagcms.support.exceptions.ResourceNotFoundException nf) {
             // Unknown category/page → 404 (not a server error).
             log.debug("[frontend] no such page '{}': {}", category, nf.getMessage());
             try {
@@ -366,17 +360,7 @@ public class HomeController {
 
     /** The site context fixed for {@code host} in {@code spec} ({@code host=context,...}), or null. */
     static String domainContext(String spec, String host) {
-        if (spec == null || spec.isBlank() || host == null || host.isBlank()) {
-            return null;
-        }
-        for (String pair : spec.split(",")) {
-            int eq = pair.indexOf('=');
-            if (eq > 0 && pair.substring(0, eq).trim().equalsIgnoreCase(host.trim())) {
-                String context = pair.substring(eq + 1).trim();
-                return context.isEmpty() ? null : context;
-            }
-        }
-        return null;
+        return org.hashtagcms.frontend.web.SiteResolver.domainContext(spec, host);
     }
 
     /** The 503 page of a site under maintenance (PHP {@code hashtagcms.message.maintenance.html}). */
@@ -454,48 +438,22 @@ public class HomeController {
         return null;
     }
 
-    /** A URL segment is a language iff it matches a known ISO code. */
-    private boolean isKnownLang(String seg) {
+    /** A URL segment is a language iff it matches an ISO code of the site. */
+    private boolean isKnownLang(String site, String seg) {
         try {
-            return contentGateway.isLanguage(null, seg);
+            return contentGateway.isLanguage(site, seg);
         } catch (Exception e) {
             return false;
         }
     }
 
-    /** A URL segment is a platform iff it matches a known platform link-rewrite. */
-    private boolean isKnownPlatform(String seg) {
+    /** A URL segment is a platform iff it matches a platform link-rewrite of the site. */
+    private boolean isKnownPlatform(String site, String seg) {
         try {
-            return contentGateway.isPlatform(null, seg);
+            return contentGateway.isPlatform(site, seg);
         } catch (Exception e) {
             return false;
         }
-    }
-
-    /**
-     * Resolve the site context from the request Host (matching a site's configured
-     * domain), falling back to the configured {@code htcms.frontend.site} context.
-     */
-    private String resolveSiteContext(HttpServletRequest request) {
-        String mapped = domainContext(domainsSpec, request.getServerName());
-        if (mapped != null) {
-            return mapped;
-        }
-        String host = request.getHeader("Host");
-        if (host != null && !host.isBlank()) {
-            String scheme = request.getScheme();
-            for (String candidate : new String[]{scheme + "://" + host, "http://" + host, "https://" + host, host}) {
-                try {
-                    String context = contentGateway.siteByDomain(candidate).map(SiteRef::context).orElse(null);
-                    if (context != null) {
-                        return context;
-                    }
-                } catch (Exception ignored) {
-                    // fall through to the configured default
-                }
-            }
-        }
-        return defaultSite;
     }
 
     private boolean isAuthenticated() {

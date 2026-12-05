@@ -1,6 +1,6 @@
 package org.hashtagcms.api.controller;
 
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.hashtagcms.core.config.UserType;
 import org.hashtagcms.core.security.CustomUserDetails;
 import org.springframework.beans.factory.ObjectProvider;

@@ -98,14 +98,14 @@ class CacheControllerTest {
         authenticate();
         org.springframework.cache.concurrent.ConcurrentMapCache cache =
                 new org.springframework.cache.concurrent.ConcurrentMapCache("x");
-        cache.put(org.hashtagcms.core.CacheConstant.sitePrefix("a") + "home", 1);
-        cache.put(org.hashtagcms.core.CacheConstant.sitePrefix("b") + "home", 2);
+        cache.put(org.hashtagcms.support.CacheConstant.sitePrefix("a") + "home", 1);
+        cache.put(org.hashtagcms.support.CacheConstant.sitePrefix("b") + "home", 2);
         CacheManager cm = mock(CacheManager.class);
         when(cm.getCache(anyString())).thenReturn(cache);
         ResponseEntity<?> r = controller(cm).clearSiteConfig(null, "a");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         assertThat(cache.getNativeCache()).hasSize(1);
-        assertThat(cache.get(org.hashtagcms.core.CacheConstant.sitePrefix("b") + "home")).isNotNull();
+        assertThat(cache.get(org.hashtagcms.support.CacheConstant.sitePrefix("b") + "home")).isNotNull();
     }
 
     @Test

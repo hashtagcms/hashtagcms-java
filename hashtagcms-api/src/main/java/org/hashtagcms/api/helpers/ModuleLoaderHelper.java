@@ -3,10 +3,10 @@ package org.hashtagcms.api.helpers;
 import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.api.dto.LoadedModule;
 import org.hashtagcms.api.dto.ModuleLoaderContext;
-import org.hashtagcms.core.config.Constants;
-import org.hashtagcms.core.httpclient.HttpClientRequestExecutor;
+import org.hashtagcms.support.config.Constants;
+import org.hashtagcms.support.httpclient.HttpClientRequestExecutor;
 import org.hashtagcms.core.model.Module;
-import org.hashtagcms.core.resilience4j.CircuitBreakerUtils;
+import org.hashtagcms.support.resilience4j.CircuitBreakerUtils;
 import io.micrometer.common.util.StringUtils;
 import org.apache.http.Header;
 import org.apache.http.NameValuePair;
@@ -49,7 +49,7 @@ public class ModuleLoaderHelper {
      * {@code data_handler}) against the current environment before the call.
      */
     @Autowired
-    private org.hashtagcms.core.util.PlaceholderResolver placeholderResolver;
+    private org.hashtagcms.support.util.PlaceholderResolver placeholderResolver;
 
     /**
      * Extracts and resolves arguments for a module based on its data key map.

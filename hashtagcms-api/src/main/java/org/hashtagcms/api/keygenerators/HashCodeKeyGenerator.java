@@ -2,7 +2,7 @@ package org.hashtagcms.api.keygenerators;
 
 import org.hashtagcms.api.keygenerators.strategies.HashCodeKeyStrategy;
 import org.hashtagcms.api.keygenerators.strategies.LoadDataCacheKeyStrategy;
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.stereotype.Component;

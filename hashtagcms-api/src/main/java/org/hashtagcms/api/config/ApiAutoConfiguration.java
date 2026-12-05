@@ -62,11 +62,12 @@ public class ApiAutoConfiguration {
         return new LocalLoadDataProvider(loadDataService, siteConfigService);
     }
 
-    // The database gateways for a bundled frontend. Until the HTTP gateways exist (step 4 of the headless plan) they
-    // are registered in either mode, so a bundle in api mode keeps working; step 4 guards them with
-    // FrontendDataMode.Database, as the load-data provider above is. A consumer can replace each with its own bean.
+    // The database gateways for a bundled frontend, registered only in database mode, as the load-data provider
+    // above is; in api mode the frontend registers its HTTP gateways instead. A consumer can replace each with its
+    // own bean.
 
     @Bean
+    @Conditional(FrontendDataMode.Database.class)
     @ConditionalOnMissingBean(ContentGateway.class)
     public ContentGateway databaseContentGateway(SiteRepository siteRepository, ThemeRepository themeRepository,
                                                  LangRepository langRepository, PlatformRepository platformRepository,
@@ -75,6 +76,7 @@ public class ApiAutoConfiguration {
     }
 
     @Bean
+    @Conditional(FrontendDataMode.Database.class)
     @ConditionalOnMissingBean(InteractionGateway.class)
     public InteractionGateway databaseInteractionGateway(ContactRepository contactRepository,
                                                          SubscriberRepository subscriberRepository,
@@ -86,6 +88,7 @@ public class ApiAutoConfiguration {
     }
 
     @Bean
+    @Conditional(FrontendDataMode.Database.class)
     @ConditionalOnMissingBean(UserGateway.class)
     public UserGateway databaseUserGateway(UserRepository userRepository, UserProfileRepository userProfileRepository,
                                            JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder,

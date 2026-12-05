@@ -44,6 +44,21 @@ public class DatabaseUserGateway implements UserGateway {
         this.expireMinutes = expireMinutes;
     }
 
+    /** The same check as the form login: the stored BCrypt hash. No API token in this mode. */
+    @Override
+    public Optional<SignedIn> login(String email, String rawPassword) {
+        if (email == null || rawPassword == null) return Optional.empty();
+        return userRepository.getUserByEmail(email.trim())
+                .filter(u -> u.getPassword() != null && passwordEncoder.matches(rawPassword, u.getPassword()))
+                .map(u -> new SignedIn(new UserAccount(u.getId(), u.getName(), u.getEmail()),
+                        u.getUserType() != null ? u.getUserType().name() : null, null));
+    }
+
+    /** Nothing to end: sessions are the frontend's own in this mode. */
+    @Override
+    public void logout(UserSession session) {
+    }
+
     @Override
     public boolean emailExists(String email) {
         return email != null && userRepository.getUserByEmail(email).isPresent();

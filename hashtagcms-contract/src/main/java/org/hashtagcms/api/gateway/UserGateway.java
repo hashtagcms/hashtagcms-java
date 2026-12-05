@@ -5,13 +5,26 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Visitor accounts: registering, the profile, and password reset. Signing in and out are handled by the frontend's
- * security setup, which uses this gateway in step 5 of the headless plan.
+ * Visitor accounts: signing in and out, registering, the profile, and password reset.
+ *
+ * <p>In {@code database} mode Spring Security checks passwords against the database itself, and {@link #login} is
+ * there for callers that want the same check. In {@code api} mode the frontend signs visitors in with {@link #login},
+ * which returns the API token that the profile and other calls then send.</p>
  *
  * <p>A signed-in visitor is passed as a {@link UserSession}: in {@code database} mode its id is enough; in {@code api}
  * mode the call also sends its API token.</p>
  */
 public interface UserGateway {
+
+    /**
+     * Checks the email and password. Empty when they don't match an account.
+     *
+     * @return the account, its user type, and in {@code api} mode the API token for later calls
+     */
+    Optional<SignedIn> login(String email, String rawPassword);
+
+    /** Ends the visitor's API token, where there is one. Does nothing in {@code database} mode. */
+    void logout(UserSession session);
 
     /** Whether an account uses this email. */
     boolean emailExists(String email);
@@ -45,6 +58,13 @@ public interface UserGateway {
 
     /** An account, without its password. */
     record UserAccount(Long id, String name, String email) implements Serializable {
+    }
+
+    /**
+     * A successful {@link #login}: the account, its user type ({@code Visitor}, {@code Staff}, or null when unknown)
+     * and the API token ({@code null} in {@code database} mode).
+     */
+    record SignedIn(UserAccount account, String userType, String apiToken) implements Serializable {
     }
 
     /** The signed-in visitor: the account id, and the API token in {@code api} mode ({@code null} otherwise). */

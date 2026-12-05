@@ -4,7 +4,7 @@ import org.hashtagcms.api.constants.Constants;
 import org.hashtagcms.api.dto.LoadedModule;
 import org.hashtagcms.api.dto.ModuleLoaderContext;
 import org.hashtagcms.api.moduleloaders.config.ModuleDataType;
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.hashtagcms.core.model.Module;
 import org.hashtagcms.core.event.ModuleLoadedEvent;
 import io.micrometer.common.util.StringUtils;

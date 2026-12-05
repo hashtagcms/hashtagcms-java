@@ -7,7 +7,7 @@ import org.hashtagcms.core.model.User;
 import org.hashtagcms.core.model.UserProfile;
 import org.hashtagcms.core.repo.jparepos.UserProfileRepository;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
-import org.hashtagcms.core.util.PublicFormRules;
+import org.hashtagcms.support.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

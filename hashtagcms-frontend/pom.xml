@@ -24,7 +24,7 @@
 
         <dependency>
             <groupId>org.hashtagcms</groupId>
-            <artifactId>hashtagcms-core</artifactId>
+            <artifactId>hashtagcms-support</artifactId>
             <scope>compile</scope>
         </dependency>
         <dependency>

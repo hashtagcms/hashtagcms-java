@@ -1,13 +1,9 @@
 package org.hashtagcms.core.config;
 
-import org.hashtagcms.core.httpclient.HttpClientConfig;
-import org.hashtagcms.core.httpclient.HttpClientVariables;
-import org.hashtagcms.core.resilience4j.Resilience4jConfig;
-import org.hashtagcms.core.resilience4j.Resilience4jVariables;
+import org.hashtagcms.support.config.SupportAutoConfiguration;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
-import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
@@ -17,7 +13,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 /**
  * Auto-configuration for the HashtagCMS core library: entities, repositories,
- * the Eloquent query layer, HTTP client and resilience infrastructure. Adding
+ * the Eloquent query layer and the database login. The database-free helpers
+ * (security, HTTP client, resilience) come from {@link SupportAutoConfiguration}. Adding
  * {@code hashtagcms-core} (directly or transitively) to a Spring Boot app wires
  * all of this without any {@code @ComponentScan}/{@code @EntityScan} in the app.
  *
@@ -28,17 +25,14 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
  * both HashtagCMS entities/repositories and the host application's entities/repositories
  * additively.</p>
  */
-@AutoConfiguration
+@AutoConfiguration(after = SupportAutoConfiguration.class)
 @ComponentScan(
         basePackages = "org.hashtagcms.core",
         excludeFilters = @ComponentScan.Filter(
                 type = FilterType.ASSIGNABLE_TYPE,
                 classes = CoreAutoConfiguration.class))
 @EnableJpaAuditing
-@EnableCaching
-@Import({HttpClientVariables.class, HttpClientConfig.class,
-        Resilience4jVariables.class, Resilience4jConfig.class,
-        CoreAutoConfiguration.LibraryPackageRegistrar.class})
+@Import(CoreAutoConfiguration.LibraryPackageRegistrar.class)
 public class CoreAutoConfiguration {
 
     static class LibraryPackageRegistrar implements ImportBeanDefinitionRegistrar {

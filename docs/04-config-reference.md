@@ -25,8 +25,11 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.frontend.data.mode` | string | `database` | Frontend data source: `database` (in-process, needs the API module) or `api` (HTTP to an API, no database). `local` and `remote` are the same as `database` and `api`. Any other value stops startup. |
+| `htcms.frontend.data.mode` | string | `database` | Frontend data source: `database` (in-process, needs the API module) or `api` (HTTP to an API, no database). `local` and `remote` are the same as `database` and `api`. Any other value stops startup. In `api` mode visitors sign in through the API and remember-me is off. |
 | `htcms.frontend.data.api-base-url` | string | *(empty)* | The API's base URL including its prefix, e.g. `https://admin.example.com/hashtag-cms/api`. Required in `api` mode. |
+| `htcms.frontend.data.config-cache-ttl` | duration | `60m` | `api` mode: how long the frontend keeps its copy of a site config. |
+| `htcms.frontend.data.data-cache-ttl` | duration | `30m` | `api` mode: how long the frontend keeps its copy of a page's data. Signed-in visitors and form posts are never served from it; `?cacheDown=true` refreshes one page; `POST /cms/cache/clear` with the internal key clears all. |
+| `htcms.api.internal-key` | string | *(empty)* | Shared secret between a frontend in `api` mode and the API (`HTCMS_API_INTERNAL_KEY`), sent as `X-Htcms-Internal-Key`. With it the API believes `X-Forwarded-For`, returns password-reset tokens instead of mailing them, and accepts a comment's `user_id`. Use the same value on both sides; PHP: `HASHTAGCMS_API_INTERNAL_KEY`. |
 | `htcms.admin.pagination.items-per-page` | long | `20` | Global pagination limit. |
 | `htcms.admin.pagination.prev-sign` / `htcms.admin.pagination.next-sign` | string | `<<` / `>>` | Paginator labels. |
 | `htcms.cache.enabled` | boolean | `false` | Master switch for internal caching. |
@@ -81,8 +84,9 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`HTCMS_SECURITY_RATE_LIMIT_ENABLED`). |
 | `htcms.security.rate-limit.login` | string | `10,1` | `requests,minutes` for login (frontend and API). |
 | `htcms.security.rate-limit.register` | string | `5,1` | Registration. |
-| `htcms.security.rate-limit.password-reset` | string | `3,1` | Password reset email and reset. |
+| `htcms.security.rate-limit.password-reset` | string | `3,1` | Password reset email and reset (frontend forms and the API's `password/forgot` and `password/reset`). |
 | `htcms.security.rate-limit.contact` | string | `2,1` | Contact form. |
+| `htcms.security.rate-limit.comment` | string | `5,1` | Posting a comment (API). |
 | `htcms.security.rate-limit.newsletter` | string | `2,1` | Newsletter, subscribe and configure. |
 | `htcms.security.rate-limit.profile` | string | `5,1` | Profile updates (frontend and API). |
 | `htcms.security.rate-limit.kpi` | string | `100,1` | KPI / analytics publish. |

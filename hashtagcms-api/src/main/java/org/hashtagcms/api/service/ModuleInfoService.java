@@ -5,8 +5,8 @@ import org.hashtagcms.api.dto.LoadedModule;
 import org.hashtagcms.api.dto.ModuleData;
 import org.hashtagcms.api.dto.ModuleLoaderContext;
 import org.hashtagcms.api.mappers.LoadedModuleMapper;
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.*;
 import org.hashtagcms.core.model.Module;
 import org.hashtagcms.core.repo.jparepos.ModulePropsRepository;
@@ -46,7 +46,7 @@ public class ModuleInfoService {
      * current environment (e.g. per-environment service URLs stored once).
      */
     @Autowired
-    private org.hashtagcms.core.util.PlaceholderResolver placeholderResolver;
+    private org.hashtagcms.support.util.PlaceholderResolver placeholderResolver;
 
     /**
      * Loads module data asynchronously for the specified site, platform, and language.

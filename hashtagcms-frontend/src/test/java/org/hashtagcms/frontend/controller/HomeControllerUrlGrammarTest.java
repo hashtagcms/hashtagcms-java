@@ -30,14 +30,15 @@ class HomeControllerUrlGrammarTest {
     private PageRenderer pageRenderer;
     private ContentGateway content;
     private HomeController controller;
+    private org.hashtagcms.frontend.web.SiteResolver siteResolver;
 
     @BeforeEach
     void setUp() throws Exception {
         loadDataProvider = mock(LoadDataProvider.class);
         pageRenderer = mock(PageRenderer.class);
         content = mock(ContentGateway.class);
-        controller = new HomeController(loadDataProvider, pageRenderer, content);
-        ReflectionTestUtils.setField(controller, "defaultSite", "ctx-1");
+        siteResolver = new org.hashtagcms.frontend.web.SiteResolver(content, "", "ctx-1");
+        controller = new HomeController(loadDataProvider, pageRenderer, content, siteResolver);
         ReflectionTestUtils.setField(controller, "defaultPlatform", "web");
         ReflectionTestUtils.setField(controller, "defaultLang", "en");
         ReflectionTestUtils.setField(controller, "defaultStoreId", "1");

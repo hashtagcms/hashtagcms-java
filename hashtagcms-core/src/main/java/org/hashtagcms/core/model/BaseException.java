@@ -1,6 +1,6 @@
 package org.hashtagcms.core.model;
 
-import org.hashtagcms.core.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ErrorCode;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 

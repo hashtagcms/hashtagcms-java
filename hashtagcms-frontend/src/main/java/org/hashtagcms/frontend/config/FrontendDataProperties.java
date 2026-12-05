@@ -33,6 +33,19 @@ public class FrontendDataProperties implements InitializingBean {
      */
     private String apiBaseUrl = "";
 
+    /**
+     * In {@code api} mode, how long the frontend keeps its copy of a site config (site, language, platform) before
+     * asking the API again (PHP {@code external_config_cache_ttl}). {@code 0} keeps no copy.
+     */
+    private java.time.Duration configCacheTtl = java.time.Duration.ofMinutes(60);
+
+    /**
+     * In {@code api} mode, how long the frontend keeps its copy of a page's data before asking the API again (PHP
+     * {@code external_data_cache_ttl}). {@code 0} keeps no copy. Signed-in visitors and form posts always get fresh
+     * data, and {@code ?cacheDown=true} on a page URL refreshes the copy.
+     */
+    private java.time.Duration dataCacheTtl = java.time.Duration.ofMinutes(30);
+
     /** The parsed mode. */
     public FrontendDataMode dataMode() {
         return FrontendDataMode.of(mode);

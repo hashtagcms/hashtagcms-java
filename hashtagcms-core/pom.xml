@@ -23,6 +23,16 @@
             <groupId>org.hashtagcms</groupId>
             <artifactId>hashtagcms-common</artifactId>
         </dependency>
+        <!-- The database-free helpers (security, HTTP client, resilience, mail, exceptions) -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-support</artifactId>
+        </dependency>
+        <!-- FrontendDataMode: security picks the login provider by frontend mode -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>hashtagcms-contract</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -52,6 +62,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <!-- Password-reset e-mail (PasswordResetMailer), used by the frontend and by the API's password/forgot.
+             JavaMailSender is only auto-configured when spring.mail.host is set; without it the link is logged. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>

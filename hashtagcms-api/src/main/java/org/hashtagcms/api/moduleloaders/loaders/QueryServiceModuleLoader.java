@@ -5,7 +5,7 @@ import org.hashtagcms.api.dto.ModuleLoaderContext;
 import org.hashtagcms.api.helpers.ModuleLoaderHelper;
 import org.hashtagcms.api.mappers.LoadedModuleMapper;
 import org.hashtagcms.api.moduleloaders.ModuleLoader;
-import org.hashtagcms.core.config.Constants;
+import org.hashtagcms.support.config.Constants;
 import org.hashtagcms.core.model.Module;
 import org.hashtagcms.core.repo.GenericQueryRepository;
 import io.micrometer.common.util.StringUtils;

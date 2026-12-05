@@ -1,7 +1,7 @@
 package org.hashtagcms.frontend.web;
 
 import org.hashtagcms.api.gateway.ContentGateway;
-import org.hashtagcms.core.web.LangPlatformRedirects;
+import org.hashtagcms.support.web.LangPlatformRedirects;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,9 +52,12 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
             "install", "oauth", "favicon.ico", "robots.txt", "sitemap.xml");
 
     private final ContentGateway contentGateway;
+    private final SiteResolver siteResolver;
 
-    public LangPlatformResolveFilter(ContentGateway contentGateway) {
+    /** @param siteResolver the request's site, whose languages and platforms the URL segments are checked against */
+    public LangPlatformResolveFilter(ContentGateway contentGateway, SiteResolver siteResolver) {
         this.contentGateway = contentGateway;
+        this.siteResolver = siteResolver;
     }
 
     @Override
@@ -91,11 +94,11 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
         int idx = 0;
         String lang = null;
         String platform = null;
-        if (idx < segs.length && isKnownLang(segs[idx])) {
+        if (idx < segs.length && isKnownLang(request, segs[idx])) {
             lang = segs[idx];
             idx++;
         }
-        if (idx < segs.length && isKnownPlatform(segs[idx])) {
+        if (idx < segs.length && isKnownPlatform(request, segs[idx])) {
             platform = segs[idx];
             idx++;
         }
@@ -129,19 +132,19 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
         return result;
     }
 
-    /** A URL segment is a language iff it matches a known ISO code. */
-    private boolean isKnownLang(String seg) {
+    /** A URL segment is a language iff it matches an ISO code of the site. */
+    private boolean isKnownLang(HttpServletRequest request, String seg) {
         try {
-            return contentGateway.isLanguage(null, seg);
+            return contentGateway.isLanguage(siteResolver.context(request), seg);
         } catch (Exception e) {
             return false;
         }
     }
 
-    /** A URL segment is a platform iff it matches a known platform link-rewrite. */
-    private boolean isKnownPlatform(String seg) {
+    /** A URL segment is a platform iff it matches a platform link-rewrite of the site. */
+    private boolean isKnownPlatform(HttpServletRequest request, String seg) {
         try {
-            return contentGateway.isPlatform(null, seg);
+            return contentGateway.isPlatform(siteResolver.context(request), seg);
         } catch (Exception e) {
             return false;
         }

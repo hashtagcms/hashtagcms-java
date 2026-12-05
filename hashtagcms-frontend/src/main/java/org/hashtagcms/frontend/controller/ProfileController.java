@@ -1,11 +1,7 @@
 package org.hashtagcms.frontend.controller;
 
 import org.hashtagcms.api.gateway.UserGateway;
-import org.hashtagcms.core.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -38,11 +34,11 @@ public class ProfileController {
     @org.springframework.web.bind.annotation.GetMapping("/profile/me")
     @org.springframework.web.bind.annotation.ResponseBody
     public org.springframework.http.ResponseEntity<?> me() {
-        Long userId = currentUserId();
-        if (userId == null) {
+        UserGateway.UserSession visitor = org.hashtagcms.frontend.security.CurrentVisitor.session();
+        if (visitor == null) {
             return org.springframework.http.ResponseEntity.status(401).body(java.util.Map.of("message", "Unauthenticated"));
         }
-        return org.springframework.http.ResponseEntity.ok(userGateway.profile(new UserGateway.UserSession(userId, null)));
+        return org.springframework.http.ResponseEntity.ok(userGateway.profile(visitor));
     }
 
     @PostMapping("/profile")
@@ -54,36 +50,25 @@ public class ProfileController {
                         @RequestParam(required = false) String gender,
                         jakarta.servlet.http.HttpServletRequest request,
                         RedirectAttributes ra) {
-        Long userId = currentUserId();
-        if (userId == null) {
+        UserGateway.UserSession visitor = org.hashtagcms.frontend.security.CurrentVisitor.session();
+        if (visitor == null) {
             // Bounce to the localized login page, returning to the localized profile after sign-in.
-            String profile = org.hashtagcms.core.web.LangPlatformRedirects.apply(request, "/profile");
-            return "redirect:" + org.hashtagcms.core.web.LangPlatformRedirects.apply(request, "/login")
+            String profile = org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/profile");
+            return "redirect:" + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/login")
                     + "?redirect=" + request.getContextPath() + profile;
         }
-        String profileRedirect = "redirect:" + org.hashtagcms.core.web.LangPlatformRedirects.apply(request, "/profile");
+        String profileRedirect = "redirect:" + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/profile");
         if (name == null || name.isBlank() || mobile == null || mobile.isBlank()) {
             ra.addFlashAttribute("error", "Name and mobile are required.");
             return profileRedirect;
         }
 
         LocalDate dob = parseDate(dateOfBirth);
-        userGateway.saveProfile(new UserGateway.UserSession(userId, null), new UserGateway.ProfileInput(
+        userGateway.saveProfile(visitor, new UserGateway.ProfileInput(
                 name, fatherName, motherName, mobile, dob != null ? dob.toString() : null, gender));
 
         ra.addFlashAttribute("success", "Your profile has been saved.");
         return profileRedirect;
-    }
-
-    private Long currentUserId() {
-        Authentication a = SecurityContextHolder.getContext().getAuthentication();
-        if (a == null || !a.isAuthenticated() || a instanceof AnonymousAuthenticationToken) {
-            return null;
-        }
-        if (a.getPrincipal() instanceof CustomUserDetails cud) {
-            return cud.getUserId();
-        }
-        return null;
     }
 
     /** Lenient date parse (ISO yyyy-MM-dd or common variants); null when blank/unparseable. */

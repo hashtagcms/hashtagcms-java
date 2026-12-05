@@ -3,9 +3,9 @@ package org.hashtagcms.api.service;
 import org.hashtagcms.api.dto.*;
 import org.hashtagcms.api.mappers.PlatformDataMapper;
 import org.hashtagcms.api.mappers.SiteTitleMapper;
-import org.hashtagcms.core.CacheConstant;
-import org.hashtagcms.core.exceptions.ErrorCode;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.CacheConstant;
+import org.hashtagcms.support.exceptions.ErrorCode;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.*;
 import org.hashtagcms.core.repo.jparepos.CountryRepository;
 import org.hashtagcms.core.repo.jparepos.CurrencySiteRepository;
@@ -102,7 +102,7 @@ public class SiteConfigService {
      * current environment, so per-environment URLs need not be stored in full.
      */
     @Autowired
-    private org.hashtagcms.core.util.PlaceholderResolver placeholderResolver;
+    private org.hashtagcms.support.util.PlaceholderResolver placeholderResolver;
 
     /**
      * Retrieves computed site configuration data from cache if available.

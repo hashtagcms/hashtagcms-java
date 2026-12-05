@@ -6,7 +6,7 @@ import org.hashtagcms.api.mappers.LangDataMapper;
 import org.hashtagcms.api.mappers.PlatformDataMapper;
 import org.hashtagcms.api.mappers.SiteDataMapper;
 import org.hashtagcms.api.menuloaders.MenuLoader;
-import org.hashtagcms.core.exceptions.ResourceNotFoundException;
+import org.hashtagcms.support.exceptions.ResourceNotFoundException;
 import org.hashtagcms.core.model.Lang;
 import org.hashtagcms.core.model.Platform;
 import org.hashtagcms.core.model.Site;

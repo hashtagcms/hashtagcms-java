@@ -29,7 +29,7 @@ public class AdminUiConfig {
     /** Normalised so a root context ({@code /}) never yields {@code //admin} links. */
     @Value("${server.servlet.context-path:}")
     void setContextPath(String contextPath) {
-        this.contextPath = org.hashtagcms.core.web.ContextPaths.normalize(contextPath);
+        this.contextPath = org.hashtagcms.support.web.ContextPaths.normalize(contextPath);
     }
 
     public AdminUiConfig(AdminProperties admin) {
@@ -84,7 +84,7 @@ public class AdminUiConfig {
         cfg.put("app_url",              admin.getAppUrl());
         cfg.put("defaultPage",          admin.getDefaultPage());
         cfg.put("site_label",           admin.getSiteLabel());
-        cfg.put("base_path",            org.hashtagcms.core.web.ContextPaths.join(contextPath, adminPrefix));
+        cfg.put("base_path",            org.hashtagcms.support.web.ContextPaths.join(contextPath, adminPrefix));
         cfg.put("version",              admin.getVersion());
         cfg.put("theme",                admin.getTheme());
         cfg.put("theme_assets",         admin.getThemeAssets());

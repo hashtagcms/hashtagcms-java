@@ -2,7 +2,7 @@ package org.hashtagcms.admin.config;
 
 import lombok.Builder;
 import lombok.Data;
-import org.hashtagcms.core.config.DataWhere;
+import org.hashtagcms.support.config.DataWhere;
 
 import java.util.ArrayList;
 import java.util.HashMap;

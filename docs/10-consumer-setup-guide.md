@@ -97,7 +97,7 @@ repository is needed. You can declare the standalone dependencies directly, or i
 </dependencyManagement>
 ```
 
-`hashtagcms-core` and `hashtagcms-contract` come in transitively. Add `hashtagcms-testkit` at `test` scope if you want the CMS test helpers (fake data for your tests).
+`hashtagcms-core`, `hashtagcms-support` and `hashtagcms-contract` come in transitively. Add `hashtagcms-testkit` at `test` scope if you want the CMS test helpers (fake data for your tests).
 
 ---
 

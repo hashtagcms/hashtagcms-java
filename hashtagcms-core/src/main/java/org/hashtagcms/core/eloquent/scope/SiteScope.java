@@ -1,6 +1,6 @@
 package org.hashtagcms.core.eloquent.scope;
 
-import org.hashtagcms.core.config.Constants;
+import org.hashtagcms.support.config.Constants;
 import org.hashtagcms.core.eloquent.Operator;
 import org.hashtagcms.core.eloquent.ReadQueryBuilder;
 import jakarta.servlet.http.HttpSession;

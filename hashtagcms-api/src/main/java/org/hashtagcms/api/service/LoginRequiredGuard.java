@@ -10,8 +10,6 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.List;
 
 /**
@@ -29,7 +27,7 @@ import java.util.List;
  */
 public final class LoginRequiredGuard {
 
-    public static final String INTERNAL_KEY_HEADER = "X-Htcms-Internal-Key";
+    public static final String INTERNAL_KEY_HEADER = org.hashtagcms.support.security.InternalKey.HEADER;
 
     private LoginRequiredGuard() {
     }
@@ -40,12 +38,7 @@ public final class LoginRequiredGuard {
         if (a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken)) {
             return true;
         }
-        if (internalKey == null || internalKey.isBlank() || request == null) {
-            return false;
-        }
-        String sent = request.getHeader(INTERNAL_KEY_HEADER);
-        return sent != null && MessageDigest.isEqual(
-                sent.getBytes(StandardCharsets.UTF_8), internalKey.getBytes(StandardCharsets.UTF_8));
+        return org.hashtagcms.support.security.InternalKey.matches(request, internalKey);
     }
 
     /**

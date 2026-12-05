@@ -135,6 +135,28 @@ public class LoadDataController {
         }
     }
 
+    /**
+     * One published blog page by category and link rewrite, with its content, as a {@code PageResource} row (the
+     * same keys as {@code blog/latests}). The category defaults to {@code blog}. 404 when there is no such page.
+     * A frontend in {@code api} mode uses it for its {@code /blog/story/...} JSON.
+     */
+    @GetMapping({"/blog/story", "/v1/blog/story"})
+    public ResponseEntity<?> blogStory(
+            @RequestParam(value = "site", required = false) String site,
+            @RequestHeader(value = "x-site", required = false) String siteHeader,
+            @RequestParam(value = "lang", required = false) String lang,
+            @RequestHeader(value = "x-lang", required = false) String langHeader,
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "link_rewrite", required = false) String linkRewrite) {
+        try {
+            return blogLatestService.story(firstNonBlank(site, siteHeader), firstNonBlank(lang, langHeader), category, linkRewrite)
+                    .<ResponseEntity<?>>map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.status(404).body(Map.of("message", "Blog post not found", "status", 404)));
+        } catch (org.hashtagcms.api.service.BlogLatestService.BlogLatestException e) {
+            return ResponseEntity.status(e.getStatus()).body(e.body());
+        }
+    }
+
     private static String firstNonBlank(String a, String b) {
         return a != null && !a.isBlank() ? a : (b != null && !b.isBlank() ? b : null);
     }

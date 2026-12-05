@@ -48,6 +48,7 @@
     <modules>
         <module>hashtagcms-bom</module>
         <module>hashtagcms-common</module>
+        <module>hashtagcms-support</module>
         <module>hashtagcms-core</module>
         <module>hashtagcms-contract</module>
         <module>hashtagcms-api</module>
@@ -88,6 +89,11 @@
             <dependency>
                 <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-support</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

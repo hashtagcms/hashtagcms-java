@@ -2,7 +2,7 @@ package org.hashtagcms.admin.baseoperations.dto;
 
 import org.hashtagcms.core.eloquent.EloquentWrapper;
 import org.hashtagcms.core.annotations.EloquentModel;
-import org.hashtagcms.core.config.DataWhere;
+import org.hashtagcms.support.config.DataWhere;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

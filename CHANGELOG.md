@@ -12,6 +12,20 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **New module `hashtagcms-support`, and helpers changed package.** The database-free helpers moved out of
+  `hashtagcms-core` into `hashtagcms-support`, from `org.hashtagcms.core.*` to `org.hashtagcms.support.*`:
+  `config.Constants`, `config.DataWhere`, `CacheConstant`, the `exceptions`, `httpclient`, `resilience4j`, `web` and
+  `mail` packages, `util.ContextHelper`, `util.PlaceholderResolver`, `util.PublicFormRules`, and the shared security
+  (`WebSecurityConfig`, `RateLimitFilter`, `CsrfProtectionMatcher`, the login handlers, `InternalKey`). Change your
+  imports. Core depends on support, so your dependencies stay as they are. `hashtagcms-frontend` no longer depends on
+  core: a frontend-only app has no JPA, JDBC driver or Flyway on its classpath. The database login is now registered
+  by core's `DatabaseLoginConfig`, and the security reads the user through the new `CmsPrincipal` interface.
+- **`api` mode needs a site.** A frontend in `api` mode finds its site only in `htcms.frontend.domains` and
+  `htcms.frontend.site`, never by asking the database, so set at least one of them or startup stops with the fix. Set
+  `htcms.api.internal-key` to the API's key, and use `https` for an API on another host.
+- **The API answers 404 for an unknown site or category** (it was 400), as PHP does.
+- **The database gateways are registered only in `database` mode.** A consumer app in `api` mode that injected
+  `DatabaseContentGateway`, `DatabaseInteractionGateway` or `DatabaseUserGateway` gets the HTTP gateways instead.
 - **`hashtagcms-contract` no longer pulls in `hashtagcms-core`.** It holds plain DTOs and the new gateway interfaces
   (`org.hashtagcms.api.gateway`). If your code used core classes only through the contract dependency, add
   `hashtagcms-core` to your own dependencies. `ConfigData` now holds `LangData`, `CurrencyData`, `ZoneData` and
@@ -42,6 +56,11 @@ yet, so these changes will ship in the first Maven Central release.
   admin and add `?v=%{version}%` to the CSS and JS links (new installs get it from the seed).
 
 ### Security
+- **Internal key:** the API believes `X-Forwarded-For` only from a caller with `htcms.api.internal-key`, so rate limits
+  count the visitors of a frontend in `api` mode instead of the frontend server, and a forged header from anyone
+  else is ignored. The key is compared in constant time.
+- **New rate limits:** posting a comment (`htcms.security.rate-limit.comment`, 5 a minute) and the API's
+  `password/forgot` (counted as `password-reset`).
 - **Admins need a site:** a staff user who is not a super admin and has no granted site (`site_user`) now gets 403
   "User does not have access to any sites." in the admin, as in PHP's `BeMiddleware`. Before, such a user could see and
   manage every site. The site switcher lists only granted sites. If the admin's current site isn't granted, it moves to
@@ -80,6 +99,22 @@ yet, so these changes will ship in the first Maven Central release.
 - **`sanitize()`** matches PHP: it removes script blocks and keeps normal text.
 
 ### Frontend
+- **Sign-in through the API in `api` mode.** The login form and the sign-in after registering call the API's
+  `user/v1/login`. The visitor's API token stays in the session and is sent with the profile, load-data and comments,
+  so members-only pages and the profile work. Logout ends the token. In a bundle running in `api` mode the signed-in
+  user is still the local user, so the admin works. Remember-me is off in `api` mode, as in PHP. New
+  `UserGateway.login` and `logout`.
+- **`api` mode works end to end.** New HTTP gateways send content, forms, comments, page views, registration and
+  password reset to the API, so a frontend in `api` mode gives the same pages and stored rows as `database` mode.
+  - Languages and platforms in the URL are checked against the site config.
+  - The frontend keeps its own copy of site configs (`htcms.frontend.data.config-cache-ttl`, 60 minutes) and page data
+    (`htcms.frontend.data.data-cache-ttl`, 30 minutes). Signed-in visitors and form posts skip it. `?cacheDown=true`
+    refreshes one page, and `POST /cms/cache/clear` with the internal key clears the whole copy.
+  - Page views are sent in the background.
+  - A page or category the API doesn't know shows the theme's 404 page (it was a 502).
+  - Startup warns when no internal key is set, or when `api-base-url` is plain `http` to a host other than localhost.
+- **Forms and the blog use the request's site**, from `htcms.frontend.domains`, before falling back to
+  `htcms.frontend.site`.
 - **The frontend reads and writes through gateways.** Controllers no longer use repositories or SQL: content (sites,
   language and platform checks, blog lists) goes through `ContentGateway`, forms, comments and page views through
   `InteractionGateway`, and registration, the profile and password reset through `UserGateway`. In a bundle the API
@@ -223,6 +258,14 @@ yet, so these changes will ship in the first Maven Central release.
 - Entities: `Category` has `publishAt` and `expireAt`, `CMSModules` has `package`, and the `metaRobots` typo is fixed.
 
 ### API
+- **Comments:** `GET /public/common/v1/comments` (by `category_id` and/or `page_id`, `order`) lists a site's comments
+  without e-mail addresses, and `POST /public/common/v1/comment` saves one. The user comes from the bearer token, or
+  from `user_id` when the caller has the internal key. Same as PHP.
+- **Password reset:** `POST /public/user/v1/password/forgot` and `/password/reset`. A caller with the internal key gets
+  the token back and sends the mail itself; anyone else gets the link mailed. 422 for an unknown e-mail or a refused
+  reset, with `status` (`INVALID_USER`, `INVALID_TOKEN`, `EXPIRED`). Same as PHP.
+- **Blog story:** `GET /public/sites/v1/blog/story` (`category`, default `blog`, and `link_rewrite`) returns one post
+  with the same keys as `blog/latests`, or 404. Same as PHP.
 - **Site config items have PHP's fields:** in `sites/site-configs`, `lang`, `currency`, `zone` and `countries` are plain
   objects with the fields of PHP's `LangResource`, `CurrencyResource`, `ZoneResource` and `CountryResource`, instead of
   the database rows. They no longer carry `createdAt`, `updatedAt`, `deletedAt`, `primaryKey` or empty `langs` and

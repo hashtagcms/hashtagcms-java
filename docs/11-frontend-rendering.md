@@ -79,8 +79,8 @@ owns its own `/admin/**` routes. Static assets (`h.css`, `h.js`, `h.image`, `h.i
 
 **Server-issued redirects keep the prefix too.** So that a localized flow never drops back to
 the default language, the auth redirects reuse
-[`LangPlatformRedirects`](../hashtagcms-core/src/main/java/org/hashtagcms/core/web/LangPlatformRedirects.java)
-(core, reading the filter's request attributes): Spring Security's login **success** (default
+[`LangPlatformRedirects`](../hashtagcms-support/src/main/java/org/hashtagcms/support/web/LangPlatformRedirects.java)
+(support, reading the filter's request attributes): Spring Security's login **success** (default
 home target — staff still go to the un-prefixed admin panel), login **failure**, and
 **logout** handlers; plus the controller redirects for register, password reset, the
 guest-only bounce, and the **required-login** bounce (which also returns the visitor to the

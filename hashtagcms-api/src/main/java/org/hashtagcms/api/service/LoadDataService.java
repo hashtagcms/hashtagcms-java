@@ -7,7 +7,7 @@ import org.hashtagcms.api.mappers.LangDataMapper;
 import org.hashtagcms.api.mappers.PlatformDataMapper;
 import org.hashtagcms.api.mappers.SiteDataMapper;
 import org.hashtagcms.api.menuloaders.MenuLoader;
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.hashtagcms.core.model.*;
 import io.micrometer.common.util.StringUtils;
 import org.apache.http.Header;
@@ -107,8 +107,8 @@ public class LoadDataService {
                 ? categoryData.getThemeId()
                 : site.getThemeId();
         if (resolvedThemeId == null || resolvedThemeId <= 0) {
-            throw new org.hashtagcms.core.exceptions.ResourceNotFoundException(
-                    org.hashtagcms.core.exceptions.ErrorCode.RESOURCE_NOT_FOUND,
+            throw new org.hashtagcms.support.exceptions.ResourceNotFoundException(
+                    org.hashtagcms.support.exceptions.ErrorCode.RESOURCE_NOT_FOUND,
                     String.format("No theme assigned to category '%s' or site '%s'",
                             request.getCategory(), request.getSite()));
         }

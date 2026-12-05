@@ -22,7 +22,8 @@ the same ergonomics as the PHP/Laravel HashtagCMS:
 | Artifact | Role |
 |---|---|
 | `hashtagcms-common` | Shared SPI/contracts |
-| `hashtagcms-core` | Entities, repositories, the Eloquent query layer, HTTP client, security |
+| `hashtagcms-support` | Database-free helpers: web security, rate limits, HTTP client, resilience, mail, exceptions |
+| `hashtagcms-core` | Entities, repositories, the Eloquent query layer, the database login |
 | `hashtagcms-contract` | DTOs and contracts decoupled from JPA |
 | `hashtagcms-api` | Headless load-data REST API |
 | `hashtagcms-admin` | Backend admin panel (generic CRUD controllers) |

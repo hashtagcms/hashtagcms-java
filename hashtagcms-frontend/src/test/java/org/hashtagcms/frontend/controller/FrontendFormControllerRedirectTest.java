@@ -18,7 +18,7 @@ class FrontendFormControllerRedirectTest {
         InteractionGateway gateway = mock(InteractionGateway.class);
         org.mockito.Mockito.when(gateway.saveComment(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any())).thenReturn(new InteractionGateway.CommentResult(1L, null, 1L));
-        return new FrontendFormController(gateway);
+        return new FrontendFormController(gateway, new org.hashtagcms.frontend.web.SiteResolver(mock(org.hashtagcms.api.gateway.ContentGateway.class), "", ""));
     }
 
     private static MockHttpServletRequest request(String referer) {

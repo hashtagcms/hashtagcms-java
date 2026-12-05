@@ -42,6 +42,11 @@
             </dependency>
             <dependency>
                 <groupId>org.hashtagcms</groupId>
+                <artifactId>hashtagcms-support</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-core</artifactId>
                 <version>${project.version}</version>
             </dependency>

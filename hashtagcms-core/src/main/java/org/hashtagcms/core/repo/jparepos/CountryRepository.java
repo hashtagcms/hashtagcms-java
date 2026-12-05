@@ -1,6 +1,6 @@
 package org.hashtagcms.core.repo.jparepos;
 
-import org.hashtagcms.core.CacheConstant;
+import org.hashtagcms.support.CacheConstant;
 import org.hashtagcms.core.model.Country;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.jpa.repository.JpaRepository;

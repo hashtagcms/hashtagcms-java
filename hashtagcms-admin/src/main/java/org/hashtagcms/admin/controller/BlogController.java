@@ -3,7 +3,7 @@ package org.hashtagcms.admin.controller;
 import org.hashtagcms.common.web.HashtagAdminController;
 import org.hashtagcms.admin.cmsmodel.PageWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
-import org.hashtagcms.core.config.DataWhere;
+import org.hashtagcms.support.config.DataWhere;
 import org.hashtagcms.core.model.Category;
 import org.hashtagcms.core.model.Page;
 import org.hashtagcms.core.repo.jparepos.CategoryRepository;

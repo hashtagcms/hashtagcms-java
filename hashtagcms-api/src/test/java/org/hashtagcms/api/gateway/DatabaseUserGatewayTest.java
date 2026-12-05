@@ -50,6 +50,19 @@ class DatabaseUserGatewayTest {
     }
 
     @Test
+    void loginChecksTheStoredHashAndGivesNoToken() {
+        when(userRepository.getUserByEmail("v@test.com")).thenReturn(Optional.of(User.builder().Id(5L).name("Vee")
+                .email("v@test.com").password(encoder.encode("right-pass"))
+                .userType(org.hashtagcms.core.config.UserType.Visitor).build()));
+        assertThat(gateway.login("v@test.com", "right-pass")).contains(new UserGateway.SignedIn(
+                new UserGateway.UserAccount(5L, "Vee", "v@test.com"), "Visitor", null));
+        assertThat(gateway.login("v@test.com", "wrong-pass")).isEmpty();
+        when(userRepository.getUserByEmail("nobody@test.com")).thenReturn(Optional.empty());
+        assertThat(gateway.login("nobody@test.com", "right-pass")).isEmpty();
+        assertThat(gateway.login(null, "x")).isEmpty();
+    }
+
+    @Test
     void noTokenForAnUnknownEmail() {
         when(userRepository.getUserByEmail("nobody@test.com")).thenReturn(Optional.empty());
         assertThat(gateway.createPasswordResetToken("nobody@test.com")).isEmpty();

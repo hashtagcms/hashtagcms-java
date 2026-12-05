@@ -34,9 +34,7 @@ import java.util.Map;
 public class BlogController {
 
     private final ContentGateway contentGateway;
-
-    @Value("${htcms.frontend.site:}")
-    private String siteContext;
+    private final org.hashtagcms.frontend.web.SiteResolver siteResolver;
 
     @Value("${htcms.frontend.lang:en}")
     private String defaultLang = "en";
@@ -46,9 +44,10 @@ public class BlogController {
     @ResponseBody
     public List<Map<String, Object>> latest(@RequestParam(required = false) String category,
                                             @RequestParam(required = false) String lang,
-                                            @RequestParam(defaultValue = "10") int limit) {
+                                            @RequestParam(defaultValue = "10") int limit,
+                                            jakarta.servlet.http.HttpServletRequest request) {
         String cat = (category != null && !category.isBlank()) ? category : "blog";
-        return contentGateway.latestBlogs(siteContext, lang(lang), null, cat, Math.max(1, Math.min(limit, 100)), 1);
+        return contentGateway.latestBlogs(siteResolver.context(request), lang(lang), null, cat, Math.max(1, Math.min(limit, 100)), 1);
     }
 
     /**
@@ -59,9 +58,10 @@ public class BlogController {
     @ResponseBody
     public ResponseEntity<?> story(@PathVariable String slug,
                                    @PathVariable(required = false) String category,
-                                   @RequestParam(required = false) String lang) {
+                                   @RequestParam(required = false) String lang,
+                                   jakarta.servlet.http.HttpServletRequest request) {
         String cat = (category != null && !category.isBlank()) ? category : "blog";
-        return contentGateway.blogStory(siteContext, lang(lang), cat, slug)
+        return contentGateway.blogStory(siteResolver.context(request), lang(lang), cat, slug)
                 .<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(404).body(Map.of("message", "Blog post not found")));
     }
