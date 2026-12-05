@@ -1,42 +1,27 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.model.Contact;
-import org.hashtagcms.core.model.Site;
-import org.hashtagcms.core.repo.jparepos.CommentRepository;
-import org.hashtagcms.core.repo.jparepos.ContactRepository;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
-import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.api.gateway.InteractionGateway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
-/** Contact and newsletter forms validate like PHP CommonLogic, remove script blocks and refuse duplicates. */
+/** Contact and newsletter forms validate like PHP CommonLogic and remove script blocks before storing. */
 class FrontendFormControllerValidationTest {
 
-    private ContactRepository contacts;
-    private SubscriberRepository subscribers;
+    private InteractionGateway gateway;
     private FrontendFormController controller;
 
     @BeforeEach
     void setUp() {
-        contacts = mock(ContactRepository.class);
-        subscribers = mock(SubscriberRepository.class);
-        SiteRepository sites = mock(SiteRepository.class);
-        Site site = new Site();
-        site.setId(1L);
-        when(sites.findByContext(anyString())).thenReturn(site);
-        controller = new FrontendFormController(contacts, subscribers, mock(CommentRepository.class), sites,
-                mock(JdbcTemplate.class));
+        gateway = mock(InteractionGateway.class);
+        controller = new FrontendFormController(gateway);
     }
 
     @SuppressWarnings("unchecked")
@@ -50,7 +35,7 @@ class FrontendFormControllerValidationTest {
         assertThat(r.getStatusCode().value()).isEqualTo(422);
         assertThat(body(r)).containsEntry("success", false);
         assertThat((Map<String, ?>) body(r).get("message")).containsKeys("name", "email", "phone", "comment");
-        verify(contacts, never()).save(any());
+        verify(gateway, never()).saveContact(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -58,27 +43,27 @@ class FrontendFormControllerValidationTest {
         ResponseEntity<?> r = controller.contact("Alice", "alice@example.com", null, "Hi <script>alert(1)</script>!");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         assertThat(body(r)).containsEntry("success", true);
-        ArgumentCaptor<Contact> saved = ArgumentCaptor.forClass(Contact.class);
-        verify(contacts).save(saved.capture());
-        assertThat(saved.getValue().getComment()).doesNotContain("script").startsWith("Hi");
+        ArgumentCaptor<String> comment = ArgumentCaptor.forClass(String.class);
+        verify(gateway).saveContact(any(), eq("Alice"), eq("alice@example.com"), any(), comment.capture());
+        assertThat(comment.getValue()).doesNotContain("script").startsWith("Hi");
     }
 
     @Test
     void invalidNewsletterEmailIs422() {
         assertThat(controller.newsletter("not-an-email").getStatusCode().value()).isEqualTo(422);
         assertThat(controller.subscribe(null).getStatusCode().value()).isEqualTo(422);
-        verify(subscribers, never()).save(any());
+        verify(gateway, never()).subscribe(any(), any());
     }
 
     @Test
-    void newsletterDoesNotSaveADuplicateAndAnswersLikeANewSignUp() {
-        when(subscribers.countByEmailAndSiteIdAndDeletedAtIsNull(anyString(), anyLong())).thenReturn(1L);
+    void newsletterAnswersLikeANewSignUp() {
+        // A repeat sign-up is not an error for the gateway, so the answer is the same (see DatabaseInteractionGatewayTest).
         ResponseEntity<?> r = controller.newsletter("news@example.com");
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         // PHP replaces "already subscribed" with the thank-you, so the form does not reveal who is subscribed.
         assertThat(body(r)).containsEntry("success", true).containsEntry("status", 200)
                 .containsEntry("message", "Thank you! You have been subscribed to our newsletter.");
-        verify(subscribers, never()).save(any());
+        verify(gateway).subscribe(any(), eq("news@example.com"));
     }
 
     @Test

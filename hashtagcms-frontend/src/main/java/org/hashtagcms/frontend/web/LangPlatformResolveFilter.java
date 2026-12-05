@@ -1,7 +1,6 @@
 package org.hashtagcms.frontend.web;
 
-import org.hashtagcms.core.repo.jparepos.LangRepository;
-import org.hashtagcms.core.repo.jparepos.PlatformRepository;
+import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.core.web.LangPlatformRedirects;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -52,12 +51,10 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
             "admin", "api", "assets", "webjars", "storage", "uploads", "media", "actuator", "health",
             "install", "oauth", "favicon.ico", "robots.txt", "sitemap.xml");
 
-    private final LangRepository langRepository;
-    private final PlatformRepository platformRepository;
+    private final ContentGateway contentGateway;
 
-    public LangPlatformResolveFilter(LangRepository langRepository, PlatformRepository platformRepository) {
-        this.langRepository = langRepository;
-        this.platformRepository = platformRepository;
+    public LangPlatformResolveFilter(ContentGateway contentGateway) {
+        this.contentGateway = contentGateway;
     }
 
     @Override
@@ -135,7 +132,7 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
     /** A URL segment is a language iff it matches a known ISO code. */
     private boolean isKnownLang(String seg) {
         try {
-            return langRepository.findByIsoCodeCached(seg) != null;
+            return contentGateway.isLanguage(null, seg);
         } catch (Exception e) {
             return false;
         }
@@ -144,7 +141,7 @@ public class LangPlatformResolveFilter extends OncePerRequestFilter {
     /** A URL segment is a platform iff it matches a known platform link-rewrite. */
     private boolean isKnownPlatform(String seg) {
         try {
-            return platformRepository.findByLinkRewriteCached(seg) != null;
+            return contentGateway.isPlatform(null, seg);
         } catch (Exception e) {
             return false;
         }

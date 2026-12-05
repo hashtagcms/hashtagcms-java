@@ -77,6 +77,58 @@ public class BlogLatestService {
      * @param page     1-based page, as Laravel's {@code paginate()} reads {@code ?page=}
      */
     public List<Map<String, Object>> latest(String context, String lang, String platform, String category, int limit, int page) {
+        long[] siteLang = siteAndLang(context, lang);
+        List<String> categories = categories(category);
+        int size = Math.max(1, Math.min(limit, MAX_LIMIT));
+        int offset = (Math.max(1, page) - 1) * size;
+
+        List<Object> args = new ArrayList<>(List.of(siteLang[0], siteLang[1]));
+        args.addAll(categories);
+        String sql = SELECT
+                + "AND c.link_rewrite IN (" + String.join(",", java.util.Collections.nCopies(categories.size(), "?")) + ") "
+                + "ORDER BY p.created_at DESC, p.id DESC LIMIT " + size + " OFFSET " + offset;
+
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> r : jdbcTemplate.queryForList(sql, args.toArray())) {
+            rows.add(pageResource(r));
+        }
+        return rows;
+    }
+
+    /**
+     * One published page of a category by its link rewrite, under the same rules as {@link #latest}, or empty.
+     *
+     * @param category the category's link rewrite; {@code blog} when blank
+     */
+    public java.util.Optional<Map<String, Object>> story(String context, String lang, String category, String linkRewrite) {
+        if (linkRewrite == null || linkRewrite.isBlank()) return java.util.Optional.empty();
+        long[] siteLang = siteAndLang(context, lang);
+        String cat = category != null && !category.isBlank() ? category.trim() : "blog";
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                SELECT + "AND c.link_rewrite = ? AND p.link_rewrite = ? ORDER BY p.id DESC LIMIT 1",
+                siteLang[0], siteLang[1], cat, linkRewrite.trim());
+        return rows.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of(pageResource(rows.get(0)));
+    }
+
+    /** Published, scheduled-in pages of one site and language; the caller adds the category filter and the order. */
+    private static final String SELECT = "SELECT c.link_rewrite AS category_link_rewrite, u.name AS user_name, p.read_count, "
+            + "p.id, p.site_id, p.microsite_id, p.platform_id, p.category_id, p.alias, p.exclude_in_listing, "
+            + "p.content_type, p.position, p.link_rewrite, p.menu_placement, p.enable_comments, p.attachment, "
+            + "p.img, p.author, p.created_at, p.updated_at, pl.name, pl.title, pl.description, pl.page_content, "
+            + "pl.link_relation, pl.target, pl.active_key, "
+            // PHP withCount('comments'): Comment uses SoftDeletes, so deleted comments are not counted.
+            + "(SELECT COUNT(*) FROM comments cm WHERE cm.category_id = p.category_id AND cm.page_id = p.id "
+            + "AND cm.deleted_at IS NULL) AS comments_count "
+            + "FROM pages p "
+            + "JOIN page_langs pl ON pl.page_id = p.id "
+            + "JOIN categories c ON c.id = p.category_id "
+            + "LEFT JOIN users u ON u.id = p.insert_by "
+            + "WHERE p.site_id = ? AND pl.lang_id = ? AND p.publish_status = 1 AND p.deleted_at IS NULL "
+            + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
+            + "AND (p.expire_at IS NULL OR p.expire_at >= CURRENT_TIMESTAMP) ";
+
+    /** The site's id and the language's id ({@code lang} by ISO code, else the site's default language). */
+    private long[] siteAndLang(String context, String lang) {
         if (context == null || context.isBlank()) {
             throw new BlogLatestException(400, "Site context is missing");
         }
@@ -92,34 +144,7 @@ public class BlogLatestService {
                     "SELECT id FROM langs WHERE iso_code = ? LIMIT 1", (rs, n) -> rs.getLong(1), lang);
             if (!langRows.isEmpty()) langId = langRows.get(0);
         }
-
-        List<String> categories = categories(category);
-        int size = Math.max(1, Math.min(limit, MAX_LIMIT));
-        int offset = (Math.max(1, page) - 1) * size;
-
-        List<Object> args = new ArrayList<>(List.of(siteId, langId));
-        args.addAll(categories);
-        String sql = "SELECT c.link_rewrite AS category_link_rewrite, u.name AS user_name, p.read_count, "
-                + "p.id, p.site_id, p.microsite_id, p.platform_id, p.category_id, p.alias, p.exclude_in_listing, "
-                + "p.content_type, p.position, p.link_rewrite, p.menu_placement, p.enable_comments, p.attachment, "
-                + "p.img, p.author, p.created_at, p.updated_at, pl.name, pl.title, pl.description, pl.page_content, "
-                + "pl.link_relation, pl.target, pl.active_key, "
-                + "(SELECT COUNT(*) FROM comments cm WHERE cm.category_id = p.category_id AND cm.page_id = p.id) AS comments_count "
-                + "FROM pages p "
-                + "JOIN page_langs pl ON pl.page_id = p.id "
-                + "JOIN categories c ON c.id = p.category_id "
-                + "LEFT JOIN users u ON u.id = p.insert_by "
-                + "WHERE p.site_id = ? AND pl.lang_id = ? AND p.publish_status = 1 AND p.deleted_at IS NULL "
-                + "AND c.link_rewrite IN (" + String.join(",", java.util.Collections.nCopies(categories.size(), "?")) + ") "
-                + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
-                + "AND (p.expire_at IS NULL OR p.expire_at >= CURRENT_TIMESTAMP) "
-                + "ORDER BY p.created_at DESC LIMIT " + size + " OFFSET " + offset;
-
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Map<String, Object> r : jdbcTemplate.queryForList(sql, args.toArray())) {
-            rows.add(pageResource(r));
-        }
-        return rows;
+        return new long[]{siteId, langId};
     }
 
     /**

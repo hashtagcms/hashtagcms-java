@@ -7,17 +7,12 @@ import org.hashtagcms.api.dto.MetaData;
 import org.hashtagcms.api.spi.LoadDataProvider;
 import org.hashtagcms.core.exceptions.ErrorCode;
 import org.hashtagcms.core.exceptions.ResourceNotFoundException;
-import org.hashtagcms.core.model.Lang;
-import org.hashtagcms.core.model.Platform;
-import org.hashtagcms.core.repo.jparepos.LangRepository;
-import org.hashtagcms.core.repo.jparepos.PlatformRepository;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
+import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -36,22 +31,22 @@ class HomeControllerRoutingTest {
     private PageRenderer pageRenderer;
     private HomeController controller;
     private CategoryData category;
+    private ContentGateway content;
 
     @BeforeEach
     void setUp() throws Exception {
         loadDataProvider = mock(LoadDataProvider.class);
         pageRenderer = mock(PageRenderer.class);
-        LangRepository langs = mock(LangRepository.class);
-        PlatformRepository platforms = mock(PlatformRepository.class);
-        controller = new HomeController(loadDataProvider, pageRenderer, mock(SiteRepository.class), langs, platforms);
+        content = mock(ContentGateway.class);
+        controller = new HomeController(loadDataProvider, pageRenderer, content);
         ReflectionTestUtils.setField(controller, "defaultSite", "ctx-1");
         ReflectionTestUtils.setField(controller, "defaultPlatform", "web");
         ReflectionTestUtils.setField(controller, "defaultLang", "en");
         ReflectionTestUtils.setField(controller, "defaultStoreId", "1");
-        when(langs.findByIsoCode("en")).thenReturn(new Lang());
-        when(langs.findByIsoCode("hi")).thenReturn(new Lang());
-        when(platforms.findByLinkRewrite("web")).thenReturn(new Platform());
-        when(platforms.findByLinkRewrite("app")).thenReturn(new Platform());
+        when(content.isLanguage(any(), eq("en"))).thenReturn(true);
+        when(content.isLanguage(any(), eq("hi"))).thenReturn(true);
+        when(content.isPlatform(any(), eq("web"))).thenReturn(true);
+        when(content.isPlatform(any(), eq("app"))).thenReturn(true);
         category = CategoryData.builder().requiredLogin((byte) 0).build();
         ContentResponse resp = ContentResponse.builder().metaData(MetaData.builder().category(category).build()).build();
         when(loadDataProvider.loadData(any(), any(), any(), anyBoolean())).thenReturn(resp);
@@ -152,26 +147,29 @@ class HomeControllerRoutingTest {
     }
 
     @Test
-    void theBlogHomeListsTheExtraCategoriesToo() throws Exception {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        ReflectionTestUtils.setField(controller, "jdbcTemplate", jdbc);
-        ReflectionTestUtils.setField(controller, "moreBlogCategories", List.of("support", " ", "news"));
+    void theBlogHomeListsTheLatestPostsThroughTheContentGateway() throws Exception {
         category.setLinkRewrite("blog");
         category.setId(9L);
         org.hashtagcms.api.dto.SiteData site = new org.hashtagcms.api.dto.SiteData();
         site.setId(1L);
+        site.setContext("ctx-1");
         org.hashtagcms.api.dto.LangData lang = new org.hashtagcms.api.dto.LangData();
         lang.setId(2L);
-        ContentResponse resp = ContentResponse.builder().metaData(MetaData.builder().category(category).site(site).lang(lang).build()).build();
+        lang.setIsoCode("hi");
+        org.hashtagcms.api.dto.PlatformData platform = new org.hashtagcms.api.dto.PlatformData();
+        platform.setLinkRewrite("web");
+        ContentResponse resp = ContentResponse.builder()
+                .metaData(MetaData.builder().category(category).site(site).lang(lang).platform(platform).build()).build();
         when(loadDataProvider.loadData(any(), any(), any(), anyBoolean())).thenReturn(resp);
-        when(jdbc.queryForList(anyString(), any(Object[].class))).thenReturn(List.of());
+        List<Map<String, Object>> posts = List.of(Map.of("id", 3, "linkRewrite", "test-blog"));
+        when(content.latestBlogs("ctx-1", "hi", "web", null, 10, 1)).thenReturn(posts);
 
         controller.path("blog", null, null, new MockHttpServletRequest("GET", "/blog"));
 
-        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
-        verify(jdbc).queryForList(sql.capture(), args.capture());
-        assertThat(sql.getValue()).contains("(p.category_id = ? AND p.content_type = 'blog' OR c.link_rewrite IN (?,?))");
-        assertThat(args.getValue()).containsExactly(2L, 1L, 9L, "support", "news");
+        // The extra categories (more_categories_on_blog_listing) are the API service's job: no category is passed.
+        verify(content).latestBlogs("ctx-1", "hi", "web", null, 10, 1);
+        ArgumentCaptor<Map<String, Object>> extras = ArgumentCaptor.forClass(Map.class);
+        verify(pageRenderer).render(any(), extras.capture(), anyBoolean());
+        assertThat(extras.getValue()).containsEntry("isBlogHome", true);
     }
 }

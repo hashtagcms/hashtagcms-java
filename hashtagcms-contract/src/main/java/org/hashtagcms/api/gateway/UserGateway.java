@@ -25,8 +25,9 @@ public interface UserGateway {
 
     /**
      * The visitor's account and profile, with the keys {@code user} ({@code id}, {@code name}, {@code email}),
-     * {@code profile} ({@code fatherName}, {@code motherName}, {@code mobile}, {@code dateOfBirth}, {@code gender};
-     * empty strings when there is no profile yet) and {@code genders}.
+     * {@code profile} ({@code father_name}, {@code mother_name}, {@code mobile}, {@code date_of_birth},
+     * {@code gender}; empty strings when there is no profile yet) and {@code genders}. This is the body of the
+     * frontend's {@code GET /profile/me}.
      */
     Map<String, Object> profile(UserSession session);
 
@@ -50,7 +51,7 @@ public interface UserGateway {
     record UserSession(Long userId, String apiToken) implements Serializable {
     }
 
-    /** Profile fields as the visitor sent them; {@code dateOfBirth} is {@code yyyy-MM-dd} or {@code null}. */
+    /** Profile fields as the visitor sent them; {@code dateOfBirth} is {@code yyyy-MM-dd} (the frontend reads the formats it accepts) or {@code null}. */
     record ProfileInput(String name, String fatherName, String motherName, String mobile, String dateOfBirth, String gender) {
     }
 

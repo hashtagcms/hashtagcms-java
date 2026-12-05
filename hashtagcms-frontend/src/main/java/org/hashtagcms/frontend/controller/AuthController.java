@@ -1,8 +1,6 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.config.UserType;
-import org.hashtagcms.core.model.User;
-import org.hashtagcms.core.repo.jparepos.UserRepository;
+import org.hashtagcms.api.gateway.UserGateway;
 import org.hashtagcms.core.web.LangPlatformRedirects;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,7 +14,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Controller;
@@ -38,8 +35,7 @@ import java.util.regex.Pattern;
 public class AuthController {
 
     private final AuthenticationManager authenticationManager;
-    private final UserRepository userRepository;
-    private final PasswordEncoder passwordEncoder;
+    private final UserGateway userGateway;
 
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
 
@@ -76,20 +72,14 @@ public class AuthController {
         name = name == null ? "" : name.trim();
         email = email == null ? "" : email.trim();
         String error = validate(name, email, password, passwordConfirmation);
-        if (error == null && userRepository.getUserByEmail(email).isPresent()) {
+        if (error == null && userGateway.emailExists(email)) {
             error = "That email is already registered.";
         }
         if (error != null) {
             return "redirect:" + LangPlatformRedirects.apply(request,
                     "/register?error_code=1&error_message=" + enc(error));
         }
-        User user = User.builder()
-                .name(name)
-                .email(email)
-                .password(passwordEncoder.encode(password))
-                .userType(UserType.Visitor)
-                .build();
-        userRepository.save(user);
+        userGateway.register(name, email, password);
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));

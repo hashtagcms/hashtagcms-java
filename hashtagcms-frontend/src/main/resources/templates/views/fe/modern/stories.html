@@ -10,7 +10,7 @@
             <div class="mb-16" th:with="catLr=${firstStory['category_link_rewrite'] != null ? firstStory['category_link_rewrite'] : (firstStory['categoryLinkRewrite'] != null ? firstStory['categoryLinkRewrite'] : '')},
                                          storyLr=${firstStory['link_rewrite'] != null ? firstStory['link_rewrite'] : (firstStory['linkRewrite'] != null ? firstStory['linkRewrite'] : '')},
                                          storyPath=${catLr != '' ? catLr + '/' + storyLr : storyLr},
-                                         authorName=${firstStory['author'] != null ? firstStory['author'] : firstStory['user_name']}">
+                                         authorName=${firstStory['author'] != null ? firstStory['author'] : (firstStory['user_name'] ?: firstStory['userName'])}">
                 <article class="modern-card group hover:shadow-2xl transition-all duration-500 overflow-hidden relative border-t-4 border-t-blue-600 bg-white">
                     <div class="p-10 lg:p-16 relative z-10">
                         <div class="flex flex-wrap items-center justify-start mb-6 gap-4">
@@ -19,9 +19,9 @@
                                 <span th:text="${h.trans('hashtagcms::messages.featured_story', 'Featured Story')}">Featured Story</span>
                             </div>
                             <div class="flex items-center space-x-2 text-sm font-bold text-slate-700 bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-sm"
-                                 th:if="${firstStory['created_at'] != null}">
+                                 th:if="${(firstStory['created_at'] ?: firstStory['createdAt']) != null}">
                                 <i class="fa fa-calendar-o text-blue-600"></i>
-                                <span th:text="${h.getFormattedDate(firstStory['created_at'])}">Date</span>
+                                <span th:text="${h.getFormattedDate(firstStory['created_at'] ?: firstStory['createdAt'])}">Date</span>
                             </div>
                             <div class="flex items-center space-x-2 text-slate-600 text-sm font-bold bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-sm">
                                 <i class="fa fa-comment-o text-blue-600"></i>
@@ -36,7 +36,7 @@
                         </h2>
                         
                         <div class="prose prose-lg text-slate-600 mb-8 line-clamp-3"
-                             th:utext="${firstStory['description'] != null ? firstStory['description'] : firstStory['page_content']}">
+                             th:utext="${firstStory['description'] != null ? firstStory['description'] : (firstStory['page_content'] ?: firstStory['pageContent'])}">
                         </div>
 
                         <div class="flex flex-col sm:flex-row items-center justify-between pt-8 border-t border-slate-100 gap-6">
@@ -67,14 +67,14 @@
                          th:with="sCatLr=${story['category_link_rewrite'] != null ? story['category_link_rewrite'] : (story['categoryLinkRewrite'] != null ? story['categoryLinkRewrite'] : '')},
                                   sStoryLr=${story['link_rewrite'] != null ? story['link_rewrite'] : (story['linkRewrite'] != null ? story['linkRewrite'] : '')},
                                   sStoryPath=${sCatLr != '' ? sCatLr + '/' + sStoryLr : sStoryLr},
-                                  sAuthor=${story['author'] != null ? story['author'] : story['user_name']}"
+                                  sAuthor=${story['author'] != null ? story['author'] : (story['user_name'] ?: story['userName'])}"
                          class="modern-card group hover:shadow-xl transition-all duration-500 flex flex-col h-full bg-white relative">
                     <div class="p-8 flex-1 flex flex-col">
                         <div class="flex items-center justify-between mb-4">
                             <div class="flex items-center space-x-2 text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1.5 rounded border border-slate-200"
-                                 th:if="${story['created_at'] != null}">
+                                 th:if="${(story['created_at'] ?: story['createdAt']) != null}">
                                 <i class="fa fa-calendar-o text-blue-600"></i>
-                                <span th:text="${h.getFormattedDate(story['created_at'])}">Date</span>
+                                <span th:text="${h.getFormattedDate(story['created_at'] ?: story['createdAt'])}">Date</span>
                             </div>
                             <div class="flex items-center space-x-1 text-slate-500 text-xs font-bold"
                                  th:if="${story['comments_count'] != null and story['comments_count'] > 0}">
@@ -90,7 +90,7 @@
                         </h3>
                         
                         <div class="prose prose-sm text-slate-500 mb-6 line-clamp-3 flex-1 font-light"
-                             th:utext="${story['description'] != null ? story['description'] : story['page_content']}">
+                             th:utext="${story['description'] != null ? story['description'] : (story['page_content'] ?: story['pageContent'])}">
                         </div>
 
                         <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-auto">

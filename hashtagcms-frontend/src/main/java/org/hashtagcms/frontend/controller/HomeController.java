@@ -4,8 +4,8 @@ import org.hashtagcms.api.dto.CategoryData;
 import org.hashtagcms.api.dto.ContentResponse;
 import org.hashtagcms.api.dto.LoadDataRequest;
 import org.hashtagcms.api.spi.LoadDataProvider;
-import org.hashtagcms.core.model.Site;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
+import org.hashtagcms.api.gateway.ContentGateway;
+import org.hashtagcms.api.gateway.SiteRef;
 import org.hashtagcms.core.web.LangPlatformRedirects;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.hashtagcms.frontend.web.LangPlatformResolveFilter;
@@ -45,9 +45,7 @@ public class HomeController {
 
     private final LoadDataProvider loadDataProvider;
     private final PageRenderer pageRenderer;
-    private final SiteRepository siteRepository;
-    private final org.hashtagcms.core.repo.jparepos.LangRepository langRepository;
-    private final org.hashtagcms.core.repo.jparepos.PlatformRepository platformRepository;
+    private final ContentGateway contentGateway;
 
     @Value("${htcms.frontend.site:}")
     private String defaultSite;
@@ -72,10 +70,6 @@ public class HomeController {
     @org.springframework.beans.factory.annotation.Value("${htcms.frontend.maintenance-html:Site is under maintenance}")
     private String maintenanceHtml = "Site is under maintenance";
 
-    /** The site's theme (for its 404 page); absent in setups with no local database. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private org.hashtagcms.core.repo.jparepos.ThemeRepository themeRepository;
-
     /**
      * Fixed host to site-context pairs, checked before the sites' domains (PHP {@code hashtagcms.domains}), as
      * {@code host=context} separated by commas: {@code dev.example.com=htcms,www.example.com=htcms}.
@@ -83,20 +77,12 @@ public class HomeController {
     @Value("${htcms.frontend.domains:}")
     private String domainsSpec = "";
 
-    /** Extra categories whose posts the blog home lists too (PHP {@code more_categories_on_blog_listing}). */
-    @Value("${htcms.frontend.more-categories-on-blog-listing:}")
-    private List<String> moreBlogCategories = List.of();
-
     /** The application's page controllers by bean name (PHP per-category controllers). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private Map<String, CmsPageController> pageControllers;
 
     /** Set while a {@link CmsPageController} handles a request, so its own {@code renderCategory} call renders the page. */
     static final String ATTR_DISPATCHED = "htcms.pageControllerDispatched";
-
-    /** Reads the latest posts for the blog home; absent in setups with no local database. */
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     /** Home page (category "/"). */
     @org.springframework.web.bind.annotation.RequestMapping(value = "/", method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE})
@@ -410,7 +396,7 @@ public class HomeController {
      * post in the URL), newest first; otherwise null.
      */
     private List<Map<String, Object>> blogHomePosts(ContentResponse data, String category) {
-        if (jdbcTemplate == null || data == null || data.getMetaData() == null) {
+        if (data == null || data.getMetaData() == null) {
             return null;
         }
         var meta = data.getMetaData();
@@ -419,26 +405,12 @@ public class HomeController {
                 || meta.getSite() == null || meta.getLang() == null) {
             return null;
         }
-        // PHP more_categories_on_blog_listing: posts of these categories are listed too.
-        List<String> more = moreBlogCategories == null ? List.of()
-                : moreBlogCategories.stream().filter(c -> c != null && !c.isBlank()).map(String::trim).toList();
-        String moreCategoriesSql = more.isEmpty() ? ""
-                : " OR c.link_rewrite IN (" + String.join(",", java.util.Collections.nCopies(more.size(), "?")) + ")";
-        List<Object> args = new java.util.ArrayList<>(List.of(meta.getLang().getId(), meta.getSite().getId(), cat.getId()));
-        args.addAll(more);
+        // PHP BlogController::index: Page::getLatestBlog (the blog category plus more_categories_on_blog_listing)
+        // as PageResource rows, which is what the API's blog/latests returns.
         try {
-            return jdbcTemplate.queryForList(
-                    "SELECT p.id, p.link_rewrite, p.category_id, p.read_count, p.author, p.created_at, "
-                    + "c.link_rewrite AS category_link_rewrite, pl.name, pl.title, pl.description, pl.page_content, "
-                    + "(SELECT COUNT(*) FROM comments cm WHERE cm.page_id = p.id AND cm.deleted_at IS NULL) AS comments_count "
-                    + "FROM pages p JOIN page_langs pl ON pl.page_id = p.id AND pl.lang_id = ? "
-                    + "JOIN categories c ON c.id = p.category_id "
-                    + "WHERE p.site_id = ? AND (p.category_id = ? AND p.content_type = 'blog'" + moreCategoriesSql + ") AND p.publish_status = 1 "
-                    + "AND p.deleted_at IS NULL "
-                    + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
-                    + "AND (p.expire_at IS NULL OR p.expire_at >= CURRENT_TIMESTAMP) "
-                    + "ORDER BY p.created_at DESC, p.id DESC LIMIT " + Math.max(1, Math.min(blogPerPage, 100)),
-                    args.toArray());
+            return contentGateway.latestBlogs(meta.getSite().getContext(), meta.getLang().getIsoCode(),
+                    meta.getPlatform() != null ? meta.getPlatform().getLinkRewrite() : null, null,
+                    Math.max(1, Math.min(blogPerPage, 100)), 1);
         } catch (Exception e) {
             log.warn("[frontend] could not list the latest blog posts: {}", e.getMessage());
             return null;
@@ -447,16 +419,11 @@ public class HomeController {
 
     /** The directory of the site's theme (sites.theme_id), or null when it can't be found. */
     private String siteThemeDirectory(String siteContext) {
-        if (themeRepository == null || siteContext == null || siteContext.isBlank()) {
+        if (siteContext == null || siteContext.isBlank()) {
             return null;
         }
         try {
-            Site site = siteRepository.findByContext(siteContext);
-            if (site == null || site.getThemeId() == null) {
-                return null;
-            }
-            var theme = themeRepository.findThemeByIdCached(site.getThemeId());
-            return theme != null ? theme.getDirectory() : null;
+            return contentGateway.siteByContext(siteContext).map(SiteRef::themeDirectory).orElse(null);
         } catch (Exception e) {
             log.debug("[frontend] no theme for site '{}': {}", siteContext, e.getMessage());
             return null;
@@ -490,7 +457,7 @@ public class HomeController {
     /** A URL segment is a language iff it matches a known ISO code. */
     private boolean isKnownLang(String seg) {
         try {
-            return langRepository.findByIsoCode(seg) != null;
+            return contentGateway.isLanguage(null, seg);
         } catch (Exception e) {
             return false;
         }
@@ -499,7 +466,7 @@ public class HomeController {
     /** A URL segment is a platform iff it matches a known platform link-rewrite. */
     private boolean isKnownPlatform(String seg) {
         try {
-            return platformRepository.findByLinkRewrite(seg) != null;
+            return contentGateway.isPlatform(null, seg);
         } catch (Exception e) {
             return false;
         }
@@ -519,9 +486,9 @@ public class HomeController {
             String scheme = request.getScheme();
             for (String candidate : new String[]{scheme + "://" + host, "http://" + host, "https://" + host, host}) {
                 try {
-                    Site site = siteRepository.findByDomain(candidate);
-                    if (site != null && site.getContext() != null) {
-                        return site.getContext();
+                    String context = contentGateway.siteByDomain(candidate).map(SiteRef::context).orElse(null);
+                    if (context != null) {
+                        return context;
                     }
                 } catch (Exception ignored) {
                     // fall through to the configured default

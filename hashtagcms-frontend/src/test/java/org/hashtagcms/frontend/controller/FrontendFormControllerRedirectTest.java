@@ -1,11 +1,7 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.repo.jparepos.CommentRepository;
-import org.hashtagcms.core.repo.jparepos.ContactRepository;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
-import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.api.gateway.InteractionGateway;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,9 +15,10 @@ import static org.mockito.Mockito.mock;
 class FrontendFormControllerRedirectTest {
 
     private FrontendFormController controller() {
-        return new FrontendFormController(
-                mock(ContactRepository.class), mock(SubscriberRepository.class),
-                mock(CommentRepository.class), mock(SiteRepository.class), mock(JdbcTemplate.class));
+        InteractionGateway gateway = mock(InteractionGateway.class);
+        org.mockito.Mockito.when(gateway.saveComment(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(new InteractionGateway.CommentResult(1L, null, 1L));
+        return new FrontendFormController(gateway);
     }
 
     private static MockHttpServletRequest request(String referer) {

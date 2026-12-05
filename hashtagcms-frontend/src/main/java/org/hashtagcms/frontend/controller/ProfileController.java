@@ -1,11 +1,8 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.model.UserProfile;
-import org.hashtagcms.core.repo.jparepos.UserProfileRepository;
+import org.hashtagcms.api.gateway.UserGateway;
 import org.hashtagcms.core.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,9 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 /**
  * Profile update — Java counterpart of the PHP {@code ProfileController::store}
@@ -28,21 +23,10 @@ import java.time.LocalDateTime;
  * pipeline (category "profile", requiredLogin) — this controller handles the POST.</p>
  */
 @Controller
+@RequiredArgsConstructor
 public class ProfileController {
 
-    private final JdbcTemplate jdbcTemplate;
-    private final UserProfileRepository userProfileRepository;
-
-    @Autowired
-    public ProfileController(JdbcTemplate jdbcTemplate,
-                             @Autowired(required = false) UserProfileRepository userProfileRepository) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.userProfileRepository = userProfileRepository;
-    }
-
-    public ProfileController(JdbcTemplate jdbcTemplate) {
-        this(jdbcTemplate, null);
-    }
+    private final UserGateway userGateway;
 
 
     /**
@@ -58,18 +42,7 @@ public class ProfileController {
         if (userId == null) {
             return org.springframework.http.ResponseEntity.status(401).body(java.util.Map.of("message", "Unauthenticated"));
         }
-        java.util.List<java.util.Map<String, Object>> users = jdbcTemplate.queryForList(
-                "SELECT id, name, email FROM users WHERE id = ?", userId);
-        java.util.List<java.util.Map<String, Object>> profiles = jdbcTemplate.queryForList(
-                "SELECT father_name, mother_name, mobile, date_of_birth, gender FROM user_profiles " +
-                "WHERE user_id = ? AND deleted_at IS NULL LIMIT 1", userId);
-        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("user", users.isEmpty() ? java.util.Map.of() : users.get(0));
-        out.put("profile", profiles.isEmpty()
-                ? java.util.Map.of("father_name", "", "mother_name", "", "mobile", "", "date_of_birth", "", "gender", "")
-                : profiles.get(0));
-        out.put("genders", java.util.List.of("Male", "Female", "Other"));
-        return org.springframework.http.ResponseEntity.ok(out);
+        return org.springframework.http.ResponseEntity.ok(userGateway.profile(new UserGateway.UserSession(userId, null)));
     }
 
     @PostMapping("/profile")
@@ -95,33 +68,8 @@ public class ProfileController {
         }
 
         LocalDate dob = parseDate(dateOfBirth);
-        Timestamp now = Timestamp.valueOf(LocalDateTime.now());
-
-        if (userProfileRepository != null) {
-            UserProfile profile = userProfileRepository.findByUserIdAndDeletedAtIsNull(userId)
-                    .orElse(UserProfile.builder().userId(userId).build());
-            profile.setFatherName(fatherName);
-            profile.setMotherName(motherName);
-            profile.setMobile(mobile);
-            profile.setDateOfBirth(dob);
-            profile.setGender(gender);
-            userProfileRepository.save(profile);
-        } else {
-            Integer existing = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM user_profiles WHERE user_id = ? AND deleted_at IS NULL", Integer.class, userId);
-            if (existing != null && existing > 0) {
-                jdbcTemplate.update(
-                        "UPDATE user_profiles SET father_name = ?, mother_name = ?, mobile = ?, date_of_birth = ?, gender = ?, updated_at = ? " +
-                        "WHERE user_id = ? AND deleted_at IS NULL",
-                        fatherName, motherName, mobile, dob != null ? java.sql.Date.valueOf(dob) : null, gender, now, userId);
-            } else {
-                jdbcTemplate.update(
-                        "INSERT INTO user_profiles (user_id, father_name, mother_name, mobile, date_of_birth, gender, created_at, updated_at) " +
-                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                        userId, fatherName, motherName, mobile, dob != null ? java.sql.Date.valueOf(dob) : null, gender, now, now);
-            }
-        }
-        jdbcTemplate.update("UPDATE users SET name = ? WHERE id = ?", name, userId);
+        userGateway.saveProfile(new UserGateway.UserSession(userId, null), new UserGateway.ProfileInput(
+                name, fatherName, motherName, mobile, dob != null ? dob.toString() : null, gender));
 
         ra.addFlashAttribute("success", "Your profile has been saved.");
         return profileRedirect;

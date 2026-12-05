@@ -13,7 +13,8 @@
  * ({@link org.hashtagcms.api.spi.FrontendDataMode}): in {@code database} mode the API module's services, in the same
  * process; in {@code api} mode HTTP calls to the API. A consumer can replace any gateway with its own bean.</p>
  *
- * <p>Sites are named by their context (as in every API call), so the same call works in both modes. Rows that the
- * API returns as JSON objects are {@code Map}s with the API's camelCase keys.</p>
+ * <p>Sites are named by their context (as in every API call), so the same call works in both modes; a blank context
+ * means the default site. Rows are {@code Map}s with the keys each method names, which are the keys the matching API
+ * returns.</p>
  */
 package org.hashtagcms.api.gateway;

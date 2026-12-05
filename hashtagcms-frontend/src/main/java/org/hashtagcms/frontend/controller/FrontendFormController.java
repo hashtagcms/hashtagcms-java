@@ -1,13 +1,6 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.model.Comment;
-import org.hashtagcms.core.model.Contact;
-import org.hashtagcms.core.model.Site;
-import org.hashtagcms.core.model.Subscriber;
-import org.hashtagcms.core.repo.jparepos.CommentRepository;
-import org.hashtagcms.core.repo.jparepos.ContactRepository;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
-import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.api.gateway.InteractionGateway;
 import org.hashtagcms.core.util.PublicFormRules;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -38,16 +31,11 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class FrontendFormController {
 
-    private final ContactRepository contactRepository;
-    private final SubscriberRepository subscriberRepository;
-    private final CommentRepository commentRepository;
-    private final SiteRepository siteRepository;
-    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private final InteractionGateway interactionGateway;
 
+    /** The site the forms belong to; blank means the default site. */
     @Value("${htcms.frontend.site:}")
     private String siteContext;
-
-    private volatile Long cachedSiteId;
 
     /** PHP {@code CommonController::contact}. */
     @PostMapping("/common/contact")
@@ -69,9 +57,7 @@ public class FrontendFormController {
         Map<String, java.util.List<String>> errors = PublicFormRules.validateContact(name, email, phone, comment);
         if (!errors.isEmpty()) return result(false, errors, 422);
         try {
-            contactRepository.save(Contact.builder()
-                    .siteId(siteId()).name(name).email(email).phone(phone).comment(PublicFormRules.sanitize(comment))
-                    .build());
+            interactionGateway.saveContact(siteContext, name, email, phone, PublicFormRules.sanitize(comment));
         } catch (RuntimeException e) {
             log.error("Contact form could not be saved: {}", e.getMessage());
             return result(false, e.getMessage(), 500);
@@ -104,11 +90,7 @@ public class FrontendFormController {
         Map<String, java.util.List<String>> errors = PublicFormRules.validateSubscriber(email);
         if (!errors.isEmpty()) return result(false, errors, 422);
         try {
-            if (subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull(email, siteId()) == 0) {
-                subscriberRepository.save(Subscriber.builder()
-                        .siteId(siteId()).email(email).subscribedFor("newsletter")
-                        .build());
-            }
+            interactionGateway.subscribe(siteContext, email);
         } catch (RuntimeException e) {
             log.error("Newsletter sign-up could not be saved: {}", e.getMessage());
             return result(false, e.getMessage(), 500);
@@ -148,19 +130,7 @@ public class FrontendFormController {
             @RequestParam(name = "category_id", required = false, defaultValue = "0") Long categoryId,
             @RequestParam(name = "page_id", required = false, defaultValue = "0") Long pageId,
             @RequestParam(name = "order", required = false, defaultValue = "desc") String order) {
-        if ((categoryId == null || categoryId <= 0) && (pageId == null || pageId <= 0)) {
-            return java.util.Collections.emptyList();
-        }
-        String dir = "asc".equalsIgnoreCase(order) ? "ASC" : "DESC";
-        StringBuilder sql = new StringBuilder(
-                "SELECT id, parent_id, name, comment, category_id, page_id, user_id, created_at " +
-                "FROM comments WHERE site_id = ? AND deleted_at IS NULL");
-        java.util.List<Object> args = new java.util.ArrayList<>();
-        args.add(siteId());
-        if (categoryId != null && categoryId > 0) { sql.append(" AND category_id = ?"); args.add(categoryId); }
-        if (pageId != null && pageId > 0) { sql.append(" AND page_id = ?"); args.add(pageId); }
-        sql.append(" ORDER BY id ").append(dir);
-        return jdbcTemplate.queryForList(sql.toString(), args.toArray());
+        return interactionGateway.comments(siteContext, categoryId, pageId, !"asc".equalsIgnoreCase(order));
     }
 
     /**
@@ -193,26 +163,16 @@ public class FrontendFormController {
         data.put("category_id", categoryId);
         data.put("page_id", pageId);
         if (parentId != null) data.put("parent_id", parentId);
-        data.put("site_id", siteId());
+        InteractionGateway.CommentResult saved = interactionGateway.saveComment(siteContext, new InteractionGateway.CommentInput(
+                name, email, PublicFormRules.sanitize(comment), categoryId, pageId, parentId), userId);
+        data.put("site_id", saved.siteId());
         if (userId != null) data.put("user_id", userId);
 
-        String message = "Comment has been posted.";
-        boolean success = true;
-        try {
-            commentRepository.save(Comment.builder()
-                    .siteId(siteId()).name(name).email(email).comment(PublicFormRules.sanitize(comment))
-                    .categoryId(categoryId).pageId(pageId).parentId(parentId).userId(userId)
-                    .build());
-        } catch (RuntimeException e) {
-            log.error("Comment could not be saved: {}", e.getMessage());
-            message = e.getMessage();
-            success = false;
-        }
         Map<String, Object> results = new java.util.LinkedHashMap<>();
-        results.put("success", success);
-        results.put("message", message);
+        results.put("success", saved.saved());
+        results.put("message", saved.saved() ? "Comment has been posted." : saved.error());
         results.put("data", data);
-        results.put("count", commentRepository.count());
+        results.put("count", saved.count());
         if (ajax) return ResponseEntity.ok(results);
         ra.addFlashAttribute("results", results);
         return redirectBack(request);
@@ -320,14 +280,4 @@ public class FrontendFormController {
         return "https".equalsIgnoreCase(scheme) ? 443 : 80;
     }
 
-    /** Numeric site id resolved once from the configured site context. */
-    private Long siteId() {
-        Long id = cachedSiteId;
-        if (id == null) {
-            Site site = siteContext == null || siteContext.isBlank() ? null : siteRepository.findByContext(siteContext);
-            id = site != null ? site.getId() : 1L;
-            cachedSiteId = id;
-        }
-        return id;
-    }
 }

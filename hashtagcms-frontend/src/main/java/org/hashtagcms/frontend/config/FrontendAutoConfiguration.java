@@ -6,8 +6,7 @@ import org.hashtagcms.api.spi.LoadDataProvider;
 import org.hashtagcms.core.config.Constants;
 import org.hashtagcms.core.config.CoreAutoConfiguration;
 import org.hashtagcms.core.httpclient.HttpClientRequestExecutor;
-import org.hashtagcms.core.repo.jparepos.LangRepository;
-import org.hashtagcms.core.repo.jparepos.PlatformRepository;
+import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.frontend.spi.RemoteLoadDataProvider;
 import org.hashtagcms.frontend.web.LangPlatformResolveFilter;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -59,9 +58,9 @@ public class FrontendAutoConfiguration {
      */
     @Bean
     public FilterRegistrationBean<LangPlatformResolveFilter> langPlatformResolveFilter(
-            LangRepository langRepository, PlatformRepository platformRepository) {
+            ContentGateway contentGateway) {
         FilterRegistrationBean<LangPlatformResolveFilter> reg = new FilterRegistrationBean<>(
-                new LangPlatformResolveFilter(langRepository, platformRepository));
+                new LangPlatformResolveFilter(contentGateway));
         reg.addUrlPatterns("/*");
         reg.setName("langPlatformResolveFilter");
         // Before Spring Security (SecurityProperties.DEFAULT_FILTER_ORDER = -100).

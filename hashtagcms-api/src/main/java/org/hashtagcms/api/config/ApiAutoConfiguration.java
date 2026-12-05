@@ -1,11 +1,31 @@
 package org.hashtagcms.api.config;
 
+import org.hashtagcms.api.gateway.ContentGateway;
+import org.hashtagcms.api.gateway.DatabaseContentGateway;
+import org.hashtagcms.api.gateway.DatabaseInteractionGateway;
+import org.hashtagcms.api.gateway.DatabaseUserGateway;
+import org.hashtagcms.api.gateway.InteractionGateway;
+import org.hashtagcms.api.gateway.UserGateway;
+import org.hashtagcms.api.service.BlogLatestService;
 import org.hashtagcms.api.service.LoadDataService;
 import org.hashtagcms.api.service.SiteConfigService;
 import org.hashtagcms.api.spi.FrontendDataMode;
 import org.hashtagcms.api.spi.LoadDataProvider;
 import org.hashtagcms.api.spi.LocalLoadDataProvider;
 import org.hashtagcms.core.config.CoreAutoConfiguration;
+import org.hashtagcms.core.repo.jparepos.CommentRepository;
+import org.hashtagcms.core.repo.jparepos.ContactRepository;
+import org.hashtagcms.core.repo.jparepos.LangRepository;
+import org.hashtagcms.core.repo.jparepos.PlatformRepository;
+import org.hashtagcms.core.repo.jparepos.SiteRepository;
+import org.hashtagcms.core.repo.jparepos.SubscriberRepository;
+import org.hashtagcms.core.repo.jparepos.ThemeRepository;
+import org.hashtagcms.core.repo.jparepos.UserProfileRepository;
+import org.hashtagcms.core.repo.jparepos.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,5 +60,36 @@ public class ApiAutoConfiguration {
     public LoadDataProvider loadDataProvider(LoadDataService loadDataService,
                                              SiteConfigService siteConfigService) {
         return new LocalLoadDataProvider(loadDataService, siteConfigService);
+    }
+
+    // The database gateways for a bundled frontend. Until the HTTP gateways exist (step 4 of the headless plan) they
+    // are registered in either mode, so a bundle in api mode keeps working; step 4 guards them with
+    // FrontendDataMode.Database, as the load-data provider above is. A consumer can replace each with its own bean.
+
+    @Bean
+    @ConditionalOnMissingBean(ContentGateway.class)
+    public ContentGateway databaseContentGateway(SiteRepository siteRepository, ThemeRepository themeRepository,
+                                                 LangRepository langRepository, PlatformRepository platformRepository,
+                                                 BlogLatestService blogLatestService) {
+        return new DatabaseContentGateway(siteRepository, themeRepository, langRepository, platformRepository, blogLatestService);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(InteractionGateway.class)
+    public InteractionGateway databaseInteractionGateway(ContactRepository contactRepository,
+                                                         SubscriberRepository subscriberRepository,
+                                                         CommentRepository commentRepository,
+                                                         SiteRepository siteRepository, JdbcTemplate jdbcTemplate,
+                                                         ApplicationEventPublisher eventPublisher) {
+        return new DatabaseInteractionGateway(contactRepository, subscriberRepository, commentRepository,
+                siteRepository, jdbcTemplate, eventPublisher);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(UserGateway.class)
+    public UserGateway databaseUserGateway(UserRepository userRepository, UserProfileRepository userProfileRepository,
+                                           JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder,
+                                           @Value("${htcms.security.password-reset.expire-minutes:60}") long expireMinutes) {
+        return new DatabaseUserGateway(userRepository, userProfileRepository, jdbcTemplate, passwordEncoder, expireMinutes);
     }
 }

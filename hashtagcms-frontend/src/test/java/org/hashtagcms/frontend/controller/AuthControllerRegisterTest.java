@@ -1,17 +1,13 @@
 package org.hashtagcms.frontend.controller;
 
-import org.hashtagcms.core.model.User;
-import org.hashtagcms.core.repo.jparepos.UserRepository;
+import org.hashtagcms.api.gateway.UserGateway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,9 +17,8 @@ import static org.mockito.Mockito.*;
 class AuthControllerRegisterTest {
 
     private final AuthenticationManager authManager = mock(AuthenticationManager.class);
-    private final UserRepository users = mock(UserRepository.class);
-    private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final AuthController controller = new AuthController(authManager, users, encoder);
+    private final UserGateway users = mock(UserGateway.class);
+    private final AuthController controller = new AuthController(authManager, users);
 
     @AfterEach
     void clear() {
@@ -73,15 +68,15 @@ class AuthControllerRegisterTest {
     void invalidInputSavesNothing() {
         String view = register("Jane", "jane@example.com", "short", "short");
         assertTrue(view.startsWith("redirect:") && view.contains("/register?error_code=1"), view);
-        verify(users, never()).save(any(User.class));
+        verify(users, never()).register(any(), any(), any());
     }
 
     @Test
     void duplicateEmailSavesNothing() {
-        when(users.getUserByEmail("jane@example.com")).thenReturn(Optional.of(new User()));
+        when(users.emailExists("jane@example.com")).thenReturn(true);
         String view = register("Jane", " jane@example.com ", "longenough", "longenough");
         assertTrue(view.contains("/register?error_code=1"), view);
-        verify(users, never()).save(any(User.class));
+        verify(users, never()).register(any(), any(), any());
     }
 
     @Test
@@ -89,15 +84,14 @@ class AuthControllerRegisterTest {
         ReflectionTestUtils.setField(controller, "registrationEnabled", false);
         String view = register("Jane", "jane@example.com", "longenough", "longenough");
         assertTrue(view.contains("/login?error_code=1"), view);
-        verify(users, never()).save(any(User.class));
+        verify(users, never()).register(any(), any(), any());
     }
 
     @Test
     void validRegistrationSavesTrimmedUser() {
-        when(users.getUserByEmail("jane@example.com")).thenReturn(Optional.empty());
-        when(encoder.encode("longenough")).thenReturn("ENC");
+        when(users.emailExists("jane@example.com")).thenReturn(false);
         register("  Jane  ", " jane@example.com ", "longenough", "longenough");
-        verify(users).save(argThat(u -> "Jane".equals(u.getName())
-                && "jane@example.com".equals(u.getEmail()) && "ENC".equals(u.getPassword())));
+        // The password goes as typed; the user gateway hashes it where it is stored.
+        verify(users).register("Jane", "jane@example.com", "longenough");
     }
 }

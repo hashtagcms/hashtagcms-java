@@ -80,6 +80,17 @@ yet, so these changes will ship in the first Maven Central release.
 - **`sanitize()`** matches PHP: it removes script blocks and keeps normal text.
 
 ### Frontend
+- **The frontend reads and writes through gateways.** Controllers no longer use repositories or SQL: content (sites,
+  language and platform checks, blog lists) goes through `ContentGateway`, forms, comments and page views through
+  `InteractionGateway`, and registration, the profile and password reset through `UserGateway`. In a bundle the API
+  module's database implementations are used, and pages, forms and stored rows are the same as before. A consumer
+  app can replace any gateway with its own bean.
+- **Blog home** lists posts with the same query as the API's `blog/latests` (PHP `Page::getLatestBlog`), so the blog
+  category plus `htcms.frontend.more-categories-on-blog-listing` are listed in both. Deleted comments are no longer
+  counted in `commentsCount`, as in PHP, and posts with the same date are ordered newest id first.
+- **`/blog/latest`, `/blog/stories` and `/blog/story/...`** return PHP's `PageResource` keys (`linkRewrite`,
+  `categoryLinkRewrite`, `createdAt`, `commentsCount` and so on), as the API does, instead of the raw columns. Their
+  `lang` parameter is an ISO code (default `htcms.frontend.lang`) instead of a language id.
 - **The bundle honours `api` mode:** with the API and frontend in one app, `htcms.frontend.data.mode=api` (or
   `remote`) used to be ignored, because two data providers competed and the in-process one could win. Each provider
   is now guarded by its mode, so exactly one is registered. A frontend-only jar left in `database` mode fails at

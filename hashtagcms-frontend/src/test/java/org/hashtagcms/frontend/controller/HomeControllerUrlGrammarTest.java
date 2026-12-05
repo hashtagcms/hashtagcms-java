@@ -5,11 +5,7 @@ import org.hashtagcms.api.dto.ContentResponse;
 import org.hashtagcms.api.dto.LoadDataRequest;
 import org.hashtagcms.api.dto.MetaData;
 import org.hashtagcms.api.spi.LoadDataProvider;
-import org.hashtagcms.core.model.Lang;
-import org.hashtagcms.core.model.Platform;
-import org.hashtagcms.core.repo.jparepos.LangRepository;
-import org.hashtagcms.core.repo.jparepos.PlatformRepository;
-import org.hashtagcms.core.repo.jparepos.SiteRepository;
+import org.hashtagcms.api.gateway.ContentGateway;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,27 +28,24 @@ class HomeControllerUrlGrammarTest {
 
     private LoadDataProvider loadDataProvider;
     private PageRenderer pageRenderer;
-    private LangRepository langRepository;
-    private PlatformRepository platformRepository;
+    private ContentGateway content;
     private HomeController controller;
 
     @BeforeEach
     void setUp() throws Exception {
         loadDataProvider = mock(LoadDataProvider.class);
         pageRenderer = mock(PageRenderer.class);
-        SiteRepository siteRepository = mock(SiteRepository.class);
-        langRepository = mock(LangRepository.class);
-        platformRepository = mock(PlatformRepository.class);
-        controller = new HomeController(loadDataProvider, pageRenderer, siteRepository, langRepository, platformRepository);
+        content = mock(ContentGateway.class);
+        controller = new HomeController(loadDataProvider, pageRenderer, content);
         ReflectionTestUtils.setField(controller, "defaultSite", "ctx-1");
         ReflectionTestUtils.setField(controller, "defaultPlatform", "web");
         ReflectionTestUtils.setField(controller, "defaultLang", "en");
         ReflectionTestUtils.setField(controller, "defaultStoreId", "1");
 
         // "en"/"hi" are languages; "web" is a platform; everything else is neither.
-        when(langRepository.findByIsoCode("en")).thenReturn(new Lang());
-        when(langRepository.findByIsoCode("hi")).thenReturn(new Lang());
-        when(platformRepository.findByLinkRewrite("web")).thenReturn(new Platform());
+        when(content.isLanguage(any(), eq("en"))).thenReturn(true);
+        when(content.isLanguage(any(), eq("hi"))).thenReturn(true);
+        when(content.isPlatform(any(), eq("web"))).thenReturn(true);
 
         // Page loads fine (not login-required) and renders to a fixed string.
         CategoryData cat = CategoryData.builder().requiredLogin((byte) 0).build();
