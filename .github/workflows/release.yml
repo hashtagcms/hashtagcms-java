@@ -64,7 +64,7 @@ jobs:
                     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
                                         https://maven.apache.org/xsd/settings-1.0.0.xsd">
             <servers>
-              <!-- GitHub Packages (Default Enterprise Registry) -->
+              <!-- GitHub Packages registry -->
               <server>
                 <id>hashtagcms-releases</id>
                 <username>${env.GITHUB_ACTOR}</username>
@@ -124,7 +124,7 @@ jobs:
         if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
         uses: softprops/action-gh-release@v2
         with:
-          name: "HashtagCMS Java Enterprise Edition ${{ github.ref_name }}"
+          name: "HashtagCMS Java ${{ github.ref_name }}"
           generate_release_notes: true
           draft: false
           prerelease: false

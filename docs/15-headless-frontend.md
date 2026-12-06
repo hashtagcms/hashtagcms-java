@@ -1,9 +1,10 @@
-# Headless Frontend: Running the Frontend on the API Alone
+# Headless Frontend: the Frontend Reads the API Instead of a Database
 
-> **Status: design, not implemented yet.** This page is the agreed plan for running the
-> HashtagCMS Java frontend with no database. It explains how the pieces fit together so
-> that anyone working on it, or extending it later, knows where things belong. The
-> [Plan](#plan) section lists what is done and what is not.
+> **Status: built.** Setting `htcms.frontend.data.mode=api` runs the HashtagCMS Java frontend with no database of its
+> own: it gets pages, site settings, forms and sign-in from a HashtagCMS API (Java or PHP). This is not the same as
+> [running without a database server](09-running-without-a-database.md), which is the whole CMS on SQLite or
+> in-memory H2. One known limit: module placeholders that need `load-module` render empty in `api` mode. The
+> [How it was built](#how-it-was-built) section at the end records the steps.
 
 ## Why
 
@@ -247,6 +248,11 @@ for one works with the other:
   dev environment; `queryStatement` and `queryAs` only in a local or dev environment. PHP's local is
   `APP_ENV=local`; Java's is a `local` or `dev` Spring profile.
 - **`storeId` is optional** in load-data, as in PHP.
+- **The prefix is the one difference in the URLs.** Everything after it is the same (`/public/sites/v1/load-data`,
+  `/health-check`...), but PHP's API lives under `/api/hashtagcms` and Java's under `/api` (and the bundle's
+  `/hashtag-cms` context path). Put the whole prefix in `api-base-url`, for example
+  `https://php-site.example.com/api/hashtagcms`, or make the two match with PHP's `HASHTAGCMS_API_PREFIX` or Java's
+  `htcms.api.prefix`.
 - **Empty objects.** PHP sends an empty object as `[]`; the frontend's reader treats an empty array as no
   object.
 - **Theme HTML.** Both APIs build `html` as PHP's `DataLoader::getHtmlMetaData` does:
@@ -292,7 +298,7 @@ All of these are under `/public` (for example `/public/sites/v1/load-data`), exc
 `/user/v1/me`, `/user/v1/profile` and `/user/v1/logout`. An unknown site or category
 answers 404 in both APIs, and the frontend then shows the theme's 404 page.
 
-## Plan
+## How it was built
 
 Each step is its own commit, and the bundle keeps working after every step.
 

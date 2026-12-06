@@ -13,7 +13,8 @@ the same ergonomics as the PHP/Laravel HashtagCMS:
   `EloquentWrapper<T>` and get all the base behaviour.
 - **Pluggable frontend data** — the frontend renders against any `LoadDataProvider`
   (in-process or remote).
-- **Open source** — free to use, modify and ship (see [LICENSE](LICENSE)).
+- **Open source** — free to use, modify and ship under the Apache License 2.0 (see [LICENSE](LICENSE)). The PHP
+  edition is MIT-licensed; both are free, and neither has paid features in its repository.
 
 ---
 
@@ -34,8 +35,20 @@ the same ergonomics as the PHP/Laravel HashtagCMS:
 | `hashtagcms-app` | Runnable **bundle** (all modules together) |
 | `examples/consumer-app` | Reference consumer application demonstrating extensions |
 
-`core`/`common` are shared libraries pulled transitively; the three **products**
-are `api`, `admin`, `frontend`.
+### Which one do I add?
+
+| You want | Add |
+|---|---|
+| Just run the CMS as it is | Nothing: build and run `hashtagcms-app` (Installation below) |
+| The whole CMS inside your own Spring Boot app | `hashtagcms-starter` (it brings `api`, `admin` and `frontend`), plus `hashtagcms-bom` to keep versions aligned |
+| Only some parts (for example API and admin, no website) | Those of `hashtagcms-api`, `hashtagcms-admin`, `hashtagcms-frontend` |
+| A website with no database, reading another install's API | `hashtagcms-frontend` alone ([docs/15](docs/15-headless-frontend.md)) |
+| Tests for your app | `hashtagcms-testkit` (test scope) |
+
+You don't add `common`, `support`, `contract` or `core` yourself: the three products bring what they need (add
+`core` directly only to extend its entities in your own code, as `examples/consumer-app` does).
+(`common` holds shared interfaces, `contract` the data shapes the API sends, `support` the database-free helpers,
+and `core` the database entities.)
 
 ---
 
@@ -332,37 +345,16 @@ the schema and seeds the CMS data (see [docs/02-console-commands.md](docs/02-con
 
 ---
 
-## Quick start & developer workflow (`./cms` CLI)
+## Day to day: `./cms` and `./htcms`
 
-HashtagCMS Java provides an ergonomic `./cms` CLI helper script mirroring the PHP HashtagCMS starter kit workflow:
+Two scripts, one letter apart, do different jobs:
 
-```bash
-# 1. Full production build (assets + Maven jar)
-./cms build
+- **`./cms`** runs the web server: `./cms build`, `./cms run`, `./cms status`, `./cms stop`, `./cms assets be`,
+  `./cms test`.
+- **`./htcms`** runs the CMS commands, like PHP's `php artisan`: `./htcms cms:install`, `./htcms cms:module`,
+  `./htcms cms:help`.
 
-# 2. Start the application daemon on port 8082
-./cms run
-
-# 3. Check application, port, and MySQL database status
-./cms status
-
-# 4. Rebuild modern assets (admin or frontend)
-./cms assets be      # rebuild modern admin assets
-./cms assets fe      # rebuild modern frontend assets
-./cms assets watch   # watch mode for admin development
-
-# 5. Run test suite
-./cms test
-
-# 6. Stop or restart the server
-./cms restart
-./cms stop
-```
-
-Once running, access the local endpoints:
-- **Admin Panel**: [`http://localhost:8082/hashtag-cms/admin/dashboard`](http://localhost:8082/hashtag-cms/admin/dashboard)
-- **Frontend**: [`http://localhost:8082/hashtag-cms/`](http://localhost:8082/hashtag-cms/)
-- **REST API**: [`http://localhost:8082/hashtag-cms/api/`](http://localhost:8082/hashtag-cms/api/)
+[RUNNING.md](RUNNING.md) covers building, starting, stopping, ports and settings.
 
 ---
 
@@ -408,13 +400,15 @@ mvn clean install                 # build all modules (bundle is the only fat ja
 mvn -Prelease deploy              # publish sources+javadoc, GPG-signed, to the repo
 ```
 
-### Run the bundle (turnkey via Docker)
+### Run the bundle with Docker
 
-The bundle can also run against shared infrastructure from **Orbit** (MySQL + `orbit-network`).
-Set up [Orbit](https://github.com/marghoobsuleman/orbit) first, then:
+`docker-compose.yml` builds the bundle and starts it with its own MySQL:
 
 ```bash
-docker-compose up -d --build
-# http://localhost:8080/hashtag-cms/   (admin /admin, api /api, frontend /)
+docker compose up -d --build
+docker compose exec app java -jar app.jar cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
+# or open http://localhost:8082/hashtag-cms/install instead of running cms:install
 ```
 
+The site is at `http://localhost:8082/hashtag-cms/` (admin `/admin`, API `/api`), the same port and path as when you
+run the jar yourself. To use a database you already run, delete the `db` service and set `SPRING_DATASOURCE_URL`.

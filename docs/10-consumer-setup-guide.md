@@ -196,7 +196,7 @@ path to a browsable, content-filled CMS.
 # or run your packaged jar
 ```
 
-Then open (adjust for your `context-path` / prefixes):
+Then open your app (Spring Boot's default port is 8080 with no context path; the bundle in this repository uses 8082 and `/hashtag-cms` instead). Adjust for your `server.port`, `context-path` and prefixes:
 
 - **Admin panel** — `http://localhost:8080/admin/dashboard`
 - **Frontend** — `http://localhost:8080/`

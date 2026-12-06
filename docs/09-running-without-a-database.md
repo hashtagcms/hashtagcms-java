@@ -1,5 +1,8 @@
 # Running Without a Database Server (SQLite or In-Memory H2)
 
+> This is the whole CMS with no database *server*. For a frontend with no database at all that reads another
+> install's API, see [Headless Frontend](15-headless-frontend.md).
+
 Two ways to run HashtagCMS with **no database server to set up**:
 
 - **[SQLite](#sqlite--a-single-file-database)**: the whole CMS in one file. The schema,

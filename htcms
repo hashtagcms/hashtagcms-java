@@ -7,6 +7,7 @@
 #   ./htcms cms:user-password <email> <pass>
 #
 # It simply runs the built application jar in CLI mode (no web server).
+# To build, start or stop the web server itself, use ./cms (./cms run, ./cms stop, ./cms status).
 # Build the jar first with:  mvn -DskipTests -pl hashtagcms-app -am package
 set -e
 

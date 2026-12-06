@@ -3,16 +3,24 @@
 Documentation for **HashtagCMS Java** — the Spring Boot 4 /
 Java 21 port of HashtagCMS. It follows the same structure as the
 [PHP HashtagCMS docs](https://github.com/hashtagcms/hashtagcms/tree/master/docs);
-pages are added here as topics are ported.
+pages are added here as topics are ported, so the numbers have gaps (05, 12 and 13 do not exist).
 
 ## 📚 Documentation
 
 ### Getting Started
-- [Overview & modules](../README.md) — what HashtagCMS Java is, the module layout, and the `./cms` / `./htcms` workflows.
-- ⭐ [Consumer Setup Guide](10-consumer-setup-guide.md) — **start here to build your own app**: Maven dependency → database → run, end to end.
-1. [Installation Guide](01-installation.md) — run the bundle or add modules to your app; schema + seed.
-   - [Running Without a Database](09-running-without-a-database.md) — in-memory H2 for evaluation, dev, and CI (no DB to create or seed).
-   - [Headless Frontend](15-headless-frontend.md) — run the frontend with no database, on the API alone (`htcms.frontend.data.mode=api`). Design and plan.
+
+Where to start depends on what you want:
+
+- **Run the CMS as it is**: the [README's Installation section](../README.md#installation), then
+  [RUNNING.md](../RUNNING.md) for day-to-day use (`./cms` runs the server, `./htcms` runs the CMS commands).
+- **Build your own app on HashtagCMS**: the [Consumer Setup Guide](10-consumer-setup-guide.md).
+- **Words like site, context, platform, hook, module and zone**: see
+  [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms) in the PHP docs. The
+  Java edition uses the same data model, so the PHP concept pages apply.
+
+1. [Installation Guide](01-installation.md) - Both ways (the bundle, or modules in your app) in more depth; schema and seed.
+9. [Running Without a Database Server](09-running-without-a-database.md) - The whole CMS on SQLite (one file) or in-memory H2 (tests and CI).
+15. [Headless Frontend](15-headless-frontend.md) - A website with no database of its own that reads another install's API (`htcms.frontend.data.mode=api`).
 
 ### Development
 2. [Console Commands](02-console-commands.md) — the `./htcms` console (`cms:*` commands): install/seed, code generators, the module wizard, and data ops.
@@ -33,7 +41,8 @@ pages are added here as topics are ported.
 
 ## 🔗 Related
 
-- **Concepts** (sites, platforms, zones, modules, hooks, multi-site/-platform/-language):
-  the [PHP developer docs](https://github.com/hashtagcms/hashtagcms/tree/master/docs)
-  apply — the Java edition mirrors the same data model and conventions.
+- **Concepts** (sites, platforms, hooks, modules, multi-site, -platform and -language): the
+  [PHP developer docs](https://github.com/hashtagcms/hashtagcms/tree/master/docs) apply, starting with its
+  [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms). The Java edition
+  uses the same data model and conventions.
 - **Schema migrations**: [`hashtagcms-core/src/main/resources/db/migration/README.md`](../hashtagcms-core/src/main/resources/db/migration/README.md).

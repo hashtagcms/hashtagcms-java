@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# HashtagCMS Java Enterprise Edition — CLI Management Helper
-# Mirrors the PHP HashtagCMS CLI developer workflow
+# HashtagCMS Java — run the server: build, run, stop, status, assets, tests.
+# The CMS commands themselves (cms:install, cms:module, ...) are in ./htcms, the Java `php artisan`.
 # Usage: ./cms [command] [options]
 # ==============================================================================
 
@@ -18,8 +18,12 @@ APP_JAR="$(ls -t "${PROJECT_ROOT}/hashtagcms-app/target"/hashtagcms-app-*.jar 2>
 if [ -z "$APP_JAR" ] || [ ! -f "$APP_JAR" ]; then
   APP_JAR="${PROJECT_ROOT}/hashtagcms-app/target/hashtagcms-app-1.0.0.jar"
 fi
-APP_PORT="${APP_PORT:-8082}"
-CONTEXT_PATH="${CONTEXT_PATH:-/hashtag-cms}"
+# The same settings the app reads (SERVER_PORT / PORT and SERVER_SERVLET_CONTEXT_PATH, as in .env), so the
+# script watches the port the app really uses. APP_PORT / CONTEXT_PATH still work as older names.
+APP_PORT="${APP_PORT:-${SERVER_PORT:-${PORT:-8082}}}"
+CONTEXT_PATH="${CONTEXT_PATH:-${SERVER_SERVLET_CONTEXT_PATH:-/hashtag-cms}}"
+export SERVER_PORT="$APP_PORT"
+export SERVER_SERVLET_CONTEXT_PATH="$CONTEXT_PATH"
 LOG_FILE="${PROJECT_ROOT}/hashtagcms-app.log"
 PID_FILE="${PROJECT_ROOT}/.cms.pid"
 
@@ -40,7 +44,7 @@ print_banner() {
     echo " |  __  |/ _\` / __| '_ \| __/ _\` |/ _\`| |    | |\/| |\___ \ "
     echo " | |  | | (_| \__ \ | | | || (_| | (_| | |____| |  | |____) |"
     echo " |_|  |_|\__,_|___/_| |_|\__\__,_|\__, |\_____|_|  |_|_____/ "
-    echo "                                   __/ |  [Java Enterprise]  "
+    echo "                                   __/ |  [Java edition]     "
     echo "                                  |___/                     "
     echo -e "${NC}"
 }
@@ -135,7 +139,7 @@ cmd_assets() {
 
 cmd_build() {
     print_banner
-    echo -e "${BOLD}${CYAN}Starting HashtagCMS Java Enterprise Build...${NC}"
+    echo -e "${BOLD}${CYAN}Building HashtagCMS Java...${NC}"
     echo "--------------------------------------------------"
     
     # 1. Build assets if npm is available
@@ -245,9 +249,11 @@ cmd_help() {
     echo ""
     echo -e "${BOLD}Examples:${NC}"
     echo -e "  ./cms build           # Full production build"
-    echo -e "  ./cms run             # Start server at http://localhost:8082/hashtag-cms"
+    echo -e "  ./cms run             # Start server at http://localhost:${APP_PORT}${CONTEXT_PATH}"
     echo -e "  ./cms assets be       # Rebuild modern admin assets"
     echo -e "  ./cms status          # Check health of app and MySQL"
+    echo ""
+    echo -e "${BOLD}CMS commands${NC} (install, module creator, data export...) are in ${GREEN}./htcms${NC}: run ./htcms cms:help"
     echo ""
 }
 

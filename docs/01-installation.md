@@ -22,8 +22,7 @@ There are two ways to run HashtagCMS Java:
 | Redis | Optional, off by default (in-memory cache). Set `REDIS_ENABLED=true` to use it |
 | Node.js | Only to rebuild admin/frontend assets (bundled via the Maven build) |
 
-> The bundle can also run against shared infrastructure from
-> [Orbit](https://github.com/marghoobsuleman/orbit) (MySQL + `orbit-network`).
+> Docker instead? `docker compose up -d --build` starts the bundle with its own MySQL; see [Docker](#docker).
 
 ---
 
@@ -32,11 +31,15 @@ There are two ways to run HashtagCMS Java:
 ### 1. Build
 
 ```bash
-# full build (assets + all module jars); the bundle is the only fat jar
-mvn clean install                       # or: ./cms build
+# builds the runnable bundle (and the modules it needs)
+mvn -DskipTests -pl hashtagcms-app -am package     # or: ./cms build (also rebuilds the assets)
 ```
 
 The runnable jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`.
+
+Use `mvn install` only for way B, when your own app depends on these modules from your local Maven repository
+(`~/.m2`). It copies the jars there, and your app keeps using those copies until you run `mvn install` again after
+each change here.
 
 ### 2. Configure the database
 
@@ -76,7 +79,7 @@ exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the s
 `config/hashtagcms.properties` (or `HTCMS_FRONTEND_SITE`) to the same value and restart.
 
 See [`cms:install`](02-console-commands.md#cmsinstall) for options (`--schema-only`,
-`--force`, `--langs`). If you already point at a pre-seeded database (e.g. Orbit),
+`--force`, `--langs`). If you already point at a database that has the CMS data,
 skip this step.
 
 ### 4. Run
@@ -95,12 +98,14 @@ Then open:
 
 Log in with the admin you set in step 3.
 
-### Docker (turnkey)
+### Docker
 
 ```bash
-docker-compose up -d --build
-# http://localhost:8080/hashtag-cms/   (admin /admin, api /api, frontend /)
+docker compose up -d --build   # the bundle and its own MySQL
+# http://localhost:8082/hashtag-cms/install   (then admin /admin, api /api, site /)
 ```
+
+See [Run the bundle with Docker](../README.md#run-the-bundle-with-docker) for `cms:install` inside the container.
 
 ---
 

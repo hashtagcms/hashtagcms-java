@@ -12,6 +12,9 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **Docker uses port 8082 and brings its own MySQL.** `docker-compose.yml` no longer needs Orbit's
+  `orbit-network`: it starts the bundle with a MySQL container, on port 8082 under `/hashtag-cms`, the same as running
+  the jar. If you ran it against Orbit, delete the `db` service and point `SPRING_DATASOURCE_URL` at Orbit's MySQL.
 - **The install code is gone.** Remove `HTCMS_INSTALLER_CODE` / `htcms.installer.code` if you set them; the browser
   that opens `/install` first now owns the install (see Security). If several instances share one database, set
   `htcms.installer.claim-file` to a path they share.
@@ -396,6 +399,16 @@ yet, so these changes will ship in the first Maven Central release.
   `service_params` (`a=1&b=2`) with the call: in the query string for GET, as the JSON body for POST and PUT.
 
 ### Console
+- **`./cms` follows the app's port.** It watched `APP_PORT` (default 8082) while the app listened on `SERVER_PORT`, so
+  with `SERVER_PORT` set in `.env` the script never saw the app start and could not stop it. It now reads
+  `SERVER_PORT` / `PORT` and `SERVER_SERVLET_CONTEXT_PATH` and passes them to the app (`APP_PORT` and `CONTEXT_PATH`
+  still work). Its help and `./htcms` now say which script does what: `./cms` runs the server, `./htcms` runs the CMS
+  commands.
+- **Docs for new developers.** One start path: the README's Installation section, then a rewritten RUNNING.md for
+  day-to-day use; docs/00 says where to start for each goal and links the PHP **Key terms**. docs/01 builds with
+  `package` and explains when `mvn install` is needed. The README says which module to add for each use. docs/15 (the
+  frontend on the API) is marked built, and docs/09 (SQLite or H2) and docs/15 say how they differ. docs/15 explains
+  the API prefix difference with PHP. "Enterprise Edition" is gone from the scripts and the release workflow.
 - **Install event for add-ons:** new `HashtagCmsInstalledEvent` (core), published by `cms:install` and the web
   installer once the seed has loaded, and by the new `cms:packages-register` for an add-on added to an installed site.
   Add-ons listen with `@EventListener` to add their admin modules and permissions, as PHP packages do with
