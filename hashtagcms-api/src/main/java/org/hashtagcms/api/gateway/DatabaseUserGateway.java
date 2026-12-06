@@ -129,19 +129,31 @@ public class DatabaseUserGateway implements UserGateway {
 
         String storedHash = (String) rows.get(0)[0];
         Timestamp createdAt = (Timestamp) rows.get(0)[1];
+        // The token first: only its holder learns that it expired, so a guess never tells a stranger that the
+        // account asked for a reset.
+        if (storedHash == null || !passwordEncoder.matches(token, storedHash)) {
+            return PasswordResetResult.INVALID_TOKEN;
+        }
         if (createdAt != null && createdAt.toLocalDateTime().plusMinutes(expireMinutes).isBefore(LocalDateTime.now())) {
             jdbcTemplate.update("DELETE FROM password_reset_tokens WHERE email = ?", email);
             return PasswordResetResult.EXPIRED;
-        }
-        if (storedHash == null || !passwordEncoder.matches(token, storedHash)) {
-            return PasswordResetResult.INVALID_TOKEN;
         }
 
         User user = userOpt.get();
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
         jdbcTemplate.update("DELETE FROM password_reset_tokens WHERE email = ?", email);
+        // A new password ends every other sign-in: the user's API tokens and remember-me cookie (as PHP does).
+        // By tokenable_id alone, as ApiTokenService resolves a token to a user by that column alone.
+        jdbcTemplate.update("DELETE FROM personal_access_tokens WHERE tokenable_id = ?", user.getId());
+        jdbcTemplate.update("UPDATE users SET remember_token = ? WHERE id = ?", randomToken(45), user.getId());
         return PasswordResetResult.SUCCESS;
+    }
+
+    private static String randomToken(int bytes) {
+        byte[] buf = new byte[bytes];
+        RANDOM.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 
     static LocalDate parseDate(String s) {

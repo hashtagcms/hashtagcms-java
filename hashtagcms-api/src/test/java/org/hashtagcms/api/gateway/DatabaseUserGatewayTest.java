@@ -122,6 +122,29 @@ class DatabaseUserGatewayTest {
     }
 
     @Test
+    void aWrongTokenOnAStaleRequestSaysInvalidNotExpired() {
+        stubTokenRow(encoder.encode("the-real-token"), Timestamp.valueOf(LocalDateTime.now().minusMinutes(120)));
+
+        var result = gateway.resetPassword("u@test.com", "a-guess", "newSecret");
+
+        assertThat(result).isEqualTo(UserGateway.PasswordResetResult.INVALID_TOKEN);
+        verify(jdbc, never()).update("DELETE FROM password_reset_tokens WHERE email = ?", "u@test.com");
+    }
+
+    @Test
+    void aResetEndsTheUsersApiTokensAndRememberMe() {
+        String token = "plain-token-abc";
+        User user = User.builder().Id(7L).email("u@test.com").password("old").build();
+        when(userRepository.getUserByEmail("u@test.com")).thenReturn(Optional.of(user));
+        stubTokenRow(encoder.encode(token), Timestamp.valueOf(LocalDateTime.now().minusMinutes(5)));
+
+        assertThat(gateway.resetPassword("u@test.com", token, "newSecret")).isEqualTo(UserGateway.PasswordResetResult.SUCCESS);
+
+        verify(jdbc).update("DELETE FROM personal_access_tokens WHERE tokenable_id = ?", 7L);
+        verify(jdbc).update(eq("UPDATE users SET remember_token = ? WHERE id = ?"), anyString(), eq(7L));
+    }
+
+    @Test
     void resetFailsForUnknownUser() {
         when(userRepository.getUserByEmail("nobody@test.com")).thenReturn(Optional.empty());
         var result = gateway.resetPassword("nobody@test.com", "token", "newSecret");

@@ -11,14 +11,30 @@ import org.springframework.stereotype.Component;
  * Sends the password-reset e-mail with its link, {@code <base>/password/reset/<token>?email=<email>}. Used by the
  * frontend's password reset and by the API's {@code password/forgot} endpoint.
  *
- * <p>The link is delivered by e-mail when a {@link JavaMailSender} is available ({@code spring.mail.host} is set);
- * otherwise it is logged, so the flow can be tried in development without an SMTP server.</p>
+ * <p>Sent over SMTP when a {@link JavaMailSender} is set up ({@code spring.mail.host}); when there is none, or SMTP
+ * fails, through the server's sendmail ({@code htcms.mail.sendmail-path}, default {@code /usr/sbin/sendmail}), as
+ * PHP's mail() does. The link is never written to the normal log, which may be shipped: only on a localhost site,
+ * and only to the local-only logger, when no mail could be sent.</p>
  */
 @Slf4j
 @Component
 public class PasswordResetMailer {
 
+    /** Not shipped to Graylog/Last9 (same name as LogShipper.LOCAL_ONLY_LOGGER in core). */
+    private static final org.slf4j.Logger LOCAL_ONLY = org.slf4j.LoggerFactory.getLogger("org.hashtagcms.localonly.mail");
+
     private final ObjectProvider<JavaMailSender> mailSender;
+
+    private SendmailSender sendmail = new SendmailSender(SendmailSender.DEFAULT_PATH);
+
+    @Value("${htcms.mail.sendmail-path:" + SendmailSender.DEFAULT_PATH + "}")
+    void setSendmailPath(String path) {
+        this.sendmail = new SendmailSender(path);
+    }
+
+    void setSendmail(SendmailSender sendmail) {
+        this.sendmail = sendmail;
+    }
 
     /** Token lifetime in minutes (Laravel default: 60), for the e-mail text. */
     @Value("${htcms.security.password-reset.expire-minutes:60}")
@@ -62,30 +78,40 @@ public class PasswordResetMailer {
         }
         String link = base + "/password/reset/" + token + "?email="
                 + java.net.URLEncoder.encode(email, java.nio.charset.StandardCharsets.UTF_8);
+        SimpleMailMessage msg = new SimpleMailMessage();
+        msg.setFrom(fromAddress);
+        msg.setTo(email);
+        msg.setSubject("Reset your password");
+        msg.setText("You requested a password reset.\n\nReset your password using the link below "
+                + "(valid for " + expireMinutes + " minutes):\n\n" + link
+                + "\n\nIf you did not request this, you can ignore this e-mail.");
 
+        // 1. SMTP (spring.mail.*), when it is set up.
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender != null) {
             try {
-                SimpleMailMessage msg = new SimpleMailMessage();
-                msg.setFrom(fromAddress);
-                msg.setTo(email);
-                msg.setSubject("Reset your password");
-                msg.setText("You requested a password reset.\n\nReset your password using the link below "
-                        + "(valid for " + expireMinutes + " minutes):\n\n" + link
-                        + "\n\nIf you did not request this, you can ignore this e-mail.");
                 sender.send(msg);
                 log.info("Password reset e-mail sent to {}", email);
                 return true;
             } catch (Exception e) {
-                log.error("Failed to send password reset e-mail to {}: {}", email, e.getMessage());
+                log.error("Password reset e-mail to {} could not be sent over SMTP: {}", email, e.getMessage());
             }
         }
-        // Dev fallback: no mail sender configured (or send failed).
-        log.warn("Password reset link for {} (no mail sender configured): {}", email, link);
-        return true;
+        // 2. The server's sendmail, as PHP's mail() does when SMTP is not set up.
+        if (sendmail.send(msg)) {
+            log.info("Password reset e-mail sent to {} through {}", email, sendmail.path());
+            return true;
+        }
+        // 3. Not sent. The link is a key to the account, so it never goes into the normal (shipped) log. On a
+        // localhost site only, a developer without mail can read it from the local-only log.
+        if (isLoopback(base)) {
+            LOCAL_ONLY.warn("Password reset link for {} (no mail could be sent, localhost only): {}", email, link);
+        }
+        log.error("Password reset e-mail to {} NOT sent: set spring.mail.host (SPRING_MAIL_HOST) or install sendmail "
+                + "({}).", email, sendmail.path());
+        return false;
     }
 
-    /** The configured base URL, else the request's base URL when it is a loopback host, else null. */
     public String resolveBase(String requestBaseUrl) {
         if (baseUrl != null && !baseUrl.isBlank()) {
             return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;

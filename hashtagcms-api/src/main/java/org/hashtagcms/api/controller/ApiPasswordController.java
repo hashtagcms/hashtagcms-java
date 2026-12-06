@@ -94,10 +94,9 @@ public class ApiPasswordController {
             out.put("message", "Reset token created.");
             out.put("token", token.get());
         } else {
-            if (!mailer.send(email, token.get(), null)) {
-                return ResponseEntity.status(500).body(Map.of("success", false,
-                        "message", "Password reset e-mail is not configured."));
-            }
+            // The same answer when the mail could not be sent (only a real account gets this far), so a stranger
+            // cannot tell which e-mails are registered. The mailer logs the failure for the site owner.
+            mailer.send(email, token.get(), null);
             out.put("message", MAYBE_SENT);
         }
         return ResponseEntity.ok(out);

@@ -72,10 +72,14 @@ class ApiPasswordControllerTest {
     }
 
     @Test
-    void noBaseUrlMeansNoMailAndA500() {
+    void aMailFailureGetsTheSameAnswerAsAnUnknownEmail() {
         when(users.createPasswordResetToken("u@test.com")).thenReturn(Optional.of("tok"));
+        when(users.createPasswordResetToken("nobody@test.com")).thenReturn(Optional.empty());
         when(mailer.send(any(), any(), any())).thenReturn(false);
-        assertThat(controller.forgot(Map.of("email", "u@test.com"), new MockHttpServletRequest()).getStatusCode().value()).isEqualTo(500);
+        ResponseEntity<?> known = controller.forgot(Map.of("email", "u@test.com"), new MockHttpServletRequest());
+        ResponseEntity<?> unknown = controller.forgot(Map.of("email", "nobody@test.com"), new MockHttpServletRequest());
+        assertThat(known.getStatusCode().value()).isEqualTo(200);
+        assertThat(known.getBody()).isEqualTo(unknown.getBody());
     }
 
     @Test

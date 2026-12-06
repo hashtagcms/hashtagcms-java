@@ -82,7 +82,8 @@ public class HttpInteractionGateway implements InteractionGateway {
             response = api.post(ApiClient.COMMENT, body, org.hashtagcms.frontend.security.CurrentVisitor.apiToken());
         } catch (RuntimeException e) {
             log.error("Comment could not be sent to the API: {}", e.getMessage());
-            return new CommentResult(null, e.getMessage(), 0);
+            // The visitor gets a plain answer; the error (which can name the API's host) stays in the log.
+            return new CommentResult(null, "Your comment could not be posted. Please try again later.", 0);
         }
         Map<?, ?> answer = answer(response);
         Long siteId = number(answer.get("site_id"));

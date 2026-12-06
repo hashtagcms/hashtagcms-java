@@ -42,7 +42,9 @@ class ApiCommentControllerTest {
         site.setId(4L);
         site.setContext("htcms");
         when(siteRepository.findByContext("htcms")).thenReturn(site);
-        when(commentRepository.count()).thenReturn(9L);
+        // The answer counts the comments on the same page of the site, not every site's.
+        when(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM comments WHERE site_id = ? AND page_id = ? AND deleted_at IS NULL",
+                Long.class, 4L, 7L)).thenReturn(9L);
         controller = new ApiCommentController(mock(ContactRepository.class), mock(SubscriberRepository.class),
                 commentRepository, siteRepository, jdbcTemplate, mock(ApplicationEventPublisher.class), tokenService);
         controller.setInternalKey("secret");

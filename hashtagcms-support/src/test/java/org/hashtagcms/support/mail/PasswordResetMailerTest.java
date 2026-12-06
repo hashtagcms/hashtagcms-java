@@ -6,6 +6,7 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
@@ -20,7 +21,41 @@ class PasswordResetMailerTest {
         when(provider.getIfAvailable()).thenReturn(sender);
         PasswordResetMailer m = new PasswordResetMailer(provider);
         m.setBaseUrl(baseUrl);
+        m.setSendmail(new SendmailSender("/nonexistent/sendmail"));
         return m;
+    }
+
+    @Test
+    void aFailedSendIsReportedAndFallsBackToSendmail() {
+        doThrow(new org.springframework.mail.MailSendException("SMTP down")).when(sender).send(any(SimpleMailMessage.class));
+        PasswordResetMailer m = mailer("https://www.site.test");
+        assertThat(m.send("u@test.com", "tok", null)).isFalse();
+
+        SendmailSender sendmail = mock(SendmailSender.class);
+        when(sendmail.send(any())).thenReturn(true);
+        m.setSendmail(sendmail);
+        assertThat(m.send("u@test.com", "tok", null)).isTrue();
+        verify(sendmail).send(argThat(msg -> msg.getText().contains("https://www.site.test/password/reset/tok")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void withoutSmtpTheLinkIsNeverInTheShippedLog() {
+        ObjectProvider<JavaMailSender> none = mock(ObjectProvider.class);
+        PasswordResetMailer m = new PasswordResetMailer(none);
+        m.setBaseUrl("https://www.site.test");
+        m.setSendmail(new SendmailSender("/nonexistent/sendmail"));
+
+        ch.qos.logback.classic.Logger shipped = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PasswordResetMailer.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> seen = new ch.qos.logback.core.read.ListAppender<>();
+        seen.start();
+        shipped.addAppender(seen);
+        try {
+            assertThat(m.send("u@test.com", "secret-token", null)).isFalse();
+        } finally {
+            shipped.detachAppender(seen);
+        }
+        assertThat(seen.list).isNotEmpty().noneMatch(e -> e.getFormattedMessage().contains("secret-token"));
     }
 
     @Test

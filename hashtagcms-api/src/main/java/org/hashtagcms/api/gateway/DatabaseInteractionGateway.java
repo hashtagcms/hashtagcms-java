@@ -82,10 +82,31 @@ public class DatabaseInteractionGateway implements InteractionGateway {
                     .categoryId(c.categoryId()).pageId(c.pageId()).parentId(c.parentId()).userId(userId)
                     .build());
         } catch (RuntimeException e) {
+            // The real error stays in the log: it can name tables or SQL, and this answer goes to the public.
             log.error("Comment could not be saved: {}", e.getMessage());
-            error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            error = COMMENT_NOT_SAVED;
         }
-        return new CommentResult(siteId, error, commentRepository.count());
+        return new CommentResult(siteId, error, threadCount(siteId, c.categoryId(), c.pageId()));
+    }
+
+    /** The answer to a visitor when a comment could not be saved (as PHP's CommonLogic::COMMENT_NOT_SAVED). */
+    public static final String COMMENT_NOT_SAVED = "Your comment could not be posted. Please try again later.";
+
+    /** Comments on the same page (or, without a page, the category) of this site; never every site's. */
+    long threadCount(long siteId, Long categoryId, Long pageId) {
+        if (pageId != null && pageId > 0) {
+            Long n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM comments WHERE site_id = ? AND page_id = ? AND deleted_at IS NULL",
+                    Long.class, siteId, pageId);
+            return n == null ? 0 : n;
+        }
+        if (categoryId != null && categoryId > 0) {
+            Long n = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM comments WHERE site_id = ? AND category_id = ? AND deleted_at IS NULL",
+                    Long.class, siteId, categoryId);
+            return n == null ? 0 : n;
+        }
+        return 0;
     }
 
     @Override

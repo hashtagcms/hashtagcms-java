@@ -65,7 +65,7 @@ public class FrontendFormController {
                     PublicFormRules.plainText(phone), PublicFormRules.plainText(comment));
         } catch (RuntimeException e) {
             log.error("Contact form could not be saved: {}", e.getMessage());
-            return result(false, e.getMessage(), 500);
+            return result(false, "Your message could not be sent. Please try again later.", 500);
         }
         return result(true, CONTACT_SAVED, 200);
     }
@@ -98,7 +98,7 @@ public class FrontendFormController {
             interactionGateway.subscribe(siteContext(), email);
         } catch (RuntimeException e) {
             log.error("Newsletter sign-up could not be saved: {}", e.getMessage());
-            return result(false, e.getMessage(), 500);
+            return result(false, "Your sign-up could not be saved. Please try again later.", 500);
         }
         return result(true, SUBSCRIBED, 200);
     }

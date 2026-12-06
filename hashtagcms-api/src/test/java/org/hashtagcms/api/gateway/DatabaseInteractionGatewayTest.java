@@ -77,8 +77,9 @@ class DatabaseInteractionGatewayTest {
     }
 
     @Test
-    void savedCommentReportsTheSiteAndTheTotalCount() {
-        when(comments.count()).thenReturn(12L);
+    void savedCommentReportsTheSiteAndTheCountOfItsPage() {
+        when(jdbc.queryForObject("SELECT COUNT(*) FROM comments WHERE site_id = ? AND page_id = ? AND deleted_at IS NULL",
+                Long.class, 4L, 3L)).thenReturn(12L);
         InteractionGateway.CommentResult r = gateway.saveComment("acme",
                 new InteractionGateway.CommentInput("Ann", "a@x.test", "Nice", 2L, 3L, null), 9L);
         assertThat(r.saved()).isTrue();
@@ -93,7 +94,16 @@ class DatabaseInteractionGatewayTest {
         InteractionGateway.CommentResult r = gateway.saveComment("acme",
                 new InteractionGateway.CommentInput("Ann", "a@x.test", "Nice", 2L, 3L, null), null);
         assertThat(r.saved()).isFalse();
-        assertThat(r.error()).isEqualTo("db down");
+        // The visitor never sees the database's own error.
+        assertThat(r.error()).isEqualTo(DatabaseInteractionGateway.COMMENT_NOT_SAVED).doesNotContain("db down");
+    }
+
+    @Test
+    void theCountIsNeverEverySitesComments() {
+        gateway.saveComment("acme", new InteractionGateway.CommentInput("Ann", "a@x.test", "Nice", 2L, null, null), null);
+        verify(comments, never()).count();
+        verify(jdbc).queryForObject("SELECT COUNT(*) FROM comments WHERE site_id = ? AND category_id = ? AND deleted_at IS NULL",
+                Long.class, 4L, 2L);
     }
 
     @Test
