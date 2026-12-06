@@ -39,6 +39,11 @@ public class CategoryController extends BaseController<Category, Long> {
     @Autowired private org.hashtagcms.core.repo.jparepos.SiteRepository siteRepository;
     @Autowired private org.hashtagcms.core.repo.jparepos.PlatformRepository platformRepository;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @Autowired(required = false) private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
+
+    private boolean canManageSite(Object siteId) {
+        return siteAccessGuard == null || siteAccessGuard.canAccessSite(siteId);
+    }
 
     @Override
     protected void configure() {
@@ -235,9 +240,21 @@ public class CategoryController extends BaseController<Category, Long> {
         Object catId = where.get("category_id") != null ? where.get("category_id") : where.get("id");
         Object siteId = where.get("site_id");
         Object platformId = where.get("platform_id");
+        if (catId != null && siteId == null) {
+            // The admin kit sends only category_id (and maybe platform_id); like PHP, the category's own site is used.
+            siteId = jdbcTemplate.query("SELECT site_id FROM categories WHERE id = ?",
+                    rs -> rs.next() ? rs.getObject(1) : null, Long.valueOf(catId.toString()));
+        }
+        if (catId == null || siteId == null) {
+            return org.springframework.http.ResponseEntity.status(422)
+                    .body(Map.of("error", true, "message", "category_id and site_id are required"));
+        }
+        if (!canManageSite(siteId)) {
+            return SiteController.siteAccessDenied();
+        }
 
         int count = 0;
-        if (catId != null && siteId != null) {
+        {
             if (platformId != null) {
                 count = jdbcTemplate.update(
                         "DELETE FROM category_site WHERE category_id = ? AND site_id = ? AND platform_id = ?",
@@ -263,6 +280,13 @@ public class CategoryController extends BaseController<Category, Long> {
         Object siteId = data.get("site_id");
         Object platformId = data.get("platform_id");
         Object themeId = data.get("theme_id");
+        if (catId == null || siteId == null) {
+            return org.springframework.http.ResponseEntity.status(422)
+                    .body(Map.of("error", true, "message", "category_id and site_id are required"));
+        }
+        if (!canManageSite(siteId)) {
+            return SiteController.siteAccessDenied();
+        }
 
         List<Map<String, Object>> result = new java.util.ArrayList<>();
         if (allPlatforms) {

@@ -10,6 +10,7 @@ import org.hashtagcms.support.web.LangPlatformRedirects;
 import org.hashtagcms.frontend.render.PageRenderer;
 import org.hashtagcms.frontend.web.LangPlatformResolveFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import org.hashtagcms.frontend.security.CurrentVisitor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.Header;
@@ -190,8 +191,10 @@ public class HomeController {
         try {
             List<Header> headers = new java.util.ArrayList<>();
             Map<String, Object> queryParams = new java.util.HashMap<>();
-            // ?cacheDown=true fetches the page fresh (PHP); in api mode it also refreshes the frontend's copy.
-            boolean cacheDown = "true".equalsIgnoreCase(httpRequest.getParameter("cacheDown"));
+            // ?cacheDown=true (or PHP's ?clear_cache / ?clearCache) fetches the page fresh; in api mode it also
+            // refreshes the frontend's copy. Only for a signed-in staff user, as in PHP: anyone else's is ignored,
+            // or every visitor could make each page skip the cache.
+            boolean cacheDown = wantsCacheDown(httpRequest) && CurrentVisitor.isStaff();
             ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, cacheDown);
 
             // Maintenance mode (PHP SiteConfigResolver): a site flagged under_maintenance answers
@@ -459,6 +462,12 @@ public class HomeController {
     private boolean isAuthenticated() {
         Authentication a = SecurityContextHolder.getContext().getAuthentication();
         return a != null && a.isAuthenticated() && !(a instanceof AnonymousAuthenticationToken);
+    }
+
+    /** {@code ?cacheDown=true}, or PHP's {@code ?clear_cache} / {@code ?clearCache} (present with any value). */
+    static boolean wantsCacheDown(HttpServletRequest request) {
+        return "true".equalsIgnoreCase(request.getParameter("cacheDown"))
+                || request.getParameter("clear_cache") != null || request.getParameter("clearCache") != null;
     }
 
     @GetMapping("/health")

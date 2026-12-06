@@ -177,8 +177,9 @@ frontend running elsewhere doesn't know about the edit until its copy expires. T
 are three ways to handle that, and they can be combined:
 
 1. Shorter lifetimes, using the two settings above.
-2. `?cacheDown=true` on a page URL fetches that page fresh and refreshes the copy
-   (same as PHP).
+2. `?cacheDown=true` (or PHP's `?clear_cache`) on a page URL fetches that page fresh and
+   refreshes the copy, for a signed-in staff user. Anyone else's is ignored, so visitors
+   can't make every page skip the cache (PHP does the same with `?clear_cache`).
 3. `POST /cms/cache/clear` on the frontend clears its whole copy. The caller sends the
    internal key as `X-Htcms-Internal-Key`; a wrong key gets 403, and without a configured
    key the endpoint answers 404. Meant for the admin or a deploy script. PHP has no

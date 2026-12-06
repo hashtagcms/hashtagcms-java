@@ -25,11 +25,11 @@ public class RateLimitProperties {
 
     private String login = "10,1";
     private String register = "5,1";
-    private String passwordReset = "3,1";
+    private String passwordReset = "5,1";
     private String contact = "2,1";
     private String kpi = "100,1";
     private String newsletter = "2,1";
-    private String cache = "30,1";
+    private String cache = "60,1";
     /** Profile updates (frontend and API), PHP: throttle_profile. */
     private String profile = "5,1";
     /** Comments posted to the API ({@code /common/v1/comment}), PHP: throttle_comment. */

@@ -1706,11 +1706,4 @@
   "created_at" : "2026-09-05 10:17:25",
   "updated_at" : "2026-09-05 10:17:25",
   "deleted_at" : null
-}, {
-  "country_id" : 245,
-  "lang_id" : 1,
-  "name" : "Testland",
-  "created_at" : "2026-09-06 09:39:41",
-  "updated_at" : "2026-09-06 09:40:00",
-  "deleted_at" : null
 } ]

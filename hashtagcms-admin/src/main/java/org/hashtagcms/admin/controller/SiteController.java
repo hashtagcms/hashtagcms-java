@@ -71,6 +71,16 @@ public class SiteController extends BaseController<Site, Long> {
     @Autowired(required = false) private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
 
     /** Cloning reads one site and overwrites another, so the user must manage both. */
+    /** PHP AdminAccess::canManageSite: a super-admin manages every site, others only the sites granted to them. */
+    boolean canManageSite(Long siteId) {
+        return siteAccessGuard == null || siteAccessGuard.canAccessSite(siteId);
+    }
+
+    /** PHP BaseAdminController::siteAccessDenied: the same 403 body. */
+    static ResponseEntity<Map<String, Object>> siteAccessDenied() {
+        return ResponseEntity.status(403).body(Map.of("error", true, "message", "You do not have access to this site."));
+    }
+
     boolean canManageSites(Long sourceSiteId, Long targetSiteId) {
         return siteAccessGuard == null
                 || (siteAccessGuard.canAccessSite(sourceSiteId) && siteAccessGuard.canAccessSite(targetSiteId));
@@ -181,6 +191,9 @@ public class SiteController extends BaseController<Site, Long> {
 
         Site site = siteRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No site found with id: " + id));
+        if (!canManageSite(id)) {
+            throw new org.springframework.security.access.AccessDeniedException("You do not have access to this site.");
+        }
 
         String selectedTab = (tab == null || tab.trim().isEmpty()) ? "platforms" : tab.trim();
         List<String> tabs = List.of(
@@ -360,6 +373,9 @@ public class SiteController extends BaseController<Site, Long> {
         }
         String action  = (String) request.getOrDefault("action", "add");
         Long   siteId  = Long.valueOf(request.get("site_id").toString());
+        if (!canManageSite(siteId)) {
+            return siteAccessDenied();
+        }
         String key     = (String) request.get("key");
         List<Long> ids = parseIds(request.get("ids"));
 
@@ -435,6 +451,9 @@ public class SiteController extends BaseController<Site, Long> {
             return ResponseEntity.badRequest().body(Map.of("status", 400, "message", "site_id and type are required"));
         }
         Long   siteId     = Long.valueOf(request.get("site_id").toString());
+        if (!canManageSite(siteId)) {
+            return siteAccessDenied();
+        }
         String removeWhat = (String) request.get("type");
         List<Long> ids    = parseIds(request.get("ids"));
 
@@ -485,6 +504,9 @@ public class SiteController extends BaseController<Site, Long> {
         }
         Long fromSiteId = Long.valueOf(fId.toString());
         Long toSiteId   = Long.valueOf(tId.toString());
+        if (!canManageSites(fromSiteId, toSiteId)) {
+            return siteAccessDenied();
+        }
 
         Map<String, Integer> counts = siteClonerService.copySettingsItem(copyWhat, fromSiteId, toSiteId);
         clearSiteConfigCache(toSiteId);
@@ -519,6 +541,9 @@ public class SiteController extends BaseController<Site, Long> {
         String finalKey  = key != null ? key : paramKey;
         if (finalSiteId == null) {
             return ResponseEntity.ok(Map.of("error", true, "message", "Site id is not provided"));
+        }
+        if (!canManageSite(finalSiteId)) {
+            return siteAccessDenied();
         }
         return ResponseEntity.ok(getBySiteData(finalSiteId, finalKey));
     }
@@ -559,7 +584,8 @@ public class SiteController extends BaseController<Site, Long> {
     @GetMapping({"/getAllSite", "/allsites"})
     @ResponseBody
     public ResponseEntity<List<Site>> allSites() {
-        return ResponseEntity.ok(siteRepository.findAll());
+        // PHP now answers getAllSite with Site::getSupportedSitesForUser, so a site admin sees only their sites.
+        return getSitesForUsers();
     }
 
     // ── Clone site view ───────────────────────────────────────────────────────────

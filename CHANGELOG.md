@@ -70,6 +70,10 @@ yet, so these changes will ship in the first Maven Central release.
   `read,download`).
 
 ### Database
+- **Seed matches PHP's.** Removed test leftovers from the seed: country 245 "ZY" (Testland) and its name, zone 9
+  "Asia-East", and the site's link to country 244. Germany (country 1) needs a zip code and shows the tax label,
+  categories start with a read count of 0, and the Sites admin menu entry has position 9, as in PHP. Only a new
+  install is affected.
 - **SQLite is supported**, for a demo, local work or a small site with no database server. Set
   `SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`; `cms:install`, the web installer, `cms:language-install`, the
   admin and the background jobs work as on MySQL. The driver ships in `hashtagcms-core`, the schema is in the new
@@ -80,6 +84,20 @@ yet, so these changes will ship in the first Maven Central release.
 - Checked on MariaDB 11.4: a fresh install, the site, languages and the admin work as on MySQL.
 
 ### Security
+- **Cache API: a bearer token and an admin role.** `/api/cache/**` accepted any signed-in admin session cookie and
+  any Staff user. It now needs a Sanctum-style bearer token (401 "Unauthenticated." without one) for a Staff user with
+  the admin, super-admin or super-duper-admin role (else 403 "Forbidden. Admin access required."), as in PHP. A valid
+  bearer token now always decides who the API caller is, even when the request also carries a session.
+  New `ApiBearerAuthentication`. A missing site answers `{"message":"Valid site context is required","status":400}`.
+- **`?cacheDown=true` is for staff.** Anyone could add `?cacheDown=true` to a page URL to skip the cache and refresh
+  it, and so load the database or the API at will. It now works only for a signed-in staff user, and PHP's
+  `?clear_cache` / `?clearCache` do the same. PHP 3.1.3 limits `?clear_cache` the same way.
+- **Site admins stay on their own sites.** The site settings screen and its calls (`site/settings`,
+  `saveSettings`, `removeSettings`, `copySettings`, `getBySite`) and the category `insertCategory` and
+  `deleteCategory` calls now refuse a site the user has no access to (403 "You do not have access to this site.");
+  `site/getAllSite` lists only the user's sites. A super-admin still has every site. PHP 3.1.3 makes the same change.
+- **Rate limits as in PHP.** `htcms.security.rate-limit.password-reset` is now `5,1` (was `3,1`) and
+  `htcms.security.rate-limit.cache` is `60,1` (was `30,1`), PHP's `throttle_password` and `throttle_admin`.
 - **Admin permissions follow PHP's policy:** every admin check goes through `PermissionService` in PHP's order
   (`Viewer::checkPolicy` and `BaseCmsPolicy`). Delete now needs the `delete` right and publish the `publish` right.
   Both used to check `edit`, so an Approver (read, approve, publish) couldn't publish. Read needs the `read` right.
@@ -253,6 +271,9 @@ yet, so these changes will ship in the first Maven Central release.
   `htcms_get_header_menu_html`, with child dropdowns and items past the limit under "More".
 
 ### Admin
+- **Removing a category from a site did nothing.** The admin kit sends only the category (and platform) to
+  `category/deleteCategory`, without `site_id`, so nothing was deleted. The category's own site is now used, and a
+  call without a category answers 422.
 - **Author form like PHP's:** the author types come from the `users.user_type` column (enum or CHECK constraint)
   instead of a fixed Staff/Visitor list, roles and sites show only for Staff, and ticking roles shows what they
   grant (a super-admin role needs no sites). Saving a Visitor leaves their roles and sites as they are, as in PHP.

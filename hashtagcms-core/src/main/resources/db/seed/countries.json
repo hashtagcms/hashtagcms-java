@@ -6,9 +6,9 @@
   "call_prefix" : 49,
   "contains_states" : 0,
   "need_identification_number" : 0,
-  "need_zip_code" : 0,
+  "need_zip_code" : 1,
   "zip_code_format" : "NNNNN",
-  "display_tax_label" : 0,
+  "display_tax_label" : 1,
   "created_at" : "2026-09-05 10:17:25",
   "updated_at" : "2026-09-07 20:13:05",
   "deleted_at" : null
@@ -3414,18 +3414,4 @@
   "created_at" : "2026-09-05 10:17:25",
   "updated_at" : "2026-09-05 10:17:25",
   "deleted_at" : null
-}, {
-  "id" : 245,
-  "zone_id" : 1,
-  "currency_id" : 1,
-  "iso_code" : "ZY",
-  "call_prefix" : null,
-  "contains_states" : 0,
-  "need_identification_number" : 0,
-  "need_zip_code" : 0,
-  "zip_code_format" : null,
-  "display_tax_label" : 0,
-  "created_at" : "2026-09-06 09:39:41",
-  "updated_at" : "2026-09-06 09:40:00",
-  "deleted_at" : "2026-09-06 09:40:00"
 } ]

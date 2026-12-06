@@ -36,14 +36,20 @@ class CacheControllerTest {
     }
 
     private void authenticate() {
-        authenticateAs(UserType.Staff);
+        authenticateAs(UserType.Staff, "admin");
     }
 
-    private void authenticateAs(UserType userType) {
-        User user = User.builder().name("Test").email("test@example.com").userType(userType).build();
+    private static User user(UserType userType, String role) {
+        org.hashtagcms.core.model.Role r = new org.hashtagcms.core.model.Role();
+        r.setName(role);
+        return User.builder().name("Test").email("test@example.com").userType(userType)
+                .roles(role == null ? List.of() : List.of(r)).build();
+    }
+
+    /** Signed in with an API bearer token, as BearerTokenAuthenticationFilter does it. */
+    private void authenticateAs(UserType userType, String role) {
         SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(new CustomUserDetails(user), "x",
-                        AuthorityUtils.createAuthorityList("ROLE_USER")));
+                new org.hashtagcms.api.security.ApiBearerAuthentication(new CustomUserDetails(user(userType, role))));
     }
 
     @Test
@@ -53,10 +59,31 @@ class CacheControllerTest {
     }
 
     @Test
+    void sessionCookieIsNotEnough() {
+        // An admin signed in with a session (form login): API requests carry no CSRF token, so the cookie alone
+        // would let another site clear the cache. PHP's private API takes bearer tokens only.
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new CustomUserDetails(user(UserType.Staff, "super-admin")), "x",
+                        AuthorityUtils.createAuthorityList("ROLE_USER")));
+        CacheManager cm = mock(CacheManager.class);
+        assertThat(controller(cm).clearAll().getStatusCode().value()).isEqualTo(401);
+        verify(cm, never()).getCacheNames();
+    }
+
+    @Test
     void nonStaffIs403() {
-        authenticateAs(UserType.Visitor);
+        authenticateAs(UserType.Visitor, null);
         ResponseEntity<?> r = controller(mock(CacheManager.class)).index("*");
         assertThat(r.getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    void staffWithoutAnAdminRoleIs403() {
+        // PHP EnsureAdminApiAccess: isAdmin(), so an editor (Staff) is refused.
+        authenticateAs(UserType.Staff, "editor");
+        assertThat(controller(mock(CacheManager.class)).index("*").getStatusCode().value()).isEqualTo(403);
+        authenticateAs(UserType.Staff, "super-admin");
+        assertThat(controller(mock(CacheManager.class)).index("*").getStatusCode().value()).isEqualTo(200);
     }
 
     @Test

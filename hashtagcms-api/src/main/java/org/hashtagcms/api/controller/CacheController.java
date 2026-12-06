@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.hashtagcms.api.security.ApiBearerAuthentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -30,10 +30,10 @@ import java.util.Map;
  * the Redis keyspace when available, while clearing falls back to the portable Spring
  * {@link CacheManager} so it still works under any cache provider.
  *
- * <p>PHP guards these behind {@code auth:sanctum} on the {@code /private} group. The
- * Java security chain only protects {@code /admin/**}, so these endpoints self-guard:
- * a Staff principal is required ({@code 401} unauthenticated, {@code 403} authenticated
- * but not Staff — e.g. a frontend Visitor account).</p>
+ * <p>PHP guards these behind {@code auth:sanctum} and {@code EnsureAdminApiAccess} on the {@code /private}
+ * group. The Java security chain only protects {@code /admin/**}, so these endpoints self-guard: an API bearer
+ * token of an admin is required ({@code 401} without a token, a session cookie included; {@code 403} for a user
+ * who is not an admin).</p>
  *
  * <p>Like PHP ({@code Route::match(['get','post'], ...)}), every endpoint accepts GET and POST.</p>
  *
@@ -151,7 +151,7 @@ public class CacheController {
     /** PHP: a site-scoped clear without a site is refused (400), never widened to every site. */
     private static ResponseEntity<?> siteRequired() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("success", false, "message", "Pass a valid site to clear (?site= or the x-site header: letters, digits, . _ -).", "status", 400));
+                .body(Map.of("message", "Valid site context is required", "status", 400));
     }
 
     /**
@@ -248,24 +248,30 @@ public class CacheController {
     }
 
     /**
-     * Require a Staff principal (the admin-equivalent role — see {@link UserType}); return
-     * 401/403 otherwise. Previously this only checked "authenticated, non-anonymous", so any
-     * logged-in frontend Visitor account could list, flush, or clear the cache.
+     * PHP: {@code auth:sanctum} in the stateless {@code api} group plus {@code EnsureAdminApiAccess}. The caller must
+     * send an API bearer token ({@link ApiBearerAuthentication}): a session cookie is not enough, since API requests
+     * carry no CSRF token and a cookie rides along on a forged cross-site request. The token's user must be Staff
+     * with the admin, super-admin or super-duper-admin role. 401 without a token, 403 for anyone else.
      */
     private ResponseEntity<?> requireAuth() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        boolean authenticated = auth != null && auth.isAuthenticated()
-                && !(auth instanceof AnonymousAuthenticationToken);
-        if (!authenticated) {
+        if (!(auth instanceof ApiBearerAuthentication) || !auth.isAuthenticated()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Unauthenticated", "status", 401));
+                    .body(Map.of("message", "Unauthenticated.", "status", 401));
         }
-        if (!(auth.getPrincipal() instanceof CustomUserDetails cud)
-                || cud.getUser() == null
-                || cud.getUser().getUserType() != UserType.Staff) {
+        if (!(auth.getPrincipal() instanceof CustomUserDetails cud) || !isAdmin(cud.getUser())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "Staff access required", "status", 403));
+                    .body(Map.of("message", "Forbidden. Admin access required.", "status", 403));
         }
         return null;
+    }
+
+    /** PHP {@code RoleManager::isAdmin()} for a non-Visitor: the admin, super-admin or super-duper-admin role. */
+    static boolean isAdmin(org.hashtagcms.core.model.User user) {
+        if (user == null || user.getUserType() != UserType.Staff || user.getRoles() == null) {
+            return false;
+        }
+        return user.getRoles().stream().anyMatch(r -> r != null && r.getName() != null
+                && java.util.Set.of("admin", "super-admin", "super-duper-admin").contains(r.getName().toLowerCase(java.util.Locale.ROOT)));
     }
 }
