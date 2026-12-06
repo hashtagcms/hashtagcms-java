@@ -36,7 +36,7 @@ public class DeleteOperations<T, ID> {
 
     @Transactional
     public ResponseEntity<?> delete(ListingInfo<T> info, ID id, Long userId) {
-        if (userId != null && !permissionService.canWrite(userId, info.moduleName())) {
+        if (userId != null && !permissionService.can(userId, info.moduleName(), "delete")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("id", id, "success", false, "message", "Access Denied"));
         }
 
@@ -57,6 +57,10 @@ public class DeleteOperations<T, ID> {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("id", id, "success", false, "message", "No entry with id: " + id));
         }
         if (siteAccessGuard != null && !siteAccessGuard.canAccessRecord(entity)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("id", id, "success", false, "message", "Access Denied"));
+        }
+        // PHP checkPolicy('delete', $source): the policy sees the record too (ownership, module policies).
+        if (userId != null && !permissionService.can(userId, info.moduleName(), "delete", entity)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("id", id, "success", false, "message", "Access Denied"));
         }
 

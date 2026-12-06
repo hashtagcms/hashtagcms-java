@@ -83,7 +83,7 @@ class DeleteOperationsTest {
 
     @Test
     void testDeletePermissionDenied() {
-        when(permissionService.canWrite(100L, "currency")).thenReturn(false);
+        when(permissionService.can(100L, "currency", "delete")).thenReturn(false);
 
         ResponseEntity<?> response = deleteOperations.delete(currencyListingInfo, 1L, 100L);
 
@@ -105,7 +105,9 @@ class DeleteOperationsTest {
                 Currency.class, List.of(), List.of(), List.of(), List.of(), Map.of(),
                 "/admin/currency", 2L, List.of(), List.of(), "currency", dataSource);
 
-        when(permissionService.canWrite(100L, "currency")).thenReturn(true);
+        when(permissionService.can(100L, "currency", "delete")).thenReturn(true);
+
+        lenient().when(permissionService.can(eq(100L), eq("currency"), eq("delete"), any())).thenReturn(true);
 
         ResponseEntity<?> response = deleteOperations.delete(infoWithMin, 1L, 100L);
 
@@ -117,7 +119,8 @@ class DeleteOperationsTest {
 
     @Test
     void testDeleteEntityNotFound() {
-        when(permissionService.canWrite(100L, "currency")).thenReturn(true);
+        when(permissionService.can(100L, "currency", "delete")).thenReturn(true);
+        lenient().when(permissionService.can(eq(100L), eq("currency"), eq("delete"), any())).thenReturn(true);
         when(em.find(Currency.class, 999L)).thenReturn(null);
 
         ResponseEntity<?> response = deleteOperations.delete(currencyListingInfo, 999L, 100L);
@@ -131,7 +134,9 @@ class DeleteOperationsTest {
         Currency currency = Currency.builder().id(10L).name("Yen").isoCode("JPY").build();
         assertFalse(currency.enableSoftDelete(), "Currency has soft-delete disabled");
 
-        when(permissionService.canWrite(100L, "currency")).thenReturn(true);
+        when(permissionService.can(100L, "currency", "delete")).thenReturn(true);
+
+        lenient().when(permissionService.can(eq(100L), eq("currency"), eq("delete"), any())).thenReturn(true);
         when(em.find(Currency.class, 10L)).thenReturn(currency);
 
         ResponseEntity<?> response = deleteOperations.delete(currencyListingInfo, 10L, 100L);
@@ -150,7 +155,9 @@ class DeleteOperationsTest {
 
         ListingInfo<SoftDeletableTestEntity> softDeleteInfo = createListingInfo(SoftDeletableTestEntity.class, "testModule", 0L);
 
-        when(permissionService.canWrite(100L, "testModule")).thenReturn(true);
+        when(permissionService.can(100L, "testModule", "delete")).thenReturn(true);
+
+        lenient().when(permissionService.can(eq(100L), eq("testModule"), eq("delete"), any())).thenReturn(true);
         when(em.find(SoftDeletableTestEntity.class, 20L)).thenReturn(entity);
 
         ResponseEntity<?> response = softDeleteOperations.delete(softDeleteInfo, 20L, 100L);

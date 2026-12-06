@@ -44,7 +44,12 @@ public abstract class BaseController<T, ID> {
     // Listing configuration (set by subclasses in configure())
     @Setter private List<Object> dataFields = new ArrayList<>();
     @Setter private List<String> dataWith   = new ArrayList<>();
-    @Setter private List<String> actionFields = new ArrayList<>();
+    private List<String> actionFields = new ArrayList<>();
+    /**
+     * Whether the module declared its action fields (PHP: the {@code $actionFields} property exists).
+     * An undeclared list offers every action; a declared empty list offers none.
+     */
+    private boolean actionFieldsDeclared = false;
     @Setter private List<Map<String, Object>> moreActions = new ArrayList<>();
     @Setter private List<Map<String, Object>> moreActionBarItems = new ArrayList<>();
     @Setter private List<DataWhere> dataWhere = new ArrayList<>();
@@ -74,7 +79,11 @@ public abstract class BaseController<T, ID> {
     protected void dataFields(Object... fields) { this.dataFields = new ArrayList<>(List.of(fields)); }
     protected void dataFields(List<?> fields) { this.dataFields = new ArrayList<>(fields); }
     protected void dataWith(String... withs) { this.dataWith = List.of(withs); }
-    protected void actionFields(String... actions) { this.actionFields = List.of(actions); }
+    protected void actionFields(String... actions) { setActionFields(List.of(actions)); }
+    public void setActionFields(List<String> actions) {
+        this.actionFields = actions == null ? new ArrayList<>() : actions;
+        this.actionFieldsDeclared = actions != null;
+    }
     protected void minResults(long min) { this.minResults = min; }
     protected void dataWhere(DataWhere... wheres) { this.dataWhere = List.of(wheres); }
     protected void moreActions(List<Map<String, Object>> actions) { this.moreActions = actions; }
@@ -422,20 +431,21 @@ public abstract class BaseController<T, ID> {
      * Whether this module offers {@code action} at all (PHP {@code HasCrudOperations::moduleAllows}),
      * checked before any permission: a module that does not list {@code delete} in its action
      * fields can't be deleted from by URL. {@code publish} is offered when the listing shows
-     * {@code publish_status} or the module lists {@code publish}; a module with no action
-     * fields (and no listing) offers both, as in PHP.
+     * {@code publish_status} or the module lists {@code publish}. A module that never declared
+     * its action fields offers every action (publish only when it has no listing either); one that
+     * declared an empty list, such as the read-only CMS log, offers none, as in PHP.
      */
     protected boolean moduleAllows(String action) {
         if ("publish".equals(action)) {
             if (dataFields != null && dataFields.stream().anyMatch(f -> String.valueOf(f).contains("publish_status"))) {
                 return true;
             }
-            if (actionFields == null || actionFields.isEmpty()) {
+            if (!actionFieldsDeclared) {
                 return dataFields == null || dataFields.isEmpty();
             }
             return actionFields.contains("publish");
         }
-        if (actionFields == null || actionFields.isEmpty()) {
+        if (!actionFieldsDeclared) {
             return true;
         }
         return actionFields.contains(action);

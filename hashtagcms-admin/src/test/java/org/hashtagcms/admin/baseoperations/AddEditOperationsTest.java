@@ -22,6 +22,8 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class AddEditOperationsTest {
@@ -117,7 +119,7 @@ class AddEditOperationsTest {
 
     @Test
     void testPublishPermissionDenied() {
-        when(permissionService.canWrite(100L, "currency")).thenReturn(false);
+        when(permissionService.can(100L, "currency", "publish")).thenReturn(false);
 
         @SuppressWarnings("unchecked")
         ListingInfo<Object> info = (ListingInfo<Object>) (ListingInfo<?>) currencyListingInfo;
@@ -129,7 +131,8 @@ class AddEditOperationsTest {
 
     @Test
     void testPublishEntityNotFound() {
-        when(permissionService.canWrite(100L, "currency")).thenReturn(true);
+        when(permissionService.can(100L, "currency", "publish")).thenReturn(true);
+        lenient().when(permissionService.can(eq(100L), eq("currency"), eq("publish"), any())).thenReturn(true);
         when(em.find(Currency.class, 999L)).thenReturn(null);
 
         @SuppressWarnings("unchecked")
@@ -146,7 +149,8 @@ class AddEditOperationsTest {
         category.setPublishStatus((byte) 0);
 
         ListingInfo<Category> categoryInfo = createListingInfo(Category.class, "category");
-        when(permissionService.canWrite(100L, "category")).thenReturn(true);
+        when(permissionService.can(100L, "category", "publish")).thenReturn(true);
+        lenient().when(permissionService.can(eq(100L), eq("category"), eq("publish"), any())).thenReturn(true);
         when(em.find(Category.class, 10L)).thenReturn(category);
         @SuppressWarnings("unchecked")
         ListingInfo<Object> objInfo = (ListingInfo<Object>) (ListingInfo<?>) categoryInfo;
@@ -162,7 +166,8 @@ class AddEditOperationsTest {
     @Test
     void testPublishGracefulWhenNoPublishStatusField() {
         Currency currency = Currency.builder().id(10L).name("US Dollar").isoCode("USD").build();
-        when(permissionService.canWrite(100L, "currency")).thenReturn(true);
+        when(permissionService.can(100L, "currency", "publish")).thenReturn(true);
+        lenient().when(permissionService.can(eq(100L), eq("currency"), eq("publish"), any())).thenReturn(true);
         when(em.find(Currency.class, 10L)).thenReturn(currency);
         @SuppressWarnings("unchecked")
         ListingInfo<Object> objInfo = (ListingInfo<Object>) (ListingInfo<?>) currencyListingInfo;

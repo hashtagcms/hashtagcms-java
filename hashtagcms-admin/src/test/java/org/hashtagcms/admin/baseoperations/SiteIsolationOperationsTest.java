@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.eq;
 
 /** Record-level actions refuse records of sites the admin does not manage. */
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +49,8 @@ class SiteIsolationOperationsTest {
 
     @Test
     void deleteIsForbiddenForAnotherSitesRecord() {
-        when(permissionService.canWrite(1L, "page")).thenReturn(true);
+        when(permissionService.can(1L, "page", "delete")).thenReturn(true);
+        lenient().when(permissionService.can(eq(1L), eq("page"), eq("delete"), any())).thenReturn(true);
         Page p = pageOnOtherSite();
 
         assertThat(deleteOperations.delete(info, 5L, 1L).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
@@ -58,7 +60,8 @@ class SiteIsolationOperationsTest {
 
     @Test
     void publishIsForbiddenForAnotherSitesRecord() {
-        when(permissionService.canWrite(1L, "page")).thenReturn(true);
+        when(permissionService.can(1L, "page", "publish")).thenReturn(true);
+        lenient().when(permissionService.can(eq(1L), eq("page"), eq("publish"), any())).thenReturn(true);
         pageOnOtherSite();
 
         assertThat(addEditOperations.publish(info, 5L, Optional.empty(), 1L, 1L).getStatusCode())

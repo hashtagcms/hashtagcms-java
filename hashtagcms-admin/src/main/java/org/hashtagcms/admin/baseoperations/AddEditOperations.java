@@ -110,7 +110,7 @@ public class AddEditOperations<T, ID> {
      */
     public ResponseEntity<Object> publish(ListingInfo<T> info, ID id, Optional<Byte> status,
                                           Long page, Long userId) {
-        if (userId != null && !permissionService.canWrite(userId, info.moduleName())) {
+        if (userId != null && !permissionService.can(userId, info.moduleName(), "publish")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Access Denied"));
         }
@@ -120,7 +120,8 @@ public class AddEditOperations<T, ID> {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "Entity not found with id: " + id));
         }
-        if (!canAccess(entity)) {
+        if (!canAccess(entity)
+                || (userId != null && !permissionService.can(userId, info.moduleName(), "publish", entity))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Access Denied"));
         }

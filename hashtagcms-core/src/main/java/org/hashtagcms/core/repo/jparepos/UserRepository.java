@@ -38,4 +38,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("SELECT r.id FROM User u JOIN u.roles r WHERE u.id = :userId")
     List<Long> findRoleIdsByUserId(@Param("userId") Long userId);
 
+    @Query("SELECT r.name FROM User u JOIN u.roles r WHERE u.id = :userId")
+    List<String> findRoleNamesByUserId(@Param("userId") Long userId);
+
 }

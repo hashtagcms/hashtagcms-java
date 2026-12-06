@@ -75,6 +75,17 @@ yet, so these changes will ship in the first Maven Central release.
 - Checked on MariaDB 11.4: a fresh install, the site, languages and the admin work as on MySQL.
 
 ### Security
+- **Admin permissions follow PHP's policy:** every admin check goes through `PermissionService` in PHP's order
+  (`Viewer::checkPolicy` and `BaseCmsPolicy`). Delete now needs the `delete` right and publish the `publish` right.
+  Both used to check `edit`, so an Approver (read, approve, publish) couldn't publish. Read needs the `read` right.
+  A read-only grant allows read only. Admins are found by role name (`super-admin`, `super-duper-admin`, `admin`)
+  as well as role id 1 or 2. Delete and publish ask the policy again with the record loaded, so contributor
+  ownership and module policies see it. The PHP edition works the same way (3.1.3).
+- **Module policies:** new `ModulePolicy` interface. A Spring bean for a module (`module()` is its controller name)
+  decides that module's checks instead of the standard rules, and `check.standard()` gives the standard answer.
+  It is the Java form of PHP's `CustomModulePolicy.php.example`. Admins pass before it is asked.
+- **CMS log can't be deleted from:** a module that declares no actions (`actionFields()` with nothing, like the CMS
+  log) now offers none, as in PHP. An empty list used to offer every action, so log rows could be deleted by URL.
 - **Internal key:** the API believes `X-Forwarded-For` only from a caller with `htcms.api.internal-key`, so rate limits
   count the visitors of a frontend in `api` mode instead of the frontend server, and a forged header from anyone
   else is ignored. The key is compared in constant time.
