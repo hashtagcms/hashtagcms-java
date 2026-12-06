@@ -12,6 +12,9 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **The install code is gone.** Remove `HTCMS_INSTALLER_CODE` / `htcms.installer.code` if you set them; the browser
+  that opens `/install` first now owns the install (see Security). If several instances share one database, set
+  `htcms.installer.claim-file` to a path they share.
 - **The API answers with PHP's JSON names.** load-data: `metaData` is now `meta`, and `html.body.bodyContent` and
   `bodyFooter` are `content` and `footer`. site-configs: `lang` is `langs`, `platformData` `platforms`, `zone`
   `zones`, and the one `currency` is a `currencies` list. A client that reads the JSON itself changes those names;
@@ -109,7 +112,18 @@ yet, so these changes will ship in the first Maven Central release.
 - **Rate limits** now also cover subscribe and configure (newsletter limit), profile updates (new `profile` limit,
   5 per minute, as in PHP), and cache actions on POST and on the `/v1` routes.
 - **Bearer tokens** use the configured API prefix instead of assuming `/api`.
-- **Installer code** is written through a logger that log shipping always skips.
+- **Web installer: the first browser owns it.** The install code is gone (`htcms.installer.code` and
+  `HTCMS_INSTALLER_CODE` are no longer read, and the log no longer prints a code). The browser that opens `/install`
+  first gets a claim cookie (`htcms_install_claim`, HttpOnly, SameSite Strict; only its hash is kept, in a file in the
+  temp folder or `htcms.installer.claim-file`), and every installer step needs it. Anyone who opens `/install` later
+  sees "Installation in progress" (423) and gets 403 on the steps, even if they would fill in the form first. A claim
+  idle for `htcms.installer.claim-minutes` (30) lapses; the new `./htcms cms:install-unlock` frees it at once; a
+  finished install releases it. Same as PHP 3.1.3.
+- **Password reset no longer reveals who has an account.** The "forgot password" form always answers "If that e-mail
+  address is registered, we have e-mailed a password reset link.", and the reset form answers an unknown e-mail like
+  a bad token. The API's `password/forgot` gives a stranger the same 200 for a registered and an unknown e-mail, and
+  `password/reset` says `INVALID_TOKEN` for both; only a caller with the internal key is told `INVALID_USER` (422).
+  Same as PHP 3.1.3.
 - **CSV download** leaves out hidden fields such as password hashes, and makes cells that a spreadsheet would read as
   formulas safe.
 - **`sanitize()`** matches PHP: it removes script blocks and keeps normal text.
@@ -300,8 +314,9 @@ yet, so these changes will ship in the first Maven Central release.
   without e-mail addresses, and `POST /public/common/v1/comment` saves one. The user comes from the bearer token, or
   from `user_id` when the caller has the internal key. Same as PHP.
 - **Password reset:** `POST /public/user/v1/password/forgot` and `/password/reset`. A caller with the internal key gets
-  the token back and sends the mail itself; anyone else gets the link mailed. 422 for an unknown e-mail or a refused
-  reset, with `status` (`INVALID_USER`, `INVALID_TOKEN`, `EXPIRED`). Same as PHP.
+  the token back and sends the mail itself; anyone else gets the link mailed. A refused reset is 422 with `status`
+  (`INVALID_TOKEN`, `EXPIRED`); only the internal-key caller is told about an unknown e-mail (`INVALID_USER`), see
+  Security. Same as PHP.
 - **Blog story:** `GET /public/sites/v1/blog/story` (`category`, default `blog`, and `link_rewrite`) returns one post
   with the same keys as `blog/latests`, or 404. Same as PHP.
 - **Site config items have PHP's fields:** in `sites/site-configs`, `lang`, `currency`, `zone` and `countries` are plain

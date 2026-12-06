@@ -129,14 +129,13 @@ have rows. See [`cms:install`](docs/02-console-commands.md#cmsinstall).
 Or use the web installer, as in the PHP edition: start the app (step 7) on the empty
 database and open `http://localhost:8082/hashtag-cms/install`.
 
-1. Enter the **install code**. While the site is not installed, the app writes it to the
-   server log at startup, in a line like
-   `HashtagCMS is not installed yet. Open /install in your browser and enter this install code: ABCD-EFGH-JKLM`.
-   This stops anyone else who can reach the server from finishing the install and taking
-   the admin account. Each start makes a new code; set `HTCMS_INSTALLER_CODE` to choose
-   it yourself (for example when several instances share one database).
-2. The wizard creates the tables and loads the CMS data.
-3. Enter the site title, name, domain and context, then your admin name, email and password.
+1. The wizard creates the tables and loads the CMS data.
+2. Enter the site title, name, domain and context, then your admin name, email and password.
+
+The browser that opens `/install` first owns the install until it finishes. Anyone who
+opens it later, even if they would fill in the form faster, sees "installation in
+progress" and cannot create the admin. If you lose that browser, wait 30 minutes
+(`HTCMS_INSTALLER_CLAIM_MINUTES`) or run `./htcms cms:install-unlock`.
 
 Once an admin exists the installer turns itself off: `/install` redirects to the site and
 its actions return 403. To remove the web installer altogether (for example on production

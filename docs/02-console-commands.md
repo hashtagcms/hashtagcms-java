@@ -77,6 +77,19 @@ Install HashtagCMS: create the schema and seed data.
 
 ---
 
+#### cms:install-unlock
+
+Frees the web installer. The browser that opens `/install` first owns it until the
+install finishes; if that browser is gone, run this so the next one to open `/install`
+gets it. An unused claim also lapses by itself after `htcms.installer.claim-minutes`
+(30 by default).
+
+```bash
+./htcms cms:install-unlock
+```
+
+---
+
 #### cms:version
 
 Display the current HashtagCMS version.

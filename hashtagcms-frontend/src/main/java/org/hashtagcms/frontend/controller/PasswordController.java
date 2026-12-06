@@ -33,6 +33,13 @@ public class PasswordController {
     private final org.springframework.security.web.context.SecurityContextRepository securityContextRepository =
             new org.springframework.security.web.context.HttpSessionSecurityContextRepository();
 
+    /**
+     * The answer to a reset request, whether or not an account uses the e-mail (PHP's
+     * {@code PasswordController::RESET_LINK_MAYBE_SENT}).
+     */
+    public static final String RESET_LINK_MAYBE_SENT =
+            "If that e-mail address is registered, we have e-mailed a password reset link.";
+
     /** PHP: {@code password.request} — the forgot-password form. */
     @GetMapping("/password/reset")
     public String showRequestForm(Model model, HttpServletRequest request) {
@@ -51,15 +58,13 @@ public class PasswordController {
             ra.addFlashAttribute("error", "Please enter a valid e-mail address.");
             return backToRequest;
         }
-        // Laravel reveals whether the user exists; mirror that here. No token means no account uses the e-mail.
+        // No token means no account uses the e-mail. The answer is the same either way, so the form does not tell a
+        // stranger which e-mails are registered (as in PHP).
         String token = passwordResetService.createToken(email);
-        if (token == null) {
-            ra.addFlashAttribute("error", "We can't find a user with that e-mail address.");
-            ra.addFlashAttribute("email", email);
-            return backToRequest;
+        if (token != null) {
+            passwordResetService.sendResetLink(email, token, baseUrl(request));
         }
-        passwordResetService.sendResetLink(email, token, baseUrl(request));
-        ra.addFlashAttribute("status", "We have e-mailed your password reset link!");
+        ra.addFlashAttribute("status", RESET_LINK_MAYBE_SENT);
         return backToRequest;
     }
 
@@ -112,9 +117,7 @@ public class PasswordController {
             case EXPIRED:
                 ra.addFlashAttribute("error", "This password reset link has expired. Please request a new one.");
                 return "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
-            case INVALID_USER:
-                ra.addFlashAttribute("error", "We can't find a user with that e-mail address.");
-                return "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
+            case INVALID_USER: // answered like a bad token, so the form does not reveal registered e-mails
             case INVALID_TOKEN:
             default:
                 ra.addFlashAttribute("error", "This password reset token is invalid.");

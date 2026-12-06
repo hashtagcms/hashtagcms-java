@@ -68,9 +68,9 @@ SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
 
 **Or use the web installer** (as in the PHP edition): skip the command, start the app
 (step 4) against the empty database and open `http://localhost:8082/hashtag-cms/install`.
-It first asks for the one-time **install code** that the app writes to the server log at
-startup while the site is not installed (`HTCMS_INSTALLER_CODE` sets a fixed one). Then it
-creates the tables, loads the CMS data, and asks for the site title, name, domain and
+The browser that opens it first owns the install; anyone who opens it later sees
+"installation in progress" (free it with `./htcms cms:install-unlock`, or wait 30 idle
+minutes). It creates the tables, loads the CMS data, and asks for the site title, name, domain and
 context and for the admin's name, email and password. It turns itself off once an admin
 exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the site context there, set `htcms.frontend.site` in
 `config/hashtagcms.properties` (or `HTCMS_FRONTEND_SITE`) to the same value and restart.

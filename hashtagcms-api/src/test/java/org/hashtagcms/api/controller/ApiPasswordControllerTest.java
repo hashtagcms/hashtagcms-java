@@ -48,7 +48,23 @@ class ApiPasswordControllerTest {
     }
 
     @Test
-    void noAccountOrABadEmailIs422() {
+    void aStrangerGetsTheSameAnswerForARegisteredAndAnUnknownEmail() {
+        when(users.createPasswordResetToken("u@test.com")).thenReturn(Optional.of("tok"));
+        when(users.createPasswordResetToken("nobody@test.com")).thenReturn(Optional.empty());
+        when(mailer.send("u@test.com", "tok", null)).thenReturn(true);
+        ResponseEntity<?> known = controller.forgot(Map.of("email", "u@test.com"), new MockHttpServletRequest());
+        ResponseEntity<?> unknown = controller.forgot(Map.of("email", "nobody@test.com"), new MockHttpServletRequest());
+        assertThat(unknown.getStatusCode().value()).isEqualTo(200);
+        assertThat(body(unknown)).isEqualTo(body(known)).containsEntry("message", ApiPasswordController.MAYBE_SENT);
+
+        when(users.resetPassword("nobody@test.com", "t", "secret1")).thenReturn(UserGateway.PasswordResetResult.INVALID_USER);
+        Map<String, Object> reset = Map.of("email", "nobody@test.com", "token", "t", "password", "secret1", "password_confirmation", "secret1");
+        assertThat(body(controller.reset(reset, new MockHttpServletRequest()))).containsEntry("status", "INVALID_TOKEN");
+        assertThat(body(controller.reset(reset, trusted()))).containsEntry("status", "INVALID_USER");
+    }
+
+    @Test
+    void aTrustedFrontendIsToldAboutNoAccountAndABadEmailIs422() {
         when(users.createPasswordResetToken(any())).thenReturn(Optional.empty());
         assertThat(controller.forgot(Map.of("email", "nobody@test.com"), trusted()).getStatusCode().value()).isEqualTo(422);
         assertThat(controller.forgot(Map.of("email", "not-an-email"), trusted()).getStatusCode().value()).isEqualTo(422);

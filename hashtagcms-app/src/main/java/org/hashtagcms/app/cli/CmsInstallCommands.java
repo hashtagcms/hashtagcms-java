@@ -9,6 +9,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.hashtagcms.app.install.AdminAccountProvisioner;
+import org.hashtagcms.app.install.InstallClaim;
 import org.hashtagcms.app.install.LanguageInstaller;
 import org.hashtagcms.app.install.SeedLoader;
 import org.springframework.shell.core.command.annotation.Argument;
@@ -120,6 +121,27 @@ public class CmsInstallCommands {
         installLanguages(out, langs);
         out.append("Install complete.");
         return out.toString();
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${spring.datasource.url:}")
+    private String datasourceUrl = "";
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.installer.claim-file:}")
+    private String claimFile = "";
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.installer.claim-minutes:30}")
+    private long claimMinutes = 30;
+
+    /**
+     * {@code cms:install-unlock}: frees the web installer when the browser that opened it first is gone, so the
+     * next one to open {@code /install} gets it (PHP: {@code cms:install-unlock}).
+     */
+    @Command(name = "cms:install-unlock", description = "[#CMS]: Free the web installer held by another browser", group = "HashtagCMS")
+    public String installUnlock() {
+        InstallClaim claim = InstallClaim.forDatabase(datasourceUrl, claimFile, claimMinutes);
+        return claim.release()
+                ? "Installer unlocked. The next browser to open /install gets it."
+                : "The installer was not locked.";
     }
 
     /** Email used for the first admin when {@code cms:install} is run without {@code --admin-email}. */

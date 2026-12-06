@@ -3,6 +3,7 @@ package org.hashtagcms.app.web;
 import jakarta.servlet.http.HttpServletRequest;
 import org.flywaydb.core.Flyway;
 import org.hashtagcms.app.install.AdminAccountProvisioner;
+import org.hashtagcms.app.install.InstallClaim;
 import org.hashtagcms.app.install.SeedLoader;
 import org.hashtagcms.core.db.CmsMigrations;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
@@ -27,8 +28,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -46,13 +45,11 @@ import java.util.regex.Pattern;
  * redirects to the site. It is reachable before login ({@code /install/**} is outside
  * {@code /admin/**}).</p>
  *
- * <p><b>Install code.</b> Until an admin exists anyone who can reach the server could finish
- * the install, so every action needs a one-time install code, sent as the
- * {@code X-Install-Code} header or the {@code install_code} parameter. The code is written
- * to the server log at startup (and when the wizard is opened) while the site is not
- * installed. Set {@code htcms.installer.code} ({@code HTCMS_INSTALLER_CODE}) to choose it,
- * for example when several instances share one database; otherwise each start makes a new
- * random one.</p>
+ * <p><b>First browser owns it.</b> The browser that opens {@code /install} first gets a claim
+ * cookie, and every installer step needs it ({@link InstallClaim}), so someone who opens the
+ * page later cannot finish first; they see that an install is in progress. A claim left idle
+ * for {@code htcms.installer.claim-minutes} lapses; {@code ./htcms cms:install-unlock} frees
+ * it at once. As in PHP.</p>
  *
  * <p><b>Switch.</b> {@code htcms.installer.enabled=false} ({@code HTCMS_INSTALLER_ENABLED})
  * removes the installer entirely; install with {@code ./htcms cms:install} instead.</p>
@@ -65,11 +62,7 @@ import java.util.regex.Pattern;
 @ConditionalOnProperty(name = "htcms.installer.enabled", havingValue = "true", matchIfMissing = true)
 public class InstallController {
 
-    /** Writes the install code to the local log only: never shipped to Graylog/Last9. */
-    private static final org.slf4j.Logger codeLog = org.slf4j.LoggerFactory.getLogger(
-            org.hashtagcms.core.logging.LogShipper.LOCAL_ONLY_LOGGER + ".installer");
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    static final String CODE_HEADER = "X-Install-Code";
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InstallController.class);
 
     static final int MIN_ADMIN_PASSWORD_LENGTH = 8;
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
@@ -89,59 +82,51 @@ public class InstallController {
     @Autowired(required = false)
     private CacheManager cacheManager;
 
-    /** The one-time code every installer action needs. */
-    private String installCode = generateCode();
+    @Value("${spring.datasource.url:}")
+    private String datasourceUrl = "";
 
-    /** A fixed install code from {@code htcms.installer.code}; blank keeps the random one. */
-    @Value("${htcms.installer.code:}")
-    void setConfiguredCode(String code) {
-        if (code != null && !code.isBlank()) {
-            this.installCode = code.trim();
+    @Value("${htcms.installer.claim-file:}")
+    private String claimFile = "";
+
+    @Value("${htcms.installer.claim-minutes:30}")
+    private long claimMinutes = 30;
+
+    private volatile InstallClaim claim;
+
+    /** The claim on this install (see {@link InstallClaim}). */
+    InstallClaim claim() {
+        if (claim == null) {
+            claim = InstallClaim.forDatabase(datasourceUrl, claimFile, claimMinutes);
         }
+        return claim;
     }
 
-    static String generateCode() {
-        SecureRandom random = new SecureRandom();
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 12; i++) {
-            if (i > 0 && i % 4 == 0) {
-                sb.append('-');
-            }
-            sb.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
-        }
-        return sb.toString();
+    void useClaim(InstallClaim claim) {
+        this.claim = claim;
     }
 
-    /** Writes the install code to the log when the app starts on a site that is not installed. */
+    /** Says in the log where to install, when the app starts on a site that is not installed. */
     @EventListener(ApplicationReadyEvent.class)
-    public void announceCode() {
+    public void announceInstaller() {
         Map<String, Object> status = statusMap();
         if (Boolean.TRUE.equals(status.get("connected")) && !Boolean.TRUE.equals(status.get("installed"))) {
-            logCode();
+            log.warn("HashtagCMS is not installed yet. Open /install in your browser to set it up.");
         }
     }
 
-    private void logCode() {
-        codeLog.warn("HashtagCMS is not installed yet. Open /install in your browser and enter this install code: {}", installCode);
-    }
-
-    /** Constant-time check of the code a request carries; normalises case, spaces and dashes. */
-    boolean codeMatches(String given) {
-        if (given == null) {
-            return false;
+    private static String claimToken(HttpServletRequest request) {
+        jakarta.servlet.http.Cookie[] cookies = request == null ? null : request.getCookies();
+        if (cookies == null) return null;
+        for (jakarta.servlet.http.Cookie c : cookies) {
+            if (InstallClaim.COOKIE.equals(c.getName())) return c.getValue();
         }
-        byte[] a = normalise(given).getBytes(StandardCharsets.UTF_8);
-        byte[] b = normalise(installCode).getBytes(StandardCharsets.UTF_8);
-        return MessageDigest.isEqual(a, b);
+        return null;
     }
 
-    private static String normalise(String code) {
-        return code.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
-    }
-
-    private void requireCode(String header, String param) {
-        if (!codeMatches(header != null && !header.isBlank() ? header : param)) {
-            throw new InstallerLocked(false, "The install code is missing or wrong. It is printed in the server log.");
+    /** Refuses a request from any browser but the one that opened the installer first. */
+    private void requireClaim(HttpServletRequest request) {
+        if (!claim().owns(claimToken(request))) {
+            throw new InstallerLocked(false, InstallClaim.IN_PROGRESS);
         }
     }
 
@@ -166,8 +151,19 @@ public class InstallController {
                     .header(HttpHeaders.LOCATION, base + "/").build();
         }
 
-        if (connected) {
-            logCode();
+        String setCookie = null;
+        if (connected && !claim().owns(claimToken(request))) {
+            Optional<String> token = claim().take();
+            if (token.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.LOCKED)
+                        .contentType(MediaType.TEXT_HTML)
+                        .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                        .body(inProgressPage());
+            }
+            // Outlives an idle claim on purpose: the server decides when the claim lapses.
+            setCookie = org.springframework.http.ResponseCookie.from(InstallClaim.COOKIE, token.get())
+                    .path(base + "/install").httpOnly(true).secure(request.isSecure()).sameSite("Strict")
+                    .maxAge(claim().idle().multipliedBy(4)).build().toString();
         }
         Map<String, Object> state = new LinkedHashMap<>();
         state.put("connected", connected);
@@ -182,10 +178,27 @@ public class InstallController {
         String json = objectMapper.writeValueAsString(state).replace("</", "<\\/");
         String html = new String(new ClassPathResource("installer/index.html").getInputStream().readAllBytes(),
                 StandardCharsets.UTF_8).replace(STATE_PLACEHOLDER, json);
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder ok = ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
-                .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .body(html);
+                .header(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (setCookie != null) {
+            ok.header(HttpHeaders.SET_COOKIE, setCookie);
+        }
+        return ok.body(html);
+    }
+
+    /** What a second browser sees while another one holds the installer. */
+    static String inProgressPage() {
+        return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<title>Hashtag CMS - installation in progress</title><style>"
+                + "body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f8fafc;color:#0f172a;margin:0}"
+                + "main{max-width:32rem;margin:15vh auto;padding:2rem;background:#fff;border-radius:.75rem;"
+                + "box-shadow:0 10px 25px rgba(15,23,42,.08)}h1{font-size:1.25rem;margin:0 0 .75rem}"
+                + "p{line-height:1.5;color:#334155;margin:0}</style></head><body><main>"
+                + "<h1>Installation in progress</h1><p>"
+                + org.springframework.web.util.HtmlUtils.htmlEscape(InstallClaim.IN_PROGRESS)
+                + "</p></main></body></html>";
     }
 
     /** PHP: {@code status}. JSON connection and installed flags. */
@@ -194,21 +207,11 @@ public class InstallController {
         return ResponseEntity.ok(statusMap());
     }
 
-    /** Checks an install code, so the wizard can ask for it before doing anything. */
-    @PostMapping("/verify")
-    public ResponseEntity<?> verify(@RequestHeader(value = CODE_HEADER, required = false) String header,
-                                    @RequestParam(value = "install_code", required = false) String param) {
-        ensureNotInstalled();
-        requireCode(header, param);
-        return ResponseEntity.ok(Map.of("success", true));
-    }
-
     /** PHP: {@code runMigrate}. Applies the bundled Flyway migrations. */
     @PostMapping("/migrate")
-    public ResponseEntity<?> runMigrate(@RequestHeader(value = CODE_HEADER, required = false) String header,
-                                        @RequestParam(value = "install_code", required = false) String param) {
+    public ResponseEntity<?> runMigrate(HttpServletRequest request) {
         ensureNotInstalled();
-        requireCode(header, param);
+        requireClaim(request);
         try {
             int n = migrate();
             return ResponseEntity.ok(Map.of("success", true, "step", "migrate", "migrationsExecuted", n,
@@ -222,11 +225,9 @@ public class InstallController {
     /** PHP: {@code runSeed}. Seeds from classpath:db/seed/*.json (skips populated tables unless force). */
     @PostMapping("/seed")
     public ResponseEntity<?> runSeed(@RequestParam(defaultValue = "false") boolean force,
-                                     @RequestHeader(value = CODE_HEADER, required = false) String header,
-                                     @RequestParam(value = "install_code", required = false) String param,
                                      HttpServletRequest request) {
         ensureNotInstalled();
-        requireCode(header, param);
+        requireClaim(request);
         try {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("step", "seed");
@@ -251,10 +252,9 @@ public class InstallController {
     /** Migrate then seed in one call. */
     @PostMapping("/run")
     public ResponseEntity<?> runInstall(@RequestParam(defaultValue = "false") boolean force,
-                                        @RequestHeader(value = CODE_HEADER, required = false) String header,
-                                        @RequestParam(value = "install_code", required = false) String param) {
+                                        HttpServletRequest request) {
         ensureNotInstalled();
-        requireCode(header, param);
+        requireClaim(request);
         try {
             int migrations = migrate();
             Map<String, Object> seed = seed(force);
@@ -277,10 +277,10 @@ public class InstallController {
      * Invalid input answers 400 with {@code errors} keyed by field.</p>
      */
     @PostMapping("/save")
-    public synchronized ResponseEntity<?> save(@RequestHeader(value = CODE_HEADER, required = false) String header,
+    public synchronized ResponseEntity<?> save(HttpServletRequest request,
                                                @RequestParam Map<String, String> params) {
         ensureNotInstalled();
-        requireCode(header, params.get("install_code"));
+        requireClaim(request);
         String email = first(params, "user_email", "adminEmail");
         String password = first(params, "user_password", "adminPassword");
         String name = first(params, "name");
@@ -334,6 +334,8 @@ public class InstallController {
             AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
                     userRepository, jdbc, passwordEncoder(), name, email, password);
             clearCaches();
+            // Installed: the installer is closed from now on, so the claim can go.
+            claim().release();
 
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("success", true);
@@ -384,7 +386,7 @@ public class InstallController {
         }
     }
 
-    /** Refusal of an installer action: the site is installed, or the install code is wrong. */
+    /** Refusal of an installer action: the site is installed, or another browser holds the installer. */
     static final class InstallerLocked extends ResponseStatusException {
         final boolean installed;
 
