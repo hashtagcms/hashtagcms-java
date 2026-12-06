@@ -92,6 +92,16 @@ public class HttpUserGateway implements UserGateway {
             }
             throw new IllegalArgumentException(firstMessage(answer, "Registration failed (" + response.status() + ")."));
         }
+        // The API signs the new user in and returns a token; the frontend signs in again itself (as in database
+        // mode), so this one is revoked rather than left in the table until it expires.
+        Object token = answer.get("token") instanceof Map<?, ?> t ? t.get("access_token") : answer.get("token");
+        if (token != null && !token.toString().isBlank()) {
+            try {
+                api.post(ApiClient.LOGOUT, Map.of(), token.toString());
+            } catch (RuntimeException e) {
+                log.debug("[frontend] the registration's token was not revoked: {}", e.getMessage());
+            }
+        }
         Map<?, ?> user = answer.get("user") instanceof Map<?, ?> u ? u : Map.of();
         return new UserAccount(number(user.get("id")), str(user.get("name")), str(user.get("email")));
     }

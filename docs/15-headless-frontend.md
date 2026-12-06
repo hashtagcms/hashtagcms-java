@@ -240,9 +240,11 @@ for one works with the other:
   `langId`, `countryId`, `currencyId`) and `title`, and `langCount` is a number; hooks carry `id` and
   `direction`; modules `id`, `siteId`, `placeholder` (`%{cms.module.<alias>}%`), `description`,
   `linkedModule`, `liveEdit` and `cacheGroup`; the category `activeKey`, `isExternal`, `linkRelation`,
-  `position` and `updateBy`; site properties `groupName`; `defaultData` `themeId` and `category`. The
-  module's `dataHandler` and `dataKeyMap` (its SQL) are left out on purpose: PHP sends them, but a public
-  answer shouldn't.
+  `position` and `updateBy`; site properties `groupName`; `defaultData` `themeId` and `category`.
+- **A module's data source**, as PHP's `ModuleResource`: `dataHandler`, `dataKeyMap`, `methodType` and
+  `serviceParams` are sent for a `ServiceLater` module (the client loads it from that URL) and in a local or
+  dev environment; `queryStatement` and `queryAs` only in a local or dev environment. PHP's local is
+  `APP_ENV=local`; Java's is a `local` or `dev` Spring profile.
 - **`storeId` is optional** in load-data, as in PHP.
 - **Empty objects.** PHP sends an empty object as `[]`; the frontend's reader treats an empty array as no
   object.
@@ -264,10 +266,10 @@ for one works with the other:
 `PhpApiAnswersTest` reads answers captured from a fresh PHP install (`src/test/resources/php-api`) and
 checks the names the Java API writes, so a change on either side that breaks this shows up in the tests.
 
-What still differs comes from the two installers' seed data, not the APIs: the PHP seeder publishes the
-Home category (a "Home" menu link), seeds page authors (the blog shows "Written by"), and seeds real
-translations when a language is installed, where the Java installer copies the English text. PHP's
-`cms:language-install` also doesn't link the new language to the site; the Java one does.
+The two installers seed the same content too: Home is published (a "Home" menu link), the seeded pages
+belong to the first admin in Java (PHP's seeder creates user 1), `cms:language-install` adds the bundled
+Hindi and Chinese translations (Java reads PHP's translation files, converted to
+`db/seed/translations/<iso>/*.json`), and both link the new language to the site.
 
 ## API endpoints the frontend uses
 

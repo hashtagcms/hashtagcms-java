@@ -16,7 +16,7 @@
   "required_login" : 0,
   "insert_by" : 1,
   "update_by" : 1,
-  "publish_status" : 0,
+  "publish_status" : 1,
   "read_count" : 2,
   "publish_at" : null,
   "expire_at" : null,

@@ -132,4 +132,27 @@ class ModuleFlagsTest {
         assertEquals("shortcut icon", html.getHead().getLinks().getFirst().getRel());
         assertEquals("/assets/fe/modern/img/favicon.png", html.getHead().getLinks().getFirst().getHref());
     }
+
+    /** PHP ModuleResource: the data source for ServiceLater modules and in a local environment, the SQL only there. */
+    @Test
+    void theModulesDataSourceIsSentAsPhpSendsIt() {
+        java.util.function.Function<String, ModuleData> module = type -> ModuleData.builder().dataType(type)
+                .dataHandler("select 1").dataKeyMap("site_id").methodType("GET").serviceParams("a=1")
+                .queryStatement("select 2").queryAs("q").build();
+
+        ModuleData query = ModuleFlags.exposeAsPhp(module.apply("Query"), false);
+        assertNull(query.getDataHandler());
+        assertNull(query.getDataKeyMap());
+        assertNull(query.getMethodType());
+        assertNull(query.getQueryStatement());
+
+        ModuleData later = ModuleFlags.exposeAsPhp(module.apply("ServiceLater"), false);
+        assertEquals("select 1", later.getDataHandler());
+        assertEquals("GET", later.getMethodType());
+        assertNull(later.getQueryStatement());
+
+        ModuleData local = ModuleFlags.exposeAsPhp(module.apply("Query"), true);
+        assertEquals("select 1", local.getDataHandler());
+        assertEquals("select 2", local.getQueryStatement());
+    }
 }

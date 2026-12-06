@@ -129,6 +129,7 @@ public class HookInfoService {
                     LoadedModule loadedModule = moduleLookupMap.get(id);
                     if (loadedModule != null) {
                         ModuleData moduleData = moduleMapper.convertToModuleData(loadedModule);
+                        ModuleFlags.exposeAsPhp(moduleData, isLocalEnvironment());
                         moduleData.setIsContentFound(ModuleFlags.isContentFound(moduleData));
                         moduleDataList.add(moduleData);
                     }
@@ -183,5 +184,13 @@ public class HookInfoService {
         }
 
         return orderMap;
+    }
+
+    @Autowired(required = false)
+    private org.springframework.core.env.Environment environment;
+
+    /** A {@code local} or {@code dev} Spring profile, PHP's {@code APP_ENV=local}. */
+    private boolean isLocalEnvironment() {
+        return environment != null && environment.acceptsProfiles(org.springframework.core.env.Profiles.of("local", "dev"));
     }
 }

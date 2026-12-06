@@ -102,6 +102,25 @@ public final class ModuleFlags {
                 .build();
     }
 
+    /**
+     * Leaves out what PHP's {@code ModuleResource} leaves out: the module's query ({@code queryStatement},
+     * {@code queryAs}) outside a local or dev environment, and its data source ({@code dataHandler},
+     * {@code dataKeyMap}, {@code methodType}, {@code serviceParams}) unless the environment is local or dev or the
+     * module is a {@code ServiceLater} one, which the client loads from that URL itself.
+     */
+    static ModuleData exposeAsPhp(ModuleData module, boolean localEnvironment) {
+        if (module == null || localEnvironment) return module;
+        module.setQueryStatement(null);
+        module.setQueryAs(null);
+        if (!"servicelater".equalsIgnoreCase(module.getDataType())) {
+            module.setDataHandler(null);
+            module.setDataKeyMap(null);
+            module.setMethodType(null);
+            module.setServiceParams(null);
+        }
+        return module;
+    }
+
     /** PHP DataLoader's generator tag, which starts the page's head HTML. */
     static final String GENERATOR = "<meta name=\"generator\" content=\"#CMS (https://www.hashtagcms.org/)\">";
 

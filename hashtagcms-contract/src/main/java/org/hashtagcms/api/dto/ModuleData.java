@@ -115,4 +115,23 @@ public class ModuleData implements Serializable {
 
     private String cacheGroup;
 
+    /**
+     * The module's request headers (JSON), as the PHP API sends them.
+     */
+    private String headers;
+
+    /**
+     * The module's data source (a query or a URL) and its parameter names. Sent, as in PHP's
+     * {@code ModuleResource}, for a {@code ServiceLater} module, which the client loads itself, and in a local or dev
+     * environment; left out otherwise.
+     */
+    private String dataHandler;
+
+    private String dataKeyMap;
+
+    /** The module's extra query and its name. Sent only in a local or dev environment, as in PHP. */
+    private String queryStatement;
+
+    private String queryAs;
+
 }

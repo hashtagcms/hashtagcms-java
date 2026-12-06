@@ -23,8 +23,10 @@ import java.util.Map;
  *       language, ready to be translated in the admin panel,</li>
  *   <li>refreshes {@code sites.lang_count}.</li>
  * </ol>
- * The PHP edition ships hand-translated seed text for a few languages; here new
- * languages start as a copy of the default language's content.
+ * Then, as PHP does, the bundled translations ({@code classpath:db/seed/translations/<iso>/}, PHP's
+ * {@code Database/Seeds/Translations}: Hindi and Chinese) replace the copied text, in the tables copied
+ * just now only, so text already translated in the admin is never overwritten. Other languages stay a copy of
+ * the default language's content.
  */
 public class LanguageInstaller {
 
@@ -95,8 +97,16 @@ public class LanguageInstaller {
                 linked++;
             }
             if (langId != null && defaultLangId != null && !langId.equals(defaultLangId) && !langTables.isEmpty()) {
+                List<String> copied = new ArrayList<>();
                 for (Map<String, Object> r : copier.copyLangData(defaultLangId, langId, langTables)) {
-                    if (Integer.valueOf(1).equals(r.get("status"))) seededTables++;
+                    if (Integer.valueOf(1).equals(r.get("status"))) {
+                        seededTables++;
+                        copied.add(String.valueOf(r.get("table")));
+                    }
+                }
+                int translated = applyTranslations(iso, langId, copied);
+                if (translated > 0) {
+                    out.append("  ").append(translated).append(" rows translated into ").append(meta[0]).append('\n');
                 }
             }
         }
@@ -142,5 +152,79 @@ public class LanguageInstaller {
         }, keys);
         Number key = keys.getKey();
         return key != null ? key.longValue() : findLangId(iso);
+    }
+
+    /** Translation file -> {its {@code *_langs} table, the key column}. */
+    static final Map<String, String[]> TRANSLATION_FILES = Map.of(
+            "categories", new String[]{"category_langs", "category_id"},
+            "countries", new String[]{"country_langs", "country_id"},
+            "pages", new String[]{"page_langs", "page_id"},
+            "sites", new String[]{"site_langs", "site_id"},
+            "static_module_contents", new String[]{"static_module_content_langs", "static_module_content_id"});
+
+    /**
+     * Writes the bundled translations for {@code iso} over the rows just copied into {@code tables}.
+     *
+     * @return the number of rows changed
+     */
+    int applyTranslations(String iso, long langId, List<String> tables) {
+        int changed = 0;
+        for (Map.Entry<String, String[]> f : TRANSLATION_FILES.entrySet()) {
+            String table = f.getValue()[0];
+            String key = f.getValue()[1];
+            if (!tables.contains(table)) continue;
+            org.springframework.core.io.ClassPathResource res =
+                    new org.springframework.core.io.ClassPathResource("db/seed/translations/" + iso + "/" + f.getKey() + ".json");
+            if (!res.exists()) continue;
+            List<Map<String, Object>> rows;
+            try (java.io.InputStream in = res.getInputStream()) {
+                rows = tools.jackson.databind.json.JsonMapper.builder().build()
+                        .readValue(in, new tools.jackson.core.type.TypeReference<List<Map<String, Object>>>() {});
+            } catch (Exception e) {
+                continue;
+            }
+            // Column name -> SQL type, so a number written as text ('0') goes in as a number on PostgreSQL too.
+            Map<String, Integer> columns = jdbc.query("SELECT * FROM " + table + " WHERE 1 = 0", rs -> {
+                java.sql.ResultSetMetaData md = rs.getMetaData();
+                Map<String, Integer> m = new java.util.HashMap<>();
+                for (int i = 1; i <= md.getColumnCount(); i++) m.put(md.getColumnLabel(i).toLowerCase(Locale.ROOT), md.getColumnType(i));
+                return m;
+            });
+            if (columns == null) continue;
+            for (Map<String, Object> row : rows) {
+                Object id = row.get(key);
+                if (id == null) continue;
+                List<String> cols = new ArrayList<>();
+                List<Object> args = new ArrayList<>();
+                for (Map.Entry<String, Object> c : row.entrySet()) {
+                    String col = c.getKey();
+                    if (col.equals(key) || col.equals("lang_id") || !columns.containsKey(col) || !col.matches("[a-z0-9_]+")) continue;
+                    cols.add(col + " = ?");
+                    args.add(asColumnType(c.getValue(), columns.get(col)));
+                }
+                if (cols.isEmpty()) continue;
+                args.add(Long.valueOf(id.toString()));
+                args.add(langId);
+                changed += jdbc.update("UPDATE " + table + " SET " + String.join(", ", cols) + " WHERE " + key + " = ? AND lang_id = ?",
+                        args.toArray());
+            }
+        }
+        return changed;
+    }
+
+    private static Object asColumnType(Object value, int sqlType) {
+        if (value == null) return null;
+        switch (sqlType) {
+            case java.sql.Types.TINYINT, java.sql.Types.SMALLINT, java.sql.Types.INTEGER, java.sql.Types.BIGINT, java.sql.Types.BIT, java.sql.Types.BOOLEAN -> {
+                try {
+                    return Long.valueOf(value.toString().trim());
+                } catch (NumberFormatException e) {
+                    return value;
+                }
+            }
+            default -> {
+                return value.toString();
+            }
+        }
     }
 }

@@ -278,7 +278,9 @@ yet, so these changes will ship in the first Maven Central release.
     `id` and `direction`, module `id`, `siteId`, `placeholder`, `description`, `linkedModule`, `liveEdit` and
     `cacheGroup`, category `activeKey`, `isExternal`, `linkRelation`, `position` and `updateBy` (also in the site
     config's categories, with `content`), site property `groupName`, and `defaultData.themeId` and `category`.
-    Modules' SQL (`dataHandler`, `dataKeyMap`) is not sent.
+  - A module's data source as PHP's `ModuleResource` sends it: `dataHandler`, `dataKeyMap`, `methodType` and
+    `serviceParams` for a `ServiceLater` module and in a `local` or `dev` profile, `queryStatement` and `queryAs`
+    only in a `local` or `dev` profile. Outside those, `methodType` and `serviceParams` are no longer sent.
   - `currencies` lists all the site's currencies; with more than one, site-configs used to fail.
   - `storeId` is optional, as in PHP.
 - **Modules with the same position keep a fixed order.** In a hook, modules with equal positions now come in
@@ -315,6 +317,11 @@ yet, so these changes will ship in the first Maven Central release.
   author account was deleted is still listed (PHP 3.1.3 does the same).
 
 ### Console
+- **Install seeds what PHP seeds.** The Home category is published, the seeded pages and categories belong to the
+  first admin (so the blog shows an author), and `cms:language-install hi` (or `zh`) adds PHP's Hindi and Chinese
+  translations of the categories, pages, countries, site title and static content. Text already translated is
+  never overwritten.
+- In `api` mode, the token the API returns on registration is revoked; the frontend signs in on its own.
 - New `cms:version-bump [--fe] [--be] [--set=] [--show] [--env-file=]` writes a new `FE_RESOURCE_VERSION` and/or
   `BE_RESOURCE_VERSION` to `.env` (the current date and time by default). Run `./cms restart` afterwards.
 - `./htcms` commands exit when done (the job scheduler no longer starts in command-line runs).

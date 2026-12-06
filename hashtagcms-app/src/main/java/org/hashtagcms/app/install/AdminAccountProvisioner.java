@@ -83,8 +83,24 @@ public final class AdminAccountProvisioner {
                     "INSERT INTO role_user (role_id, user_id) SELECT r.id, ? FROM roles r WHERE r.id = ? "
                             + "AND NOT EXISTS (SELECT 1 FROM role_user ru WHERE ru.role_id = r.id AND ru.user_id = ?)",
                     userId, SUPER_ADMIN_ROLE_ID, userId);
+            if (existing.isEmpty()) {
+                claimSeedAuthorship(jdbcTemplate, userId);
+            }
         }
         return new Result(existing.isEmpty(), cleanEmail, generated);
+    }
+
+    /**
+     * The seed data's pages and categories are written by user 1, which PHP's seeder creates and this installer
+     * does not. While there is no user 1, they become the first admin's, so the blog shows an author as in PHP.
+     */
+    static void claimSeedAuthorship(JdbcTemplate jdbcTemplate, long userId) {
+        Integer userOne = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE id = 1", Integer.class);
+        if (userOne != null && userOne > 0) return;
+        for (String table : new String[]{"pages", "categories"}) {
+            jdbcTemplate.update("UPDATE " + table + " SET insert_by = ? WHERE insert_by = 1", userId);
+            jdbcTemplate.update("UPDATE " + table + " SET update_by = ? WHERE update_by = 1", userId);
+        }
     }
 
     /** A random password from an unambiguous alphabet. */

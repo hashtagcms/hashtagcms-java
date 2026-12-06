@@ -126,6 +126,12 @@ public class LoadedModule implements Serializable {
 
     private String cacheGroup;
 
+    private String dataKeyMap;
+
+    private String queryStatement;
+
+    private String queryAs;
+
     /**
      * Query or Service URL or filtration for this module.
      */

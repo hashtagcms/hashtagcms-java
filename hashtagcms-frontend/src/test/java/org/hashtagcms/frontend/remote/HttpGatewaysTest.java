@@ -159,6 +159,13 @@ class HttpGatewaysTest {
         HttpUserGateway g = new HttpUserGateway(api);
         api.answer(ApiClient.REGISTER, 200, "{\"user\":{\"id\":8,\"name\":\"Ann\",\"email\":\"a@b.co\"}}");
         assertThat(g.register("Ann", "a@b.co", "secret1")).isEqualTo(new UserGateway.UserAccount(8L, "Ann", "a@b.co"));
+        // The token the API returns on registration is revoked: the frontend signs in again itself.
+        api.answer(ApiClient.REGISTER, 200, "{\"user\":{\"id\":8,\"name\":\"Ann\",\"email\":\"a@b.co\"},"
+                + "\"token\":{\"access_token\":\"9|reg\"}}");
+        api.answer(ApiClient.LOGOUT, 200, "{}");
+        g.register("Ann", "a@b.co", "secret1");
+        assertThat(api.last().path()).isEqualTo(ApiClient.LOGOUT);
+        assertThat(api.last().bearer()).isEqualTo("9|reg");
         api.answer(ApiClient.REGISTER, 422, "{\"email\":[\"The email has already been taken.\"]}");
         assertThatThrownBy(() -> g.register("Ann", "a@b.co", "secret1"))
                 .isInstanceOf(IllegalStateException.class).hasMessage(HttpUserGateway.EMAIL_TAKEN);
