@@ -90,10 +90,10 @@ public class ApiCommonController {
         }
 
         Contact contact = Contact.builder()
-                .name(n)
-                .email(e)
-                .phone(p)
-                .comment(PublicFormRules.sanitize(c))
+                .name(PublicFormRules.plainText(n))
+                .email(PublicFormRules.plainText(e))
+                .phone(PublicFormRules.plainText(p))
+                .comment(PublicFormRules.plainText(c))
                 .siteId(resolvedSiteId)
                 .build();
         contactRepository.save(contact);

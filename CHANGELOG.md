@@ -12,6 +12,12 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **Cache clear routes are POST only.** `cache/clear-all`, `clear-key`, `clear-site-config` and `clear-load-data`
+  no longer answer GET (a GET can be fired by an image tag or a link preview). Change any script that uses GET.
+- **API errors have `message` and `status`.** The error body is now `{"message", "status", "errors": [...]}`, so it
+  reads the same as PHP's; `errors` is unchanged. Not-found messages are PHP's short ones ("Site not found",
+  "Lang not found", "Platform not found", "Category not found") and no longer repeat the request's values. An
+  unexpected error answers "Internal server error." instead of its own message, which is logged.
 - **Docker uses port 8082 and brings its own MySQL.** `docker-compose.yml` no longer needs Orbit's
   `orbit-network`: it starts the bundle with a MySQL container, on port 8082 under `/hashtag-cms`, the same as running
   the jar. If you ran it against Orbit, delete the `db` service and point `SPRING_DATASOURCE_URL` at Orbit's MySQL.
@@ -87,6 +93,12 @@ yet, so these changes will ship in the first Maven Central release.
 - Checked on MariaDB 11.4: a fresh install, the site, languages and the admin work as on MySQL.
 
 ### Security
+- **Public forms keep plain text.** The contact form cleaned only the comment of script blocks; the name, e-mail and
+  phone went into the admin contacts list, which shows cells as HTML, so a visitor could cover the admin page with a
+  link. Contact and comment values are now stored as plain text (`PublicFormRules.plainText()`), in the API and in the
+  frontend forms, as in PHP 3.1.3. New `PublicFormRulesTest`.
+- **Raw brackets in a query string** (`?category[]=a`) reach the API instead of Tomcat's HTML 400
+  (`server.tomcat.relaxed-query-chars=[,]` in the bundle).
 - **Cache API: a bearer token and an admin role.** `/api/cache/**` accepted any signed-in admin session cookie and
   any Staff user. It now needs a Sanctum-style bearer token (401 "Unauthenticated." without one) for a Staff user with
   the admin, super-admin or super-duper-admin role (else 403 "Forbidden. Admin access required."), as in PHP. A valid

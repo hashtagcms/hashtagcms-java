@@ -97,8 +97,7 @@ public class CategoryService {
 
         if (map == null || map.isEmpty()) {
             throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND,
-                    String.format("Category not found for link rewrite [%s], site Id [%s] and lang Id [%s]"
-                            + "and platform Id : [%s]", categoryUrl, siteId, langId, platformId));
+                    "Category not found");
         }
 
 
@@ -146,8 +145,7 @@ public class CategoryService {
 
         if (categoryInfo.isEmpty()) {
             throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND,
-                    String.format("Category not found for site Id [%s], lang Id [%s]"
-                            + "and platform Id : [%s]", siteId, langId, platformId));
+                    "Category not found");
         }
 
         List<CategoryAllData> categoryAllDataList = new ArrayList<>();

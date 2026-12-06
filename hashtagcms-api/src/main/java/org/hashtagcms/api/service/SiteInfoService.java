@@ -38,7 +38,7 @@ public class SiteInfoService {
                 : siteRepository.findByContextAndLangCached(context, langId);
 
         if (site == null) {
-            throw new ResourceNotFoundException(String.format("Site not found with name : [%s] for lang : [%s]", context, langId));
+            throw new ResourceNotFoundException("Site not found");
         }
 
         return site;
@@ -59,7 +59,7 @@ public class SiteInfoService {
                 : siteRepository.findByContextCached(context);
 
         if (site == null) {
-            throw new ResourceNotFoundException(String.format("Site not found with name : [%s]", context));
+            throw new ResourceNotFoundException("Site not found");
         }
 
         return site;

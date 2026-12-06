@@ -30,6 +30,9 @@ public final class PublicFormRules {
             "(script.*?(?:/|&#47;|&#x0002F;)script)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.DOTALL);
 
+    /** Any HTML tag, also an unclosed one at the end. */
+    private static final Pattern TAG = Pattern.compile("<[^>]*>?", Pattern.DOTALL);
+
     private PublicFormRules() {
     }
 
@@ -62,6 +65,14 @@ public final class PublicFormRules {
     /** PHP {@code sanitize()}: the text without script blocks; null stays null. */
     public static String sanitize(String value) {
         return value == null ? null : SCRIPT_BLOCK.matcher(value).replaceAll("");
+    }
+
+    /**
+     * PHP {@code CommonLogic::plainText()}: a public form is plain text, and the admin lists show these values as
+     * HTML, so script blocks and every tag are removed and the rest is trimmed; null stays null.
+     */
+    public static String plainText(String value) {
+        return value == null ? null : TAG.matcher(sanitize(value)).replaceAll("").trim();
     }
 
     private static void email(Map<String, List<String>> errors, String email) {

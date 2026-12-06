@@ -31,7 +31,7 @@ public class PlatformService {
                 : platformRepository.findByLinkRewriteCached(linkRewrite);
 
         if (platform == null) {
-            throw new ResourceNotFoundException(String.format("Platform not found with name : [%s]", linkRewrite));
+            throw new ResourceNotFoundException("Platform not found");
         }
 
         return platform;

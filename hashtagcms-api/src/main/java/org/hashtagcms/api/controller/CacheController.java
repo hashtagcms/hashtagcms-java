@@ -67,7 +67,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearAll} — flush every cache. */
-    @RequestMapping(value = {"/clear-all", "/v1/clear-all"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = {"/clear-all", "/v1/clear-all"}, method = RequestMethod.POST)
     public ResponseEntity<?> clearAll() {
         ResponseEntity<?> denied = requireAuth();
         if (denied != null) return denied;
@@ -88,7 +88,7 @@ public class CacheController {
      * and optionally {@code cache} (the cache name); without {@code cache} the raw Redis
      * key is deleted directly.
      */
-    @RequestMapping(value = {"/clear-key", "/v1/clear-key"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = {"/clear-key", "/v1/clear-key"}, method = RequestMethod.POST)
     public ResponseEntity<?> clearKey(@RequestParam(value = "key", required = false) String key,
                                       @RequestParam(value = "cache", required = false) String cacheName) {
         ResponseEntity<?> denied = requireAuth();
@@ -111,7 +111,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearSiteConfig} — clear the site-config cache. */
-    @RequestMapping(value = {"/clear-site-config", "/v1/clear-site-config"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = {"/clear-site-config", "/v1/clear-site-config"}, method = RequestMethod.POST)
     public ResponseEntity<?> clearSiteConfig(@RequestParam(value = "site", required = false) String site,
                                              @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();
@@ -122,7 +122,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearLoadData} — clear the load-data caches. */
-    @RequestMapping(value = {"/clear-load-data", "/v1/clear-load-data"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @RequestMapping(value = {"/clear-load-data", "/v1/clear-load-data"}, method = RequestMethod.POST)
     public ResponseEntity<?> clearLoadData(@RequestParam(value = "site", required = false) String site,
                                            @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();

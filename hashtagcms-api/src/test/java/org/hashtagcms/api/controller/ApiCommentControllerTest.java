@@ -63,7 +63,7 @@ class ApiCommentControllerTest {
         ArgumentCaptor<Comment> saved = ArgumentCaptor.forClass(Comment.class);
         verify(commentRepository).save(saved.capture());
         assertThat(saved.getValue().getSiteId()).isEqualTo(4L);
-        assertThat(saved.getValue().getComment()).isEqualTo("Nice<>!"); // PHP sanitize(): the script block goes, the brackets stay
+        assertThat(saved.getValue().getComment()).isEqualTo("Nice!"); // PHP plainText(): the script block and the tags go
         assertThat(saved.getValue().getPageId()).isEqualTo(7L);
         assertThat(saved.getValue().getCategoryId()).isEqualTo(3L);
         assertThat(saved.getValue().getUserId()).isNull();

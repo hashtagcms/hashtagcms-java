@@ -61,7 +61,8 @@ public class FrontendFormController {
         Map<String, java.util.List<String>> errors = PublicFormRules.validateContact(name, email, phone, comment);
         if (!errors.isEmpty()) return result(false, errors, 422);
         try {
-            interactionGateway.saveContact(siteContext(), name, email, phone, PublicFormRules.sanitize(comment));
+            interactionGateway.saveContact(siteContext(), PublicFormRules.plainText(name), PublicFormRules.plainText(email),
+                    PublicFormRules.plainText(phone), PublicFormRules.plainText(comment));
         } catch (RuntimeException e) {
             log.error("Contact form could not be saved: {}", e.getMessage());
             return result(false, e.getMessage(), 500);
@@ -168,7 +169,8 @@ public class FrontendFormController {
         data.put("page_id", pageId);
         if (parentId != null) data.put("parent_id", parentId);
         InteractionGateway.CommentResult saved = interactionGateway.saveComment(siteContext(), new InteractionGateway.CommentInput(
-                name, email, PublicFormRules.sanitize(comment), categoryId, pageId, parentId), userId);
+                PublicFormRules.plainText(name), PublicFormRules.plainText(email), PublicFormRules.plainText(comment),
+                categoryId, pageId, parentId), userId);
         data.put("site_id", saved.siteId());
         if (userId != null) data.put("user_id", userId);
 

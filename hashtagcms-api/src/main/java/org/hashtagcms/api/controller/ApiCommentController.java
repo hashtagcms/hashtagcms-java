@@ -110,7 +110,8 @@ public class ApiCommentController {
             return ResponseEntity.status(422).body(Map.of("success", false, "message", "Invalid data format"));
         }
         InteractionGateway.CommentResult result = comments.saveComment(site, new InteractionGateway.CommentInput(
-                name, email, PublicFormRules.sanitize(comment), categoryId, pageId, parentId), userId);
+                PublicFormRules.plainText(name), PublicFormRules.plainText(email), PublicFormRules.plainText(comment),
+                categoryId, pageId, parentId), userId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("success", result.saved());
         out.put("message", result.saved() ? "Comment has been posted." : result.error());

@@ -60,7 +60,8 @@ public final class ControllerExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleDataBindException(final HttpMessageNotReadableException exception) {
         log.error(EXCEPTION, exception);
-        return createResponse(exception.getMessage(), HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
+        // The parser's own message names internal classes; the caller only needs to know the body was not readable.
+        return createResponse("Malformed request body.", HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
     }
 
 
@@ -105,7 +106,12 @@ public final class ControllerExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(final Exception exception) {
         log.error(EXCEPTION, exception);
-        return createResponse(exception, ErrorCode.INTERNAL_SERVER_ERROR);
+        ResponseStatus responseStatus = exception.getClass().getAnnotation(ResponseStatus.class);
+        if (responseStatus != null && responseStatus.code().is4xxClientError()) {
+            return createResponse(exception.getMessage(), responseStatus.code(), ErrorCode.INVALID_REQUEST);
+        }
+        // An unexpected error's message can name tables, classes or SQL; it goes to the log, not to the caller.
+        return createResponse("Internal server error.", HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_SERVER_ERROR);
     }
 
 
@@ -160,9 +166,10 @@ public final class ControllerExceptionHandler {
      * @return ResponseEntity
      */
     private ResponseEntity<ErrorResponse> createResponse(final String errorMessage, final HttpStatus status, final ErrorCode code) {
+        HttpStatus httpStatus = Optional.ofNullable(status).orElse(HttpStatus.BAD_REQUEST);
         var error = new ErrorDetail(code != null ? code.name() : null, errorMessage);
-        var er = new ErrorResponse(List.of(error));
-        return new ResponseEntity<>(er, Optional.ofNullable(status).orElse(HttpStatus.BAD_REQUEST));
+        var er = new ErrorResponse(errorMessage, httpStatus.value(), List.of(error));
+        return new ResponseEntity<>(er, httpStatus);
     }
 
 }

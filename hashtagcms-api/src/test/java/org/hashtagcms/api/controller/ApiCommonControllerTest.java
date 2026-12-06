@@ -128,6 +128,18 @@ class ApiCommonControllerTest {
     }
 
     @Test
+    void contactFieldsKeepPlainTextOnly() {
+        // The admin contacts list shows these values as HTML: a link in the name covered the whole admin page.
+        when(siteRepository.findByContext("hashtagcms")).thenReturn(sampleSite());
+        controller.contact("<a href=\"https://evil.example\" style=\"position:fixed;inset:0\">Session expired</a>",
+                "alice@example.com", null, "Hi <img src=x onerror=\"alert(1)\">there", null, "hashtagcms", null, null, null);
+        org.mockito.ArgumentCaptor<Contact> saved = org.mockito.ArgumentCaptor.forClass(Contact.class);
+        verify(contactRepository).save(saved.capture());
+        assertThat(saved.getValue().getName()).isEqualTo("Session expired");
+        assertThat(saved.getValue().getComment()).isEqualTo("Hi there");
+    }
+
+    @Test
     void withoutASiteIs400InsteadOfTheFirstSite() {
         when(siteRepository.findAll()).thenReturn(List.of(sampleSite()));
         assertThat(controller.contact("Alice", "alice@example.com", null, "Hi", null, null, null, null, null)

@@ -35,7 +35,7 @@ public class LangService {
 
         if (lang == null) {
             throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND,
-                    String.format("Language not found with isoCode : [%s]", isoCode));
+                    "Lang not found");
         }
 
         return lang;
