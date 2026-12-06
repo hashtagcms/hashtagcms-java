@@ -24,6 +24,10 @@ public class GenericQueryRepository {
     @Autowired
     private EntityManager entityManager;
 
+    /** The extra databases under {@code htcms.datasources}; a module names one in its Description. */
+    @Autowired(required = false)
+    private org.hashtagcms.core.db.NamedDataSources namedDataSources;
+
     public long runCountQuery(final String query) {
         return runCountQuery(query, null);
     }
@@ -47,6 +51,29 @@ public class GenericQueryRepository {
 
     public List<Map<String, Object>> runQuery(final String query, final Map<String, Object> args) {
         return executeQuery(query, args);
+    }
+
+    /**
+     * Runs the query on the named database from {@code htcms.datasources}, or on the CMS's own
+     * database when {@code connection} is null or blank. Parameters are bound the same way.
+     */
+    public List<Map<String, Object>> runQuery(final String query, final Map<String, Object> args,
+                                              final String connection) {
+        if (connection == null || connection.isBlank()) {
+            return executeQuery(query, args);
+        }
+        if (query == null || query.isBlank()) {
+            throw new IllegalArgumentException("Query can not be empty.");
+        }
+        if (namedDataSources == null) {
+            throw new IllegalStateException("No extra databases are configured (htcms.datasources).");
+        }
+        try {
+            return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(namedDataSources.get(connection))
+                    .queryForList(query.replaceAll("\\r\\n|\\r|\\n", " "), usedParameters(query, args));
+        } catch (RuntimeException e) {
+            throw failed("select on " + connection, query, e);
+        }
     }
 
     private List<Map<String, Object>> executeQuery(final String query, final Map<String, Object> args) {

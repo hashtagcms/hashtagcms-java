@@ -36,6 +36,10 @@ public class QueryServiceModuleLoader implements ModuleLoader {
     @Autowired
     private GenericQueryRepository genericQueryRepository;
 
+    /** As for a Query module, a Description naming one of these runs the query there. */
+    @Autowired(required = false)
+    private org.hashtagcms.core.db.NamedDataSources namedDataSources;
+
     /**
      * Loads a query service module by either executing a service call followed by a query
      * or a query followed by a service call, depending on the module's configuration.
@@ -103,7 +107,8 @@ public class QueryServiceModuleLoader implements ModuleLoader {
         String modifiedApiUrl = replaceInputWithActualParams(apiUrl, module, context, args);
         Object urlData = moduleLoaderHelper.callModuleService(loadedModule, module, context, modifiedApiUrl);
         loadedModule.setData(urlData);
-        Object queryData = genericQueryRepository.runQuery(queryStatement, resolveQueryParams(module, context, args));
+        Object queryData = genericQueryRepository.runQuery(queryStatement, resolveQueryParams(module, context, args),
+                QueryModuleLoader.connectionFor(namedDataSources, module));
         loadedModule.setQueryData(queryData);
     }
 
@@ -122,7 +127,8 @@ public class QueryServiceModuleLoader implements ModuleLoader {
     private void queryAsParam(final LoadedModule loadedModule, final Module module, final ModuleLoaderContext context,
                               final String apiUrl, final String queryStatement) throws Exception {
         final Map<String, Object> args = moduleLoaderHelper.getArgsMap(module, context);
-        List<Map<String, Object>> queryData = genericQueryRepository.runQuery(queryStatement, resolveQueryParams(module, context, args));
+        List<Map<String, Object>> queryData = genericQueryRepository.runQuery(queryStatement, resolveQueryParams(module, context, args),
+                QueryModuleLoader.connectionFor(namedDataSources, module));
         loadedModule.setQueryData(queryData);
 
         if ((queryData) != null && !queryData.isEmpty() && (!queryData.getFirst().isEmpty())) {

@@ -34,6 +34,10 @@ public class QueryModuleLoader implements ModuleLoader {
     @Autowired
     private ModuleLoaderHelper moduleLoaderHelper;
 
+    /** A Description naming one of these runs the query on that database (PHP: a connection in config/database.php). */
+    @Autowired(required = false)
+    private org.hashtagcms.core.db.NamedDataSources namedDataSources;
+
     /** PHP {@code json_query_in_query_module}: a query written as JSON (see {@link SmartQuery}) is turned into SQL. */
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.json-query-in-query-module:false}")
     private boolean jsonQueryEnabled;
@@ -63,12 +67,15 @@ public class QueryModuleLoader implements ModuleLoader {
 
             final Map<String, Object> args = moduleLoaderHelper.getArgsMap(module, context);
 
+            final String connection = connectionFor(namedDataSources, module);
+            final SqlDialect dialect = connection == null ? SqlDialect.current() : SqlDialect.of(namedDataSources.get(connection));
+
             List<Map<String, Object>> data;
-            SmartQuery.Sql json = jsonQueryEnabled ? SmartQuery.toSql(query, replacements(context, args), SqlDialect.current()) : null;
+            SmartQuery.Sql json = jsonQueryEnabled ? SmartQuery.toSql(query, replacements(context, args), dialect) : null;
             if (json != null) {
-                data = genericQueryRepository.runQuery(json.sql(), json.params());
+                data = genericQueryRepository.runQuery(json.sql(), json.params(), connection);
             } else {
-                data = genericQueryRepository.runQuery(query, args);
+                data = genericQueryRepository.runQuery(query, args, connection);
             }
             loadedModule.setData(data);
         } catch (Exception ex) {
@@ -77,6 +84,11 @@ public class QueryModuleLoader implements ModuleLoader {
         }
 
         return loadedModule;
+    }
+
+    /** The database the module's Description names, or null for the CMS's own (PHP ModuleLoader::queryConnection). */
+    static String connectionFor(org.hashtagcms.core.db.NamedDataSources namedDataSources, Module module) {
+        return namedDataSources == null ? null : namedDataSources.connectionFor(module.getDescription()).orElse(null);
     }
 
     /** Values a JSON query can name with {@code :key}: the page's context (site_id, lang_id, ...) and the module's own keys. */

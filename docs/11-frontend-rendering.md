@@ -226,7 +226,7 @@ The module's `dataType` selects a loader
 | `dataType` | Source | Notes |
 |---|---|---|
 | **Static** | `static_module_contents` | payload **is** the content HTML; `viewName = no-view-needed` |
-| **Query** | a SQL query (`data_handler`) | rows passed to the view as `data` |
+| **Query** | a SQL query (`data_handler`), on the database named in Description if [declared](18-multiple-databases.md) | rows passed to the view as `data` |
 | **Service** | an external HTTP GET (`data_handler`) | with a resilience circuit breaker |
 | **QueryService / UrlService / ServiceLater** | service + query hybrids / deferred | external data with DB params or lazy loading |
 | **Custom** | app code | consumer-provided module logic |

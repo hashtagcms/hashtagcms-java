@@ -35,6 +35,16 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.admin.pagination.prev-sign` / `htcms.admin.pagination.next-sign` | string | `<<` / `>>` | Paginator labels. |
 | `htcms.cache.enabled` | boolean | `false` | Master switch for internal caching. |
 
+**Extra databases for Query modules** (`NamedDataSourceProperties`, prefix `htcms.datasources`). See [Query Modules on Another Database](18-multiple-databases.md).
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `htcms.datasources.<name>.url` | string | *(required)* | JDBC URL of an extra database. A Query or QueryService module whose Description is `<name>` runs its query there. |
+| `htcms.datasources.<name>.username` / `.password` | string | *(none)* | Credentials (`HTCMS_DATASOURCES_<NAME>_PASSWORD`). |
+| `htcms.datasources.<name>.driver-class-name` | string | *(from the URL)* | Driver class, when it can't be found from the URL. |
+| `htcms.datasources.<name>.maximum-pool-size` | int | `5` | Pool size for this database. |
+| `htcms.datasources.<name>.read-only` | boolean | `true` | Open connections read-only. |
+
 ---
 
 ## `config/hashtagcmsadmin.properties`
