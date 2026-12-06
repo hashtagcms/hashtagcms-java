@@ -75,7 +75,7 @@ cmd_status() {
         echo -e "  App Server:    ${GREEN}● RUNNING${NC} (PID: ${pid}, Port: ${APP_PORT})"
         echo -e "  Admin URL:     ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/admin/dashboard${NC}"
         echo -e "  Frontend URL:  ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/${NC}"
-        echo -e "  API URL:       ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/${NC}"
+        echo -e "  API URL:       ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/hashtagcms/${NC}"
     else
         echo -e "  App Server:    ${RED}○ STOPPED${NC} (Port ${APP_PORT} is free)"
     fi
@@ -200,7 +200,7 @@ cmd_run() {
             echo "--------------------------------------------------"
             echo -e "  Admin Dashboard: ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/admin/dashboard${NC}"
             echo -e "  Frontend Site:   ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/${NC}"
-            echo -e "  REST API:        ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/${NC}"
+            echo -e "  REST API:        ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/hashtagcms/${NC}"
             echo -e "  Application Log: ${LOG_FILE}"
             echo "--------------------------------------------------"
         else

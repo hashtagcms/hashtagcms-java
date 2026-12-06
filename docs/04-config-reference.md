@@ -26,7 +26,7 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `htcms.frontend.data.mode` | string | `database` | Frontend data source: `database` (in-process, needs the API module) or `api` (HTTP to an API, no database). `local` and `remote` are the same as `database` and `api`. Any other value stops startup. In `api` mode visitors sign in through the API and remember-me is off. |
-| `htcms.frontend.data.api-base-url` | string | *(empty)* | The API's base URL including its prefix, e.g. `https://admin.example.com/hashtag-cms/api`. Required in `api` mode. |
+| `htcms.frontend.data.api-base-url` | string | *(empty)* | The API's base URL including its prefix, e.g. `https://admin.example.com/hashtag-cms/api/hashtagcms`. Required in `api` mode. |
 | `htcms.frontend.data.config-cache-ttl` | duration | `60m` | `api` mode: how long the frontend keeps its copy of a site config. |
 | `htcms.frontend.data.data-cache-ttl` | duration | `30m` | `api` mode: how long the frontend keeps its copy of a page's data. Signed-in visitors and form posts are never served from it; `?cacheDown=true` refreshes one page for a signed-in staff user; `POST /cms/cache/clear` with the internal key clears all. |
 | `htcms.frontend.data.api-asset-path` | string | `/assets/hashtagcms/fe` | `api` mode: one of the asset folders the frontend looks for in the theme HTML an API sends (PHP's `ASSET_URL` plus `assets_path.base_path`), after the default favicon's folder and before its own. It turns that folder back into placeholders and serves its own copy of the theme's assets. |
@@ -85,8 +85,7 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.api.prefix` | string | `/api` | Spring MVC path prefix for API controllers. |
-| `htcms.api.route-prefix` | string | `api/hashtagcms` | Base prefix for API routes (PHP `route_prefix`). |
+| `htcms.api.route-prefix` | string | `api/hashtagcms` | Base path of every API route, as PHP's `route_prefix` (env `HTCMS_API_PREFIX`). Blank serves the API from the root. |
 | `htcms.api.login-session` | string | `+ 1 year` | Login session lifetime. |
 | `htcms.api.login-session-expiry-format` | string | `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` | Expiry timestamp format. |
 | `htcms.api.cache.enabled` | boolean | `true` | API response caching master switch. |
@@ -102,10 +101,10 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.security.rate-limit.newsletter` | string | `2,1` | Newsletter, subscribe and configure. |
 | `htcms.security.rate-limit.profile` | string | `5,1` | Profile updates (frontend and API). |
 | `htcms.security.rate-limit.kpi` | string | `100,1` | KPI / analytics publish. |
-| `htcms.security.rate-limit.cache` | string | `60,1` | Cache-management calls, GET or POST. |
+| `htcms.security.rate-limit.cache` | string | `60,1` | Cache-management calls (`private/cache/v1/*`). |
 
-> **Note:** The API path prefix is actively wired via `ApiWebConfig`. You can configure it using
-> `htcms.api.prefix` (e.g. `/api`), `htcms.api.route-prefix` (e.g. `api/hashtagcms`), PHP config key
-> `hashtagcmsapi.route_prefix`, or environment variable `HASHTAGCMS_API_PREFIX`. Prefixes are
-> automatically normalized (leading slash ensured, trailing slashes trimmed) and dynamically applied
-> across all API endpoints. Other properties (cache TTLs) mirror the PHP config surface; rate limits are `htcms.security.rate-limit.*`.
+> **Note:** The API lives at the same paths as PHP's: `{route-prefix}/health-check`,
+> `{route-prefix}/public/...`, `{route-prefix}/private/...` and `{route-prefix}/user/...`, with
+> `api/hashtagcms` as the default prefix. `htcms.api.route-prefix` (env `HTCMS_API_PREFIX`) is the only
+> setting for it. The prefix is normalized (leading slash added, trailing slashes trimmed) and applied to
+> every API controller by `ApiWebConfig`. Other properties (cache TTLs) mirror the PHP config surface; rate limits are `htcms.security.rate-limit.*`.

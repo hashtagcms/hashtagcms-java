@@ -9,7 +9,7 @@
     {
       "name": "htcms.frontend.data.api-base-url",
       "type": "java.lang.String",
-      "description": "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api. Required when htcms.frontend.data.mode is 'api'."
+      "description": "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api/hashtagcms. Required when htcms.frontend.data.mode is 'api'."
     }
   ],
   "hints": [

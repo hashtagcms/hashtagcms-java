@@ -14,7 +14,7 @@ import org.springframework.boot.diagnostics.FailureAnalyzedException;
  *       {@code hashtagcms-api} on the classpath, so it is for the bundle.</li>
  *   <li>{@code mode=api}, or {@code remote}: over HTTP from a HashtagCMS API, with no database connection. Set
  *       {@code api-base-url} to the API's base URL, including its prefix, for example
- *       {@code https://admin.example.com/hashtag-cms/api}.</li>
+ *       {@code https://admin.example.com/hashtag-cms/api/hashtagcms}.</li>
  * </ul>
  *
  * <p>The app refuses to start, and says why, when the mode is not one of those four values or when the mode is
@@ -29,7 +29,7 @@ public class FrontendDataProperties implements InitializingBean {
 
     /**
      * Base URL of the HashtagCMS API, including its prefix, with no trailing slash. Required in {@code api} mode.
-     * Example: {@code https://admin.example.com/hashtag-cms/api}.
+     * Example: {@code https://admin.example.com/hashtag-cms/api/hashtagcms}.
      */
     private String apiBaseUrl = "";
 
@@ -77,7 +77,7 @@ public class FrontendDataProperties implements InitializingBean {
             throw new FailureAnalyzedException(
                     FrontendDataMode.PROPERTY + " is api, but htcms.frontend.data.api-base-url is not set.",
                     "Set htcms.frontend.data.api-base-url (env HTCMS_FRONTEND_DATA_API_BASE_URL) to the API's base URL, "
-                            + "for example https://admin.example.com/hashtag-cms/api, or run "
+                            + "for example https://admin.example.com/hashtag-cms/api/hashtagcms, or run "
                             + "./htcms cms:setup-standalone --api-url <url>.");
         }
     }

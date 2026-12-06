@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Bundle-level web configuration. URL prefixing for admin ({@code /admin}) and API
- * ({@code /api}) controllers now ships with those modules ({@code AdminWebConfig} /
+ * ({@code /api/hashtagcms}) controllers now ships with those modules ({@code AdminWebConfig} /
  * {@code ApiWebConfig}) so it also applies when a module is used standalone; this
  * class only carries bundle-wide concerns such as locale handling. Frontend
  * controllers remain at root {@code /}.

@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CsrfProtectionMatcherTest {
 
-    private final CsrfProtectionMatcher matcher = new CsrfProtectionMatcher("/admin", "/api");
+    private final CsrfProtectionMatcher matcher = new CsrfProtectionMatcher("/admin", "/api/hashtagcms");
 
     private static MockHttpServletRequest req(String method, String uri) {
         MockHttpServletRequest r = new MockHttpServletRequest(method, uri);
@@ -32,14 +32,14 @@ class CsrfProtectionMatcherTest {
         assertThat(matcher.matches(req("GET", "/admin/page/edit/12"))).isFalse();
         assertThat(matcher.matches(req("GET", "/admin/publisher/edit/1"))).isFalse();
         assertThat(matcher.matches(req("GET", "/blog/destroy"))).isFalse();
-        assertThat(matcher.matches(req("GET", "/api/cache/keys"))).isFalse();
+        assertThat(matcher.matches(req("GET", "/api/hashtagcms/private/cache/v1/keys"))).isFalse();
     }
 
     @Test
     void cacheClearingNeedsATokenUnlessBearerAuthenticated() {
-        assertThat(matcher.matches(req("GET", "/api/cache/clear-all"))).isTrue();
-        assertThat(matcher.matches(req("GET", "/api/private/cache/clear-key"))).isTrue();
-        MockHttpServletRequest bearer = req("GET", "/api/cache/clear-all");
+        assertThat(matcher.matches(req("GET", "/api/hashtagcms/private/cache/v1/clear-all"))).isTrue();
+        assertThat(matcher.matches(req("GET", "/api/hashtagcms/private/cache/v1/clear-key"))).isTrue();
+        MockHttpServletRequest bearer = req("GET", "/api/hashtagcms/private/cache/v1/clear-all");
         bearer.addHeader("Authorization", "Bearer 1|abc");
         assertThat(matcher.matches(bearer)).isFalse();
     }
@@ -49,7 +49,7 @@ class CsrfProtectionMatcherTest {
         assertThat(matcher.matches(req("POST", "/admin/page/save"))).isTrue();
         assertThat(matcher.matches(req("POST", "/login"))).isTrue();
         assertThat(matcher.matches(req("DELETE", "/admin/page/destroy/1"))).isTrue();
-        assertThat(matcher.matches(req("POST", "/api/auth/login"))).isFalse();
+        assertThat(matcher.matches(req("POST", "/api/hashtagcms/public/user/v1/login"))).isFalse();
         assertThat(matcher.matches(req("POST", "/install/save"))).isFalse();
     }
 

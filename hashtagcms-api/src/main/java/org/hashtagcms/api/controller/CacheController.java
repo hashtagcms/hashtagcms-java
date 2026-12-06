@@ -35,12 +35,12 @@ import java.util.Map;
  * token of an admin is required ({@code 401} without a token, a session cookie included; {@code 403} for a user
  * who is not an admin).</p>
  *
- * <p>Like PHP ({@code Route::match(['get','post'], ...)}), every endpoint accepts GET and POST.</p>
+ * <p>As in PHP, {@code keys} is GET and the clear actions are POST only.</p>
  *
- * <p>Mounted at {@code <htcms.api.prefix>/cache} (default {@code /api/cache}).</p>
+ * <p>Mounted at {@code <route-prefix>/private/cache/v1} (default {@code /api/hashtagcms/private/cache/v1}).</p>
  */
 @RestController
-@RequestMapping({"/cache", "/private/cache"})
+@RequestMapping("/private/cache/v1")
 public class CacheController {
 
     private final CacheManager cacheManager;
@@ -53,7 +53,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::index} — list cache keys matching a glob pattern. */
-    @RequestMapping(value = {"/keys", "/v1/keys"}, method = {RequestMethod.GET, RequestMethod.POST})
+    @GetMapping("/keys")
     public ResponseEntity<?> index(@RequestParam(value = "pattern", defaultValue = "*") String pattern) {
         ResponseEntity<?> denied = requireAuth();
         if (denied != null) return denied;
@@ -67,7 +67,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearAll} — flush every cache. */
-    @RequestMapping(value = {"/clear-all", "/v1/clear-all"}, method = RequestMethod.POST)
+    @PostMapping("/clear-all")
     public ResponseEntity<?> clearAll() {
         ResponseEntity<?> denied = requireAuth();
         if (denied != null) return denied;
@@ -88,7 +88,7 @@ public class CacheController {
      * and optionally {@code cache} (the cache name); without {@code cache} the raw Redis
      * key is deleted directly.
      */
-    @RequestMapping(value = {"/clear-key", "/v1/clear-key"}, method = RequestMethod.POST)
+    @PostMapping("/clear-key")
     public ResponseEntity<?> clearKey(@RequestParam(value = "key", required = false) String key,
                                       @RequestParam(value = "cache", required = false) String cacheName) {
         ResponseEntity<?> denied = requireAuth();
@@ -111,7 +111,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearSiteConfig} — clear the site-config cache. */
-    @RequestMapping(value = {"/clear-site-config", "/v1/clear-site-config"}, method = RequestMethod.POST)
+    @PostMapping("/clear-site-config")
     public ResponseEntity<?> clearSiteConfig(@RequestParam(value = "site", required = false) String site,
                                              @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();
@@ -122,7 +122,7 @@ public class CacheController {
     }
 
     /** PHP: {@code CacheController::clearLoadData} — clear the load-data caches. */
-    @RequestMapping(value = {"/clear-load-data", "/v1/clear-load-data"}, method = RequestMethod.POST)
+    @PostMapping("/clear-load-data")
     public ResponseEntity<?> clearLoadData(@RequestParam(value = "site", required = false) String site,
                                            @RequestHeader(value = "x-site", required = false) String siteHeader) {
         ResponseEntity<?> denied = requireAuth();

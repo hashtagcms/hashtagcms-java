@@ -23,9 +23,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Covers both the frontend module's fixed routes and the API module's equivalents
  * (e.g. {@code ApiCommonController}'s {@code /common/contact}, {@code /kpi/publish})
  * — matched by path <b>suffix</b> rather than exact equality, since the API module's
- * base path is configurable ({@code htcms.api.prefix} / {@code htcms.api.route-prefix})
- * and several of its endpoints have multiple aliases (e.g. {@code /auth/login},
- * {@code /user/login}, {@code /public/user/login} all end in {@code /login}).</p>
+ * base path is configurable ({@code htcms.api.route-prefix}, e.g.
+ * {@code /api/hashtagcms/public/user/v1/login} ends in {@code /login}).</p>
  *
  * <p>Runs via a plain {@link jakarta.servlet.Filter} (not a {@code @PostMapping}
  * interceptor) ordered <i>before</i> Spring Security's filter chain

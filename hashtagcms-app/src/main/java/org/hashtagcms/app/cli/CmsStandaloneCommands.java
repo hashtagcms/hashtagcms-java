@@ -30,12 +30,12 @@ public class CmsStandaloneCommands {
      */
     @Command(name = "cms:setup-standalone", description = "[#CMS]: Configure a standalone frontend that reads from a remote HashtagCMS API", group = "HashtagCMS")
     public String setupStandalone(
-            @Option(longName = "api-url", description = "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api") String apiUrl,
+            @Option(longName = "api-url", description = "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api/hashtagcms") String apiUrl,
             @Option(longName = "internal-key", description = "Shared secret matching the API's htcms.api.internal-key (optional)") String internalKey,
             @Option(longName = "env-file", description = "The .env file to update", defaultValue = ".env") String envFile,
             @Option(longName = "force", description = "Overwrite keys that are already set", defaultValue = "false") boolean force) {
         if (apiUrl == null || apiUrl.isBlank()) {
-            return "Please pass --api-url, e.g. ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api";
+            return "Please pass --api-url, e.g. ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms";
         }
         String url = apiUrl.trim().replaceAll("/+$", "");
         if (!url.matches("https?://\\S+")) {

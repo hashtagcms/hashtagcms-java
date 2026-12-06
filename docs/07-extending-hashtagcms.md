@@ -56,7 +56,7 @@ public class ConsumerApplication { … }
 - `@EnableJpaRepositories` points at your repository package.
 
 ### 3. Configuration — [`application.properties`](../examples/consumer-app/src/main/resources/application.properties)
-Datasource, `htcms.admin.prefix` / `htcms.api.prefix`, pagination, and any `htcms.*`
+Datasource, `htcms.admin.prefix` / `htcms.api.route-prefix`, pagination, and any `htcms.*`
 overrides (theme, labels, etc.). See [Configuration](03-configuration.md) and the
 [Configuration Reference](04-config-reference.md).
 

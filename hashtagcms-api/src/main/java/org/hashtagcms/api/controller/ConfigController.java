@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping({"/sites", "/public/sites", "/configs", "/public/configs"})
+@RequestMapping("/public/configs/v1")
 public class ConfigController {
 
     /**
@@ -42,7 +42,7 @@ public class ConfigController {
      * @apiNote The endpoint is idempotent and safe for frequent polling.
      *          It includes built-in caching and fallback mechanisms.
      */
-    @GetMapping({"/site-configs", "/v1/site-configs"})
+    @GetMapping("/site-configs")
     public ResponseEntity<ConfigData> getSiteConfig(
             final LoadDataRequest request,
             @RequestHeader(value = "client_type", required = false) final String clientType

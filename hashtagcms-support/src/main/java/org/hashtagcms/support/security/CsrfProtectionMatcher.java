@@ -28,7 +28,7 @@ public class CsrfProtectionMatcher implements RequestMatcher {
 
     public CsrfProtectionMatcher(String adminPrefix, String apiPrefix) {
         this.adminPrefix = normalize(adminPrefix, "/admin");
-        this.apiPrefix = normalize(apiPrefix, "/api");
+        this.apiPrefix = normalize(apiPrefix, "/api/hashtagcms");
     }
 
     @Override
@@ -51,7 +51,7 @@ public class CsrfProtectionMatcher implements RequestMatcher {
 
     boolean isStateChangingGet(String path, boolean api) {
         if (api) {
-            return path.contains("/cache/clear-");
+            return path.contains("/cache/clear-") || path.contains("/cache/v1/clear-");
         }
         if (!path.startsWith(adminPrefix + "/")) {
             return false;

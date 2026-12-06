@@ -14,7 +14,7 @@ class ApiWebConfigTest {
 
     @Test
     void normalizePrefixFormatsCorrectly() {
-        assertThat(ApiWebConfig.normalize(null)).isEqualTo("/api");
+        assertThat(ApiWebConfig.normalize(null)).isEqualTo("/api/hashtagcms");
         assertThat(ApiWebConfig.normalize("")).isEqualTo("");
         assertThat(ApiWebConfig.normalize("/")).isEqualTo("");
         assertThat(ApiWebConfig.normalize("   ")).isEqualTo("");
@@ -28,17 +28,7 @@ class ApiWebConfigTest {
     }
 
     @Test
-    void resolvePrefixPrioritizesApiPrefix() {
-        MockEnvironment env = new MockEnvironment();
-        env.setProperty("htcms.api.prefix", "custom/api");
-        env.setProperty("htcms.api.route-prefix", "other/api");
-
-        String resolved = ApiWebConfig.resolvePrefix(env, null);
-        assertThat(resolved).isEqualTo("/custom/api");
-    }
-
-    @Test
-    void resolvePrefixFallsBackToRoutePrefix() {
+    void resolvePrefixUsesRoutePrefix() {
         MockEnvironment env = new MockEnvironment();
         env.setProperty("htcms.api.route-prefix", "api/v2");
 
@@ -47,20 +37,31 @@ class ApiWebConfigTest {
     }
 
     @Test
+    void blankRoutePrefixMountsAtRoot() {
+        MockEnvironment env = new MockEnvironment();
+        env.setProperty("htcms.api.route-prefix", "");
+
+        assertThat(ApiWebConfig.resolvePrefix(env, null)).isEqualTo("");
+    }
+
+    @Test
     void oldPrefixNamesAreNotRead() {
         MockEnvironment env = new MockEnvironment();
+        env.setProperty("htcms.api.prefix", "custom/api");
         env.setProperty("hashtagcmsapi.route_prefix", "api/hashtagcms_custom");
         env.setProperty("HASHTAGCMS_API_PREFIX", "api/env_prefix");
         env.setProperty("cms.api.prefix", "old/api");
 
-        assertThat(ApiWebConfig.resolvePrefix(env, null)).isEqualTo("/api");
+        assertThat(ApiWebConfig.resolvePrefix(env, null)).isEqualTo("/api/hashtagcms");
     }
 
     @Test
-    void resolvePrefixFallsBackToDefaultWhenEmpty() {
+    void resolvePrefixDefaultsToPhpPrefix() {
         MockEnvironment env = new MockEnvironment();
         String resolved = ApiWebConfig.resolvePrefix(env, null);
-        assertThat(resolved).isEqualTo("/api");
+        assertThat(resolved).isEqualTo("/api/hashtagcms");
+        assertThat(new ApiWebConfig().getApiPrefix()).isEqualTo("/api/hashtagcms");
+        assertThat(new ApiProperties().getEffectivePrefix()).isEqualTo("/api/hashtagcms");
     }
 
     @Test

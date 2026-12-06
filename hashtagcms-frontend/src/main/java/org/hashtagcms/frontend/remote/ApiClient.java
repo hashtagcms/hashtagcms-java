@@ -33,7 +33,7 @@ import java.util.Map;
  *       visitor.</li>
  * </ul>
  *
- * <p>Paths are the PHP API's ({@code /public/sites/v1/load-data} and so on), which the Java API also serves, so
+ * <p>Paths are the PHP API's ({@code /public/sites/v1/load-data} and so on), the same paths the Java API serves, so
  * this frontend works with either.</p>
  */
 @Slf4j

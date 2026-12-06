@@ -21,7 +21,7 @@ import org.apache.http.Header;
 
 
 @RestController
-@RequestMapping({"/sites", "/public/sites"})
+@RequestMapping("/public/sites/v1")
 public class LoadDataController {
 
     @Autowired
@@ -56,7 +56,7 @@ public class LoadDataController {
      * @return ResponseEntity containing the content response with data to display on app/web
      * @throws Exception
      */
-    @GetMapping({"/load-data", "/v1/load-data"})
+    @GetMapping("/load-data")
     public ResponseEntity<ContentResponse> loadData(final HttpServletRequest httpRequest,
                                                   final @Valid LoadDataRequest loadDataRequest,
                                                   @RequestHeader(value = "client_type", required = false) final String clientType) throws Exception {
@@ -85,7 +85,7 @@ public class LoadDataController {
      * clients render natively from the module data). PHP reuses the same data source and
      * just {@code unset($result['html'])}.
      */
-    @GetMapping({"/load-data-mobile", "/v1/load-data-mobile"})
+    @GetMapping("/load-data-mobile")
     public ResponseEntity<ContentResponse> loadDataMobile(final HttpServletRequest httpRequest,
                                                           final @Valid LoadDataRequest loadDataRequest,
                                                           @RequestHeader(value = "client_type", required = false) final String clientType) throws Exception {
@@ -105,7 +105,7 @@ public class LoadDataController {
      * (PHP {@code PageResource} rows), cached per site, lang, platform, category, limit and page. See
      * {@link org.hashtagcms.api.service.BlogLatestService}.
      */
-    @GetMapping({"/blog/latests", "/v1/blog/latests", "/blog-latests"})
+    @GetMapping("/blog/latests")
     public ResponseEntity<?> blogLatests(
             @RequestParam(value = "site", required = false) String site,
             @RequestHeader(value = "x-site", required = false) String siteHeader,
@@ -140,7 +140,7 @@ public class LoadDataController {
      * same keys as {@code blog/latests}). The category defaults to {@code blog}. 404 when there is no such page.
      * A frontend in {@code api} mode uses it for its {@code /blog/story/...} JSON.
      */
-    @GetMapping({"/blog/story", "/v1/blog/story"})
+    @GetMapping("/blog/story")
     public ResponseEntity<?> blogStory(
             @RequestParam(value = "site", required = false) String site,
             @RequestHeader(value = "x-site", required = false) String siteHeader,

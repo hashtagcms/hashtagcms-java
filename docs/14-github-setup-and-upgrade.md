@@ -51,7 +51,7 @@ This runs the Flyway baseline (`V1__baseline.sql`), seeds `classpath:db/seed/*.j
 ```
 - Frontend: `http://localhost:8082/hashtag-cms/`
 - Admin: `http://localhost:8082/hashtag-cms/admin/dashboard`
-- API: `http://localhost:8082/hashtag-cms/api/`
+- API: `http://localhost:8082/hashtag-cms/api/hashtagcms/`
 
 ---
 
@@ -104,5 +104,5 @@ Items identified during the security audit of `hashtagcms-java`:
 | **High** | `WebSecurityConfig` (CSRF & Remember-Me) | `.csrf(AbstractHttpConfigurer::disable)` is set globally despite CSRF tokens wired in admin templates; `rememberMe` uses hardcoded key `"hashtagcms-remember-me"` and `alwaysRemember(true)` | Re-enable CSRF for `/admin/**` and web forms (exempt only stateless `/api/**`), externalize remember-me key to env var, disable `alwaysRemember(true)` |
 | **High** | `QueryServiceModuleLoader` (SQL Injection) | `:key` placeholders are substituted with `String.replaceAll(...)` directly into native SQL (`entityManager.createNativeQuery`) | Use JPA named parameters (`query.setParameter(...)`) or `NamedParameterJdbcTemplate` |
 | **Medium** | `RedisCacheConfig` (Deserialization) | `BasicPolymorphicTypeValidator` allows `Object.class` | Restrict `allowIfSubType` to `org.hashtagcms.` and safe `java.util.` / `java.time.` classes |
-| **Medium** | `CacheController` (`/api/cache/**`) | `requireAuth()` allows any non-anonymous user (including frontend `Visitor` accounts) to list/flush caches | Require `Staff`/Admin role or an admin API token/`api_secret` |
+| **Medium** | `CacheController` (`/api/hashtagcms/private/cache/**`) | `requireAuth()` allows any non-anonymous user (including frontend `Visitor` accounts) to list/flush caches | Require `Staff`/Admin role or an admin API token/`api_secret` |
 | **Medium** | `application.properties` & Rate Limiting | Default fallback passwords (`root_password`, `redis_password`); `ApiProperties.Throttle` limits are defined but not enforced | Remove insecure fallbacks in prod profiles; add a rate-limiting filter/interceptor for login, register, password reset, contact, and KPI routes |

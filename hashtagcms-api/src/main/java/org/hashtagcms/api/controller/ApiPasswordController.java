@@ -43,7 +43,7 @@ import java.util.Optional;
  * <p>Both are rate limited as {@code password-reset}.</p>
  */
 @RestController
-@RequestMapping({"/auth", "/public/user", "/user"})
+@RequestMapping("/public/user/v1/password")
 public class ApiPasswordController {
 
     static final String NO_USER = "We can't find a user with that e-mail address.";
@@ -73,7 +73,7 @@ public class ApiPasswordController {
         this.internalKey = internalKey;
     }
 
-    @PostMapping({"/password/forgot", "/v1/password/forgot"})
+    @PostMapping("/forgot")
     public ResponseEntity<?> forgot(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         String email = param("email", body, request);
         if (!PublicFormRules.isValidEmail(email)) {
@@ -102,7 +102,7 @@ public class ApiPasswordController {
         return ResponseEntity.ok(out);
     }
 
-    @PostMapping({"/password/reset", "/v1/password/reset"})
+    @PostMapping("/reset")
     public ResponseEntity<?> reset(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         String email = param("email", body, request);
         String token = param("token", body, request);

@@ -11,13 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifies that configuring a custom API prefix (via htcms.api.prefix)
+ * Verifies that configuring a custom API prefix (via htcms.api.route-prefix)
  * dynamically moves all API endpoints under the configured prefix.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
-                "htcms.api.prefix=custom/api/v2"
+                "htcms.api.route-prefix=custom/api/v2"
         }
 )
 @AutoConfigureMockMvc
@@ -33,12 +33,12 @@ class CustomApiPrefixIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("okay"));
 
-        // Default /api should no longer match and return 404
-        mockMvc.perform(get("/api/health-check"))
+        // The default /api/hashtagcms should no longer match
+        mockMvc.perform(get("/api/hashtagcms/health-check"))
                 .andExpect(status().isNotFound());
 
         // Parity stub route should also live under custom prefix
-        mockMvc.perform(get("/custom/api/v2/service/v1/load-module"))
+        mockMvc.perform(get("/custom/api/v2/public/service/v1/load-module"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("will be available in later version"));
     }

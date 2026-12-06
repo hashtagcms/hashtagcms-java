@@ -96,7 +96,7 @@ public class HomeController {
      *
      * <p>The first segment is regex-constrained to exclude the static-resource roots
      * ({@code assets}, {@code webjars}) so those requests fall through to the resource
-     * handler; admin ({@code /admin/**}) and API ({@code /api/**}) already own their more
+     * handler; admin ({@code /admin/**}) and API ({@code /api/hashtagcms/**}) already own their more
      * specific prefixes. {@code {*rest}} captures the remaining segments at any depth.</p>
      */
     @org.springframework.web.bind.annotation.RequestMapping(

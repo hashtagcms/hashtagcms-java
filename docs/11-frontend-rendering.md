@@ -54,7 +54,7 @@ Query params override URL parts: `?lang=` > URL segment > default (same for `pla
 The category can be **any depth** (the mapping is `/{p1}/{*rest}`), so deep params like
 `/en/web/blog/2026/01/my-post` keep the full remainder as the category. The first segment
 is regex-constrained to exclude the static-resource roots (`assets`, `webjars`) so those
-requests fall through to the resource handler; admin (`/admin/**`) and API (`/api/**`) own
+requests fall through to the resource handler; admin (`/admin/**`) and API (`/api/hashtagcms/**`) own
 their own more-specific prefixes (the filter also skips those roots). Unknown deep paths
 resolve to a graceful **404**.
 
@@ -124,7 +124,7 @@ is a pluggable seam with two shipped implementations:
 - **Remote provider** — calls a headless HashtagCMS API over HTTP, so the frontend can
   run detached from the data tier.
 
-This is the exact same code path the `/api/sites/load-data` endpoint uses, so web pages
+This is the exact same code path the `/api/hashtagcms/public/sites/v1/load-data` endpoint uses, so web pages
 and headless clients always see identical data.
 
 ### What `LoadDataService` assembles

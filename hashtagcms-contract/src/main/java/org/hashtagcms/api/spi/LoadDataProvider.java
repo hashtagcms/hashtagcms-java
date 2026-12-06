@@ -16,7 +16,7 @@ import java.util.Map;
  * can come from:
  * <ul>
  *   <li>the in-process {@code LocalLoadDataProvider} (direct DB access), or</li>
- *   <li>a remote {@code RemoteLoadDataProvider} that calls {@code /api/sites/load-data}
+ *   <li>a remote {@code RemoteLoadDataProvider} that calls {@code /api/hashtagcms/public/sites/v1/load-data}
  *       over HTTP (decoupled deployment), or</li>
  *   <li>a consumer-supplied implementation.</li>
  * </ul>

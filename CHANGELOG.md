@@ -12,6 +12,15 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **The API has PHP's paths.** It now lives under `/api/hashtagcms` (PHP's default `route_prefix`) instead of `/api`,
+  and answers only the paths PHP has: `health-check`, `public/user/v1/{register,login,password/forgot,password/reset}`,
+  `public/configs/v1/site-configs`, `public/sites/v1/{load-data,load-data-mobile,blog/latests,blog/story}`,
+  `public/service/v1/{load-module,load-hook}`, `public/common/v1/{comments,comment,contact,newsletter,subscribe,configure}`,
+  `public/kpi/v1/publish`, `private/cache/v1/{keys,clear-*}` and `user/v1/{me,validate,profile,logout}`. The
+  Java-only shortcuts (`/auth/login`, `/sites/load-data`, `/cache/keys`, `/analytics/publish` and the like) are gone,
+  and `private/cache/v1/keys` is GET only, as in PHP. `htcms.api.route-prefix` (env `HTCMS_API_PREFIX`, default
+  `api/hashtagcms`) is now the only prefix setting: `htcms.api.prefix` is no longer read. A frontend in `api` mode
+  adds `/hashtagcms` to its `api-base-url`, for example `http://localhost:8082/hashtag-cms/api/hashtagcms`.
 - **Cache clear routes are POST only.** `cache/clear-all`, `clear-key`, `clear-site-config` and `clear-load-data`
   no longer answer GET (a GET can be fired by an image tag or a link preview). Change any script that uses GET.
 - **API errors have `message` and `status`.** The error body is now `{"message", "status", "errors": [...]}`, so it
@@ -53,12 +62,12 @@ yet, so these changes will ship in the first Maven Central release.
   `pagination.*` became `htcms.admin.pagination.*`, and so on). HashtagCMS environment variables follow:
   `CMS_*` became `HTCMS_*`, `HTCMS_FE_*` became `HTCMS_FRONTEND_*`, and `CACHE_ENABLED` became `HTCMS_CACHE_ENABLED`.
   The frontend's internal key is now the same `htcms.api.internal-key` (`HTCMS_API_INTERNAL_KEY`) that the API checks.
-  The API prefix is read only from `htcms.api.prefix` and `htcms.api.route-prefix`. The old names are not read any
+  The API prefix is read only from `htcms.api.route-prefix`. The old names are not read any
   more. See `docs/16-property-names.md` for the full table. Rename the keys in your `.env` and
   `config/application.properties`.
 - **Frontend data mode is `database` or `api`.** `htcms.frontend.data.mode` defaults to `database`; `local` and
   `remote` still work and mean the same. In `api` mode `htcms.frontend.data.api-base-url` must be set, and it now
-  includes the API prefix (for example `https://admin.example.com/hashtag-cms/api`); it has no default. A wrong mode
+  includes the API prefix (for example `https://admin.example.com/hashtag-cms/api/hashtagcms`); it has no default. A wrong mode
   value or a missing URL stops startup with the fix. `cms:setup-standalone` writes `api`.
 - **Themes come from the themes table only.** `htcms.fe.theme` and `htcms.fe.theme_assets` are removed. Each page uses
   its category's theme, and templates and assets are read from `views/fe/<directory>/` and `assets/fe/<directory>/`.
@@ -99,7 +108,7 @@ yet, so these changes will ship in the first Maven Central release.
   frontend forms, as in PHP 3.1.3. New `PublicFormRulesTest`.
 - **Raw brackets in a query string** (`?category[]=a`) reach the API instead of Tomcat's HTML 400
   (`server.tomcat.relaxed-query-chars=[,]` in the bundle).
-- **Cache API: a bearer token and an admin role.** `/api/cache/**` accepted any signed-in admin session cookie and
+- **Cache API: a bearer token and an admin role.** `/api/hashtagcms/private/cache/**` accepted any signed-in admin session cookie and
   any Staff user. It now needs a Sanctum-style bearer token (401 "Unauthenticated." without one) for a Staff user with
   the admin, super-admin or super-duper-admin role (else 403 "Forbidden. Admin access required."), as in PHP. A valid
   bearer token now always decides who the API caller is, even when the request also carries a session.
@@ -159,7 +168,7 @@ yet, so these changes will ship in the first Maven Central release.
 - **Login redirect:** after sign-in, `?redirect=` is followed only when it is a path on this site and is not the login
   page (`SafeRedirects.isLoginPage`). Ported from PHP 3.1.2.
 - **Rate limits** now also cover subscribe and configure (newsletter limit), profile updates (new `profile` limit,
-  5 per minute, as in PHP), and cache actions on POST and on the `/v1` routes.
+  5 per minute, as in PHP), and cache actions.
 - **Bearer tokens** use the configured API prefix instead of assuming `/api`.
 - **Web installer: the first browser owns it.** The install code is gone (`htcms.installer.code` and
   `HTCMS_INSTALLER_CODE` are no longer read, and the log no longer prints a code). The browser that opens `/install`
@@ -252,7 +261,7 @@ yet, so these changes will ship in the first Maven Central release.
 - **Festivals:** festivals that are published and showing today now reach the page, as in PHP. The first one's body
   class goes before the theme's and its image becomes the page background. Each festival with a lottie file gets its
   own player with its settings (autoplay, loop, controls, hover, mode, speed, direction, size and position). Site config
-  (`/api/sites/configs`) returns them under `festivals`.
+  (`public/configs/v1/site-configs`) returns them under `festivals`.
 - **Modules in the theme skeleton** (`%{cms.module.<alias>}%`) are rendered. They were loaded but the placeholder was
   left on the page.
 - **Modules inside module views:** a `%{cms.module.<alias>}%` printed by a module's view is replaced with that module,

@@ -131,7 +131,7 @@ spring.datasource.password=change-me
 # CMS route prefixes
 server.servlet.context-path=/
 htcms.admin.prefix=/admin
-htcms.api.prefix=/api
+htcms.api.route-prefix=api/hashtagcms
 
 # Pagination
 htcms.admin.pagination.items-per-page=20
@@ -200,7 +200,7 @@ Then open your app (Spring Boot's default port is 8080 with no context path; the
 
 - **Admin panel** — `http://localhost:8080/admin/dashboard`
 - **Frontend** — `http://localhost:8080/`
-- **REST API** — `http://localhost:8080/api/`
+- **REST API** — `http://localhost:8080/api/hashtagcms/` (for example `/api/hashtagcms/health-check`)
 
 Log in with the admin you set in `cms:install`.
 

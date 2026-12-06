@@ -46,7 +46,7 @@ values are valid, and none of them logs a warning.
 In `api` mode the frontend also needs:
 
 ```properties
-htcms.frontend.data.api-base-url=https://admin.example.com/hashtag-cms/api   # includes the API prefix
+htcms.frontend.data.api-base-url=https://admin.example.com/hashtag-cms/api/hashtagcms   # includes the API prefix
 htcms.api.internal-key=...   # optional; the same key the API checks
 htcms.frontend.domains=www.example.com=htcms   # host=site context pairs
 ```
@@ -248,11 +248,10 @@ for one works with the other:
   dev environment; `queryStatement` and `queryAs` only in a local or dev environment. PHP's local is
   `APP_ENV=local`; Java's is a `local` or `dev` Spring profile.
 - **`storeId` is optional** in load-data, as in PHP.
-- **The prefix is the one difference in the URLs.** Everything after it is the same (`/public/sites/v1/load-data`,
-  `/health-check`...), but PHP's API lives under `/api/hashtagcms` and Java's under `/api` (and the bundle's
-  `/hashtag-cms` context path). Put the whole prefix in `api-base-url`, for example
-  `https://php-site.example.com/api/hashtagcms`, or make the two match with PHP's `HASHTAGCMS_API_PREFIX` or Java's
-  `htcms.api.prefix`.
+- **The URLs are the same.** Both APIs live under `/api/hashtagcms` by default (`/public/sites/v1/load-data`,
+  `/health-check`...); the Java bundle adds its `/hashtag-cms` context path in front. Put the whole prefix in
+  `api-base-url`, for example `https://php-site.example.com/api/hashtagcms`. PHP's `HASHTAGCMS_API_PREFIX` and Java's
+  `htcms.api.route-prefix` (env `HTCMS_API_PREFIX`) change it.
 - **Empty objects.** PHP sends an empty object as `[]`; the frontend's reader treats an empty array as no
   object.
 - **Theme HTML.** Both APIs build `html` as PHP's `DataLoader::getHtmlMetaData` does:

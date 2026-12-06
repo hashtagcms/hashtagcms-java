@@ -40,8 +40,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     private final ApiTokenService apiTokenService;
     private final UserRepository userRepository;
 
-    /** The API URL prefix with a trailing slash, e.g. {@code /api/}; follows {@code htcms.api.prefix}. */
-    private String apiPrefix = "/api/";
+    /** The API URL prefix with a trailing slash, e.g. {@code /api/hashtagcms/}; follows {@code htcms.api.route-prefix}. */
+    private String apiPrefix = "/api/hashtagcms/";
 
     public BearerTokenAuthenticationFilter(ApiTokenService apiTokenService, UserRepository userRepository) {
         this.apiTokenService = apiTokenService;
@@ -52,7 +52,7 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     void setPrefix(Environment env, org.springframework.beans.factory.ObjectProvider<ApiProperties> properties) {
         String p = ApiWebConfig.resolvePrefix(env, properties.getIfAvailable());
-        this.apiPrefix = (p == null || p.isBlank() ? "/api" : p) + "/";
+        this.apiPrefix = (p == null ? "" : p) + "/";
     }
 
     @Override

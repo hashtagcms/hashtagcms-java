@@ -51,9 +51,9 @@ Every URL is `<context path><prefix><route>`. All three parts are settings:
 |---|---|---|---|
 | `server.servlet.context-path` | `SERVER_SERVLET_CONTEXT_PATH` | `/hashtag-cms` | `/` to serve from the root |
 | `htcms.admin.prefix` | `HTCMS_ADMIN_PREFIX` | `/admin` | `/cms-admin` |
-| `htcms.api.prefix` | `HTCMS_API_PREFIX` | `/api` | `/api/v1` |
+| `htcms.api.route-prefix` | `HTCMS_API_PREFIX` | `api/hashtagcms` (as PHP) | `api/v1` |
 
-For example, `SERVER_SERVLET_CONTEXT_PATH=/` and `HTCMS_API_PREFIX=/api/v1` give
+For example, `SERVER_SERVLET_CONTEXT_PATH=/` and `HTCMS_API_PREFIX=api/v1` give
 `http://localhost:8082/`, `http://localhost:8082/admin/dashboard` and
 `http://localhost:8082/api/v1/`. Links, redirects and asset URLs follow these values;
 a root context never produces `//` links. The library modules don't set a context
@@ -61,8 +61,7 @@ path, so a consumer app keeps its own.
 
 ## `hashtagcmsapi.properties`
 API-specific settings (mirrors PHP `hashtagcmsapi.php`).
--   `htcms.api.prefix`: Spring MVC path prefix for API controllers (`/api`).
--   `htcms.api.route-prefix`: Base prefix for API routes (`api/hashtagcms`).
+-   `htcms.api.route-prefix`: Base path of every API route (`api/hashtagcms`, PHP `route_prefix`).
 -   `htcms.api.login-session`: Login session lifetime (e.g. `+ 1 year`).
 -   `htcms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-config-ttl`).
 -   `htcms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).

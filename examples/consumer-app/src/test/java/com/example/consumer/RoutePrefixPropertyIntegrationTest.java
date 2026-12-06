@@ -33,8 +33,8 @@ class RoutePrefixPropertyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("okay"));
 
-        // Default /api should no longer match
-        mockMvc.perform(get("/api/health-check"))
+        // The default /api/hashtagcms should no longer match
+        mockMvc.perform(get("/api/hashtagcms/health-check"))
                 .andExpect(status().isNotFound());
     }
 }

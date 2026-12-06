@@ -46,9 +46,9 @@ class FrontendDataModeTest {
         p.setMode("api");
         assertThatThrownBy(p::afterPropertiesSet).isInstanceOf(FailureAnalyzedException.class)
                 .hasMessageContaining("api-base-url is not set");
-        p.setApiBaseUrl(" https://admin.example.com/hashtag-cms/api/ ");
+        p.setApiBaseUrl(" https://admin.example.com/hashtag-cms/api/hashtagcms/ ");
         p.afterPropertiesSet();
-        assertThat(p.getApiBaseUrl()).isEqualTo("https://admin.example.com/hashtag-cms/api");
+        assertThat(p.getApiBaseUrl()).isEqualTo("https://admin.example.com/hashtag-cms/api/hashtagcms");
         assertThat(p.dataMode()).isEqualTo(FrontendDataMode.API);
 
         p.setMode("sideways");

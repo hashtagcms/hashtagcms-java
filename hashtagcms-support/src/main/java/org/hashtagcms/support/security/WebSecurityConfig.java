@@ -43,8 +43,8 @@ public class WebSecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix:/admin}")
     private String adminPrefix;
 
-    /** API URL prefix ({@code htcms.api.prefix}); its unsafe methods are token-authenticated and CSRF-exempt. */
-    @org.springframework.beans.factory.annotation.Value("${htcms.api.prefix:/api}")
+    /** API URL prefix ({@code htcms.api.route-prefix}, as PHP route_prefix); its unsafe methods are token-authenticated and CSRF-exempt. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.api.route-prefix:api/hashtagcms}")
     private String apiPrefix;
 
     /**

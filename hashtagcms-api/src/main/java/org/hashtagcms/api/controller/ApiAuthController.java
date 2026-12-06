@@ -32,13 +32,12 @@ import java.util.Optional;
 
 /**
  * Token-based API auth — Java counterpart of the PHP {@code Api/AuthController}
- * (Sanctum). Mounted under {@code <htcms.api.prefix>/auth} (default {@code /api/auth})
- * and aliased under {@code /api/public/user/v1} and {@code /api/user/v1}.
+ * (Sanctum). Same paths as PHP: {@code <route-prefix>/public/user/v1/register|login} and
+ * {@code <route-prefix>/user/v1/me|validate|profile|logout} (default prefix {@code /api/hashtagcms}).
  * Tokens are issued/verified by {@link ApiTokenService}. {@code me}/{@code logout}/
  * {@code profile} require a valid {@code Bearer <token>} in {@code Authorization}.
  */
 @RestController
-@RequestMapping({"/auth", "/public/user", "/user"})
 public class ApiAuthController {
 
     private final UserRepository userRepository;
@@ -73,7 +72,7 @@ public class ApiAuthController {
     }
 
     /** PHP: {@code AuthController::register} — register a new user and issue an access token. */
-    @PostMapping({"/register", "/v1/register"})
+    @PostMapping("/public/user/v1/register")
     public ResponseEntity<?> register(@RequestParam(required = false) String name,
                                       @RequestParam(required = false) String email,
                                       @RequestParam(required = false) String password,
@@ -116,7 +115,7 @@ public class ApiAuthController {
     }
 
     /** PHP: {@code AuthController::login} — verify credentials, issue an access token. */
-    @PostMapping({"/login", "/v1/login"})
+    @PostMapping("/public/user/v1/login")
     public ResponseEntity<?> login(@RequestParam(required = false) String email,
                                    @RequestParam(required = false) String password,
                                    @RequestBody(required = false) Map<String, Object> body,
@@ -134,7 +133,7 @@ public class ApiAuthController {
      * PHP: {@code AuthController::me} / {@code validateToken} — current user for the bearer token. PHP returns a
      * bare {@code UserResource}, which Laravel wraps in {@code {"data": ...}}; this does the same.
      */
-    @GetMapping({"/me", "/v1/me", "/v1/validate"})
+    @GetMapping({"/user/v1/me", "/user/v1/validate"})
     public ResponseEntity<?> me(@RequestHeader(value = "Authorization", required = false) String auth) {
         User user = currentUser(auth);
         if (user == null) return unauthorized();
@@ -142,7 +141,7 @@ public class ApiAuthController {
     }
 
     /** PHP: {@code AuthController::logout} — revoke the presented token. */
-    @PostMapping({"/logout", "/v1/logout"})
+    @PostMapping("/user/v1/logout")
     public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String auth) {
         // PHP: auth:sanctum — no valid token, no logout (401).
         if (currentUser(auth) == null) return unauthorized();
@@ -151,7 +150,7 @@ public class ApiAuthController {
     }
 
     /** PHP: {@code AuthController::updateProfile} — update name + user_profiles for the token user. */
-    @PostMapping({"/update-profile", "/profile", "/v1/profile"})
+    @PostMapping("/user/v1/profile")
     public ResponseEntity<?> updateProfile(@RequestHeader(value = "Authorization", required = false) String auth,
                                            @RequestParam(required = false) String name,
                                            @RequestParam(name = "father_name", required = false) String fatherName,

@@ -9,30 +9,23 @@ import org.springframework.boot.context.properties.NestedConfigurationProperty;
  * {@code config/hashtagcmsapi.php}. Bound from {@code htcms.api.*} (see
  * {@code config/hashtagcmsapi.properties}).
  *
- * <p>The existing {@code @Value("${htcms.api.prefix}")} lookups keep working; this
- * class gives the same key a typed home and surfaces the rest of the PHP API
- * config (route prefix, login-session lifetime, cache TTLs) as
- * editable properties.
+ * <p>{@code route-prefix} is the one setting for the API's base path, as in PHP: every
+ * endpoint is served under it ({@code /api/hashtagcms/public/...}, {@code .../private/...},
+ * {@code .../user/...}).
  */
 @Data
 @ConfigurationProperties(prefix = "htcms.api")
 public class ApiProperties {
 
-    /** Spring MVC path prefix applied to API controllers (Java-specific), e.g. {@code /api}. */
-    private String prefix = "/api";
+    /**
+     * Base path of every HashtagCMS API route (PHP: {@code route_prefix}, env
+     * {@code HTCMS_API_PREFIX}), e.g. {@code api/hashtagcms}. Blank mounts the API at the root.
+     */
+    private String routePrefix = ApiWebConfig.DEFAULT_PREFIX;
 
-    /** Base prefix for all HashtagCms API routes (PHP: route_prefix), e.g. {@code api/hashtagcms}. */
-    private String routePrefix = "api/hashtagcms";
-
-    /** Returns the effective normalized API prefix. */
+    /** Returns the effective normalized API prefix, e.g. {@code /api/hashtagcms}. */
     public String getEffectivePrefix() {
-        if (prefix != null && !prefix.isBlank() && !"/api".equals(prefix)) {
-            return ApiWebConfig.normalize(prefix);
-        }
-        if (routePrefix != null && !routePrefix.isBlank() && !"api/hashtagcms".equals(routePrefix)) {
-            return ApiWebConfig.normalize(routePrefix);
-        }
-        return prefix != null ? ApiWebConfig.normalize(prefix) : "/api";
+        return routePrefix == null ? ApiWebConfig.normalize(ApiWebConfig.DEFAULT_PREFIX) : ApiWebConfig.normalize(routePrefix);
     }
 
     /** Login session lifetime (PHP: login_session), e.g. {@code + 1 year}. */

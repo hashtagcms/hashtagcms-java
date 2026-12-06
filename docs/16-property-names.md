@@ -74,7 +74,7 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 
 | Old | New |
 |---|---|
-| `cms.api.prefix` | `htcms.api.prefix` |
+| `cms.api.prefix`, `htcms.api.prefix` | `htcms.api.route-prefix` (one prefix setting, as in PHP) |
 | `cms.api.route-prefix`, `cms.api.routePrefix`, `hashtagcmsapi.route-prefix`, `hashtagcmsapi.route_prefix`, env `HASHTAGCMS_API_PREFIX` | `htcms.api.route-prefix` |
 | `cms.api.login-session`, `cms.api.login-session-expiry-format` | `htcms.api.login-session`, `htcms.api.login-session-expiry-format` |
 | `cms.api.cache.*` | `htcms.api.cache.*` |

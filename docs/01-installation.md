@@ -94,7 +94,7 @@ Then open:
 
 - **Admin Panel** — `http://localhost:8082/hashtag-cms/admin/dashboard`
 - **Frontend** — `http://localhost:8082/hashtag-cms/`
-- **REST API** — `http://localhost:8082/hashtag-cms/api/`
+- **REST API** — `http://localhost:8082/hashtag-cms/api/hashtagcms/`
 
 Log in with the admin you set in step 3.
 

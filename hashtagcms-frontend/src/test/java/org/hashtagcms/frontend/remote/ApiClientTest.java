@@ -27,7 +27,7 @@ class ApiClientTest {
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/api", exchange -> {
+        server.createContext("/api/hashtagcms", exchange -> {
             seen.clear();
             seen.put("method", exchange.getRequestMethod());
             seen.put("uri", exchange.getRequestURI().toString());
@@ -50,7 +50,7 @@ class ApiClientTest {
 
     private ApiClient client(String key) {
         return new ApiClient(http, JsonMapper.builder().build(),
-                "http://127.0.0.1:" + server.getAddress().getPort() + "/api", key);
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/api/hashtagcms", key);
     }
 
     @Test
@@ -58,7 +58,7 @@ class ApiClientTest {
         ApiClient.Response r = client("secret").get("/public/sites/v1/load-data",
                 Map.of("site", "htcms", "category", "a b"), "tok");
         assertThat(r.ok()).isTrue();
-        assertThat(seen.get("uri")).startsWith("/api/public/sites/v1/load-data?").contains("site=htcms").contains("category=a+b");
+        assertThat(seen.get("uri")).startsWith("/api/hashtagcms/public/sites/v1/load-data?").contains("site=htcms").contains("category=a+b");
         assertThat(seen.get("x-htcms-internal-key")).isEqualTo("secret");
         assertThat(seen.get("authorization")).isEqualTo("Bearer tok");
         assertThat(seen.get("accept")).isEqualTo("application/json");

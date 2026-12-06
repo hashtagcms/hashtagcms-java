@@ -39,8 +39,8 @@ Without the script: `java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar`, 
 |---|---|
 | Website | `http://localhost:8082/hashtag-cms/` |
 | Admin panel | `http://localhost:8082/hashtag-cms/admin` (sign-in page: `/hashtag-cms/login`) |
-| REST API | `http://localhost:8082/hashtag-cms/api/` |
-| Health check | `http://localhost:8082/hashtag-cms/api/health-check` |
+| REST API | `http://localhost:8082/hashtag-cms/api/hashtagcms/` |
+| Health check | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
 
 The port is `SERVER_PORT` (default 8082) and the path is `SERVER_SERVLET_CONTEXT_PATH` (default `/hashtag-cms`; set it
 to `/` to serve from the root). Docker uses the same port and path. `./cms` reads the same two settings, so it watches

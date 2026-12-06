@@ -167,8 +167,8 @@ The default port is 8082 (change it with `SERVER_PORT`). Then open:
 |---|---|
 | Website | `http://localhost:8082/hashtag-cms/` |
 | Admin panel | `http://localhost:8082/hashtag-cms/admin` (sign in with the admin from step 6) |
-| REST API | `http://localhost:8082/hashtag-cms/api/` |
-| Health check | `http://localhost:8082/hashtag-cms/api/health-check` |
+| REST API | `http://localhost:8082/hashtag-cms/api/hashtagcms/` |
+| Health check | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
 
 ### 8. Before going to production
 
@@ -263,7 +263,7 @@ public class MyCountryController extends BaseController<Country, Long> {
 ```
 
 `@HashtagAdminController` / `@HashtagApiController` also ensure your controller keeps
-the `/admin` / `/api` prefix even when it lives in your own package. Shipped
+the `/admin` / `/api/hashtagcms` prefix even when it lives in your own package. Shipped
 security beans (`SecurityFilterChain`, `PasswordEncoder`, …) are likewise
 `@ConditionalOnMissingBean` — define your own and it takes over.
 
@@ -297,12 +297,12 @@ work for consumer entities automatically.
 The frontend depends on the `LoadDataProvider` SPI, not a concrete service:
 
 - **Local** (default): `LocalLoadDataProvider` reads in-process from the DB.
-- **Remote**: an HTTP provider that calls `/api/sites/load-data` (decoupled deploy).
+- **Remote**: an HTTP provider that calls `/api/hashtagcms/public/sites/v1/load-data` (decoupled deploy).
 - **Custom**: declare your own `LoadDataProvider` bean and it wins.
 
 ```properties
 htcms.frontend.data.mode=database        # default; or api (local and remote also work)
-htcms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms/api   # api mode only
+htcms.frontend.data.api-base-url=http://localhost:8082/hashtag-cms/api/hashtagcms   # api mode only
 ```
 
 ---
@@ -410,5 +410,5 @@ docker compose exec app java -jar app.jar cms:install --admin-email you@example.
 # or open http://localhost:8082/hashtag-cms/install instead of running cms:install
 ```
 
-The site is at `http://localhost:8082/hashtag-cms/` (admin `/admin`, API `/api`), the same port and path as when you
+The site is at `http://localhost:8082/hashtag-cms/` (admin `/admin`, API `/api/hashtagcms`), the same port and path as when you
 run the jar yourself. To use a database you already run, delete the `db` service and set `SPRING_DATASOURCE_URL`.

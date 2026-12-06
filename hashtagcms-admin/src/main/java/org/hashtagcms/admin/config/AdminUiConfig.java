@@ -22,9 +22,17 @@ public class AdminUiConfig {
     @Value("${htcms.admin.pagination.next-sign}")          private String nextSign;
     private String contextPath = "";
     @Value("${htcms.admin.prefix}")              private String adminPrefix;
-    @Value("${htcms.api.prefix:}")               private String apiPrefix;
+    /** API base path with a leading slash, e.g. {@code /api/hashtagcms} (from {@code htcms.api.route-prefix}). */
+    private String apiPrefix = "/api/hashtagcms";
 
     private final AdminProperties admin;
+
+    @Value("${htcms.api.route-prefix:api/hashtagcms}")
+    void setApiPrefix(String routePrefix) {
+        String p = routePrefix == null ? "" : routePrefix.trim();
+        while (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        this.apiPrefix = p.isEmpty() ? "" : (p.startsWith("/") ? p : "/" + p);
+    }
 
     /** Normalised so a root context ({@code /}) never yields {@code //admin} links. */
     @Value("${server.servlet.context-path:}")

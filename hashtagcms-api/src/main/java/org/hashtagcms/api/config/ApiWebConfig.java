@@ -10,8 +10,8 @@ import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Applies the API URL prefix ({@code htcms.api.prefix} or {@code htcms.api.route-prefix},
- * default {@code /api}) to API controllers. A controller qualifies if it lives in the shipped
+ * Applies the API URL prefix ({@code htcms.api.route-prefix}, PHP {@code route_prefix},
+ * default {@code api/hashtagcms}) to API controllers. A controller qualifies if it lives in the shipped
  * {@code org.hashtagcms.api.controller} package <em>or</em> is annotated with
  * {@link HashtagApiController} — so a consumer's override controller in their own
  * package still maps under the configured API prefix.
@@ -20,10 +20,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class ApiWebConfig implements WebMvcConfigurer {
 
+    /** The property that sets the API's base path (PHP {@code hashtagcmsapi.route_prefix}). */
+    public static final String PROPERTY = "htcms.api.route-prefix";
+
+    /** PHP's default {@code route_prefix}. */
+    public static final String DEFAULT_PREFIX = "api/hashtagcms";
+
     private final String apiPrefix;
 
     public ApiWebConfig() {
-        this("/api");
+        this(DEFAULT_PREFIX);
     }
 
     public ApiWebConfig(String apiPrefix) {
@@ -36,51 +42,18 @@ public class ApiWebConfig implements WebMvcConfigurer {
     }
 
     /**
-     * Resolves the effective API prefix across supported configuration properties:
-     * <ol>
-     *   <li>{@code htcms.api.prefix} (Spring MVC path prefix for API controllers)</li>
-     *   <li>{@code htcms.api.route-prefix} (PHP {@code route_prefix}, from {@code hashtagcmsapi.properties})</li>
-     *   <li>{@link ApiProperties} bean values if present</li>
-     *   <li>Default: {@code /api}</li>
-     * </ol>
+     * Resolves the API prefix: {@code htcms.api.route-prefix} when set (blank means the root),
+     * else the {@link ApiProperties} bean, else {@code /api/hashtagcms}.
      */
     public static String resolvePrefix(Environment env, ApiProperties properties) {
-        String p = env != null ? env.getProperty("htcms.api.prefix") : null;
-        String rp = env != null ? env.getProperty("htcms.api.route-prefix") : null;
-
-        // 1. If htcms.api.prefix is explicitly set and NOT the default "/api", prefer it
-        if (p != null && !p.isBlank() && !"/api".equals(p.trim())) {
-            return normalize(p);
-        }
-
-        // 2. If route-prefix is provided and not default
-        if (rp != null && !rp.isBlank() && !"api/hashtagcms".equals(rp.trim())) {
+        String rp = env != null ? env.getProperty(PROPERTY) : null;
+        if (rp != null) {
             return normalize(rp);
         }
-
-        // 3. If htcms.api.prefix was explicitly set (e.g. "/api"), use it
-        if (p != null && !p.isBlank()) {
-            return normalize(p);
+        if (properties != null && properties.getRoutePrefix() != null) {
+            return normalize(properties.getRoutePrefix());
         }
-
-        // 4. Any specified route-prefix (even if "api/hashtagcms")
-        if (rp != null && !rp.isBlank()) {
-            return normalize(rp);
-        }
-
-        // 5. ApiProperties bean
-        if (properties != null) {
-            if (properties.getPrefix() != null && !properties.getPrefix().isBlank() && !"/api".equals(properties.getPrefix().trim())) {
-                return normalize(properties.getPrefix());
-            }
-            if (properties.getRoutePrefix() != null && !properties.getRoutePrefix().isBlank() && !"api/hashtagcms".equals(properties.getRoutePrefix().trim())) {
-                return normalize(properties.getRoutePrefix());
-            }
-            if (properties.getPrefix() != null && !properties.getPrefix().isBlank()) {
-                return normalize(properties.getPrefix());
-            }
-        }
-        return "/api";
+        return normalize(DEFAULT_PREFIX);
     }
 
     /**
@@ -91,7 +64,7 @@ public class ApiWebConfig implements WebMvcConfigurer {
      * - Blank or {@code "/"} returns {@code ""}
      */
     public static String normalize(String prefix) {
-        if (prefix == null) return "/api";
+        if (prefix == null) return normalize(DEFAULT_PREFIX);
         String trimmed = prefix.trim();
         if (trimmed.isEmpty() || "/".equals(trimmed)) {
             return "";

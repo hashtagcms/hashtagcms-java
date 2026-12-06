@@ -7,10 +7,10 @@
       "defaultValue": "/admin"
     },
     {
-      "name": "htcms.api.prefix",
+      "name": "htcms.api.route-prefix",
       "type": "java.lang.String",
-      "description": "URL path prefix for the HashtagCMS REST API (e.g. '/api').",
-      "defaultValue": "/api"
+      "description": "Base path of every HashtagCMS API route, as PHP's route_prefix (e.g. 'api/hashtagcms'). Env HTCMS_API_PREFIX.",
+      "defaultValue": "api/hashtagcms"
     },
     {
       "name": "htcms.frontend.data.mode",

@@ -37,7 +37,7 @@ class RateLimitFilterTest {
         // ...so a DIFFERENT alias ending in the same suffix (API's /auth/login) from the
         // same IP is blocked too: suffix matching, not per-controller exact-path matching.
         HttpServletResponse res2 = responseWithWriter();
-        filter.doFilterInternal(request("POST", "/api/auth/login", "1.2.3.4"), res2, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/login", "1.2.3.4"), res2, chain);
         verify(chain, times(1)).doFilter(any(), any()); // still 1 — not called again
         verify(res2).setStatus(429);
     }
@@ -49,10 +49,10 @@ class RateLimitFilterTest {
         RateLimitFilter filter = new RateLimitFilter(props);
         FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilterInternal(request("GET", "/api/cache/keys", "5.5.5.5"), responseWithWriter(), chain);
-        filter.doFilterInternal(request("POST", "/api/private/cache/v1/clear-all", "5.5.5.5"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("GET", "/api/hashtagcms/private/cache/v1/keys", "5.5.5.5"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/private/cache/v1/clear-all", "5.5.5.5"), responseWithWriter(), chain);
         HttpServletResponse third = responseWithWriter();
-        filter.doFilterInternal(request("POST", "/api/cache/clear-key", "5.5.5.5"), third, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/private/cache/v1/clear-key", "5.5.5.5"), third, chain);
 
         verify(chain, times(2)).doFilter(any(), any());
         verify(third).setStatus(429);
@@ -68,12 +68,12 @@ class RateLimitFilterTest {
         RateLimitFilter filter = new RateLimitFilter(props);
         FilterChain chain = mock(FilterChain.class);
 
-        filter.doFilterInternal(request("POST", "/api/auth/update-profile", "6.6.6.6"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/user/v1/profile", "6.6.6.6"), responseWithWriter(), chain);
         HttpServletResponse profile2 = responseWithWriter();
-        filter.doFilterInternal(request("POST", "/api/user/v1/profile", "6.6.6.6"), profile2, chain);
-        filter.doFilterInternal(request("POST", "/api/public/common/v1/subscribe", "6.6.6.6"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/user/v1/profile", "6.6.6.6"), profile2, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/common/v1/subscribe", "6.6.6.6"), responseWithWriter(), chain);
         HttpServletResponse configure = responseWithWriter();
-        filter.doFilterInternal(request("POST", "/api/public/common/v1/configure", "6.6.6.6"), configure, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/common/v1/configure", "6.6.6.6"), configure, chain);
 
         verify(chain, times(2)).doFilter(any(), any());
         verify(profile2).setStatus(429);
@@ -136,14 +136,14 @@ class RateLimitFilterTest {
         FilterChain chain = mock(FilterChain.class);
 
         // Two visitors behind one frontend server: each has its own budget.
-        filter.doFilterInternal(fromFrontend("/api/public/common/v1/comment", "secret", "203.0.113.1"), responseWithWriter(), chain);
-        filter.doFilterInternal(fromFrontend("/api/public/common/v1/comment", "secret", "203.0.113.2"), responseWithWriter(), chain);
+        filter.doFilterInternal(fromFrontend("/api/hashtagcms/public/common/v1/comment", "secret", "203.0.113.1"), responseWithWriter(), chain);
+        filter.doFilterInternal(fromFrontend("/api/hashtagcms/public/common/v1/comment", "secret", "203.0.113.2"), responseWithWriter(), chain);
         verify(chain, times(2)).doFilter(any(), any());
 
         // Without the key, X-Forwarded-For is ignored and the server's address is counted.
         HttpServletResponse spoofed = responseWithWriter();
-        filter.doFilterInternal(fromFrontend("/api/public/common/v1/comment", "wrong", "203.0.113.3"), responseWithWriter(), chain);
-        filter.doFilterInternal(fromFrontend("/api/public/common/v1/comment", "wrong", "203.0.113.4"), spoofed, chain);
+        filter.doFilterInternal(fromFrontend("/api/hashtagcms/public/common/v1/comment", "wrong", "203.0.113.3"), responseWithWriter(), chain);
+        filter.doFilterInternal(fromFrontend("/api/hashtagcms/public/common/v1/comment", "wrong", "203.0.113.4"), spoofed, chain);
         verify(spoofed).setStatus(429);
     }
 
@@ -153,9 +153,9 @@ class RateLimitFilterTest {
         props.setPasswordReset("1,1");
         RateLimitFilter filter = new RateLimitFilter(props);
         FilterChain chain = mock(FilterChain.class);
-        filter.doFilterInternal(request("POST", "/api/public/user/v1/password/forgot", "7.7.7.7"), responseWithWriter(), chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/password/forgot", "7.7.7.7"), responseWithWriter(), chain);
         HttpServletResponse second = responseWithWriter();
-        filter.doFilterInternal(request("POST", "/api/public/user/v1/password/reset", "7.7.7.7"), second, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/password/reset", "7.7.7.7"), second, chain);
         verify(second).setStatus(429);
     }
 

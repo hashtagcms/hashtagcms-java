@@ -67,7 +67,7 @@ public class ApiCommentController {
         this.internalKey = internalKey;
     }
 
-    @GetMapping({"/common/comments", "/common/v1/comments", "/public/common/v1/comments"})
+    @GetMapping("/public/common/v1/comments")
     public ResponseEntity<?> list(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         String site = knownSite(param("site", body, request), request);
         if (site == null) return siteRequired();
@@ -83,7 +83,7 @@ public class ApiCommentController {
         return ResponseEntity.ok(comments.comments(site, categoryId, pageId, newestFirst));
     }
 
-    @PostMapping({"/common/comment", "/common/v1/comment", "/public/common/v1/comment"})
+    @PostMapping("/public/common/v1/comment")
     public ResponseEntity<?> save(@RequestBody(required = false) Map<String, Object> body, HttpServletRequest request) {
         String name = param("name", body, request);
         String email = param("email", body, request);

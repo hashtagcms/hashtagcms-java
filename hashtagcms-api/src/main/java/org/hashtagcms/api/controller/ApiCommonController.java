@@ -38,7 +38,7 @@ public class ApiCommonController {
      * Health check endpoint.
      * PHP: {@code GET api/hashtagcms/health-check}
      */
-    @GetMapping({"/health-check", "/v1/health-check", "/public/health-check"})
+    @GetMapping("/health-check")
     public ResponseEntity<Map<String, Object>> healthCheck() {
         return ResponseEntity.ok(Map.of("result", "okay"));
     }
@@ -46,7 +46,7 @@ public class ApiCommonController {
     /**
      * PHP parity stub for load-module: {@code GET api/hashtagcms/public/service/v1/load-module}
      */
-    @GetMapping({"/service/load-module", "/service/v1/load-module", "/public/service/v1/load-module"})
+    @GetMapping("/public/service/v1/load-module")
     public ResponseEntity<Map<String, Object>> loadModule() {
         return ResponseEntity.ok(Map.of("result", "will be available in later version"));
     }
@@ -54,7 +54,7 @@ public class ApiCommonController {
     /**
      * PHP parity stub for load-hook: {@code GET api/hashtagcms/public/service/v1/load-hook}
      */
-    @GetMapping({"/service/load-hook", "/service/v1/load-hook", "/public/service/v1/load-hook"})
+    @GetMapping("/public/service/v1/load-hook")
     public ResponseEntity<Map<String, Object>> loadHook() {
         return ResponseEntity.ok(Map.of("result", "will be available in later version"));
     }
@@ -63,7 +63,7 @@ public class ApiCommonController {
      * Submit Contact Form.
      * PHP: {@code POST api/hashtagcms/public/common/v1/contact}
      */
-    @PostMapping({"/common/contact", "/public/common/v1/contact"})
+    @PostMapping("/public/common/v1/contact")
     public ResponseEntity<?> contact(@RequestParam(required = false) String name,
                                      @RequestParam(required = false) String email,
                                      @RequestParam(required = false) String phone,
@@ -105,7 +105,7 @@ public class ApiCommonController {
      * Submit Newsletter Subscription.
      * PHP: {@code POST api/hashtagcms/public/common/v1/newsletter}, {@code .../subscribe}, {@code .../configure}
      */
-    @PostMapping({"/common/newsletter", "/public/common/v1/newsletter",
+    @PostMapping({"/public/common/v1/newsletter",
                   "/public/common/v1/subscribe", "/public/common/v1/configure"})
     public ResponseEntity<?> subscribe(@RequestParam(required = false) String email,
                                        @RequestParam(name = "site_id", required = false) Long siteId,
@@ -144,7 +144,7 @@ public class ApiCommonController {
      * Ingest KPI / Analytics page visit events.
      * PHP: {@code POST api/hashtagcms/public/kpi/v1/publish}
      */
-    @PostMapping({"/kpi/publish", "/public/kpi/v1/publish", "/analytics/publish"})
+    @PostMapping("/public/kpi/v1/publish")
     public ResponseEntity<?> publishAnalytics(@RequestParam(name = "categoryId", required = false) String categoryId,
                                               @RequestParam(name = "pageId", required = false) String pageId,
                                               @RequestBody(required = false) Map<String, Object> body) {

@@ -43,7 +43,7 @@ class ConsumerAppIntegrationTest {
 
     @Test
     void defaultApiPrefixRoutesHealthCheck() throws Exception {
-        mockMvc.perform(get("/api/health-check"))
+        mockMvc.perform(get("/api/hashtagcms/health-check"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result").value("okay"));
     }
