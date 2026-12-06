@@ -77,7 +77,7 @@ repository is needed. You can declare the standalone dependencies directly, or i
         <artifactId>spring-boot-starter-data-jpa</artifactId>
     </dependency>
 
-    <!-- No JDBC driver needed: hashtagcms-core ships the MySQL, MariaDB and PostgreSQL drivers. -->
+    <!-- No JDBC driver needed: hashtagcms-core ships the MySQL, MariaDB, PostgreSQL and SQLite drivers. -->
 </dependencies>
 ```
 

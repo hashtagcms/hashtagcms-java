@@ -52,7 +52,7 @@ instead, see [Install (consumer app)](#install-consumer-app) below. The longer g
 |---|---|
 | JDK 21 | Run Maven under JDK 21 too (the build uses Lombok) |
 | Maven 3.9+ | Builds the modules and the bundle jar |
-| A database | MySQL 8, MariaDB 10.6+ or PostgreSQL 13+ |
+| A database | MySQL 8, MariaDB 10.6+ or PostgreSQL 13+, or a SQLite file for a demo or small site (no server) |
 | Redis | Optional and off by default. Turn it on for a shared cache (step 5) |
 | Node.js | Only if you change the admin or site assets |
 
@@ -80,6 +80,8 @@ PostgreSQL:
 createdb -U postgres hashtagcms
 ```
 
+SQLite needs no server and nothing to create: the file is made on first use (step 4).
+
 ### 4. Point HashtagCMS at the database
 
 Set the connection with environment variables (or copy [.env.example](.env.example) to
@@ -91,6 +93,8 @@ migrations follow from it.
 export SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/hashtagcms"
 # PostgreSQL
 # export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/hashtagcms"
+# SQLite: one file, no server, no user name or password
+# export SPRING_DATASOURCE_URL="jdbc:sqlite:./hashtagcms.db"
 
 export SPRING_DATASOURCE_USERNAME=root
 export SPRING_DATASOURCE_PASSWORD='your-db-password'
@@ -225,7 +229,7 @@ To pick modules one by one, import the BOM, then add the modules you need — no
 ```
 
 Artifacts are published to Maven Central under the `org.hashtagcms` group, so no extra
-repository is needed. MySQL, MariaDB and PostgreSQL are supported: the JDBC URL picks the
+repository is needed. MySQL, MariaDB, PostgreSQL and SQLite are supported: the JDBC URL picks the
 database. Your plain `@SpringBootApplication`
 needs no `@ComponentScan`/`@EntityScan`; the modules auto-configure themselves.
 

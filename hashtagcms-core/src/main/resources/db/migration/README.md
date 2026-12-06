@@ -15,20 +15,24 @@ need Orbit's pre-seeded MySQL.
 
 ## One folder per database
 
-MySQL/MariaDB and PostgreSQL each have their own scripts:
+MySQL/MariaDB, PostgreSQL and SQLite each have their own scripts:
 
     db/migration/mysql/V1__baseline.sql        (MySQL 8, MariaDB)
     db/migration/postgresql/V1__baseline.sql   (PostgreSQL 13+)
+    db/migration/sqlite/V1__baseline.sql       (SQLite)
 
 The installer, `cms:upgrade` and Spring Boot's own Flyway run pick the folder for the
 connected database (`SqlDialect.migrationLocation()`); an app that sets
 `spring.flyway.locations` itself keeps its own value. Every new migration ships in
-**both** folders with the same version number (`cms:module` writes both).
+**every** folder with the same version number (`cms:module` writes all three).
 
 The PostgreSQL baseline is a translation of the MySQL one: unsigned integers become
 `bigint`, `tinyint` becomes `smallint`, enums become `varchar` with a CHECK constraint, and
 every foreign key is `DEFERRABLE` so seeding can load tables in any order inside one
-transaction. Moving the MySQL baseline into `mysql/` keeps its name and checksum, so an
+transaction. The SQLite baseline is a translation of the PostgreSQL one: generated ids are
+`INTEGER PRIMARY KEY AUTOINCREMENT` (their start values go into `sqlite_sequence`), and the
+foreign keys and CHECK constraints sit inside `CREATE TABLE`, since SQLite cannot add them
+later. Moving the MySQL baseline into `mysql/` keeps its name and checksum, so an
 existing install's Flyway history still matches.
 
 ## Adding the baseline

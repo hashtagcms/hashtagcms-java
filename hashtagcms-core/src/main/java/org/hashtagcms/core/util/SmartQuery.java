@@ -116,8 +116,8 @@ public final class SmartQuery {
             sql.append(" LIMIT ").append(Math.max(0, config.get("limit").asInt()));
         }
         if (config.hasNonNull("offset")) {
-            if (!config.hasNonNull("limit") && d.isMySqlFamily()) {
-                sql.append(" LIMIT 18446744073709551615"); // MySQL needs a LIMIT before OFFSET
+            if (!config.hasNonNull("limit")) {
+                sql.append(d.noLimit()); // MySQL and SQLite need a LIMIT before OFFSET
             }
             sql.append(" OFFSET ").append(Math.max(0, config.get("offset").asInt()));
         }

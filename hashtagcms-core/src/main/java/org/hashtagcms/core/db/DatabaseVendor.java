@@ -4,13 +4,15 @@ import java.util.Locale;
 
 /**
  * The database products HashtagCMS supports. MariaDB shares the MySQL schema and SQL;
- * H2 (used by tests) is treated as MySQL-compatible.
+ * H2 (used by tests) is treated as MySQL-compatible. SQLite has its own schema scripts, for
+ * a single-file database with no server.
  */
 public enum DatabaseVendor {
     MYSQL("mysql"),
     MARIADB("mysql"),
     POSTGRESQL("postgresql"),
-    H2("mysql");
+    H2("mysql"),
+    SQLITE("sqlite");
 
     private final String migrationFolder;
 
@@ -24,7 +26,7 @@ public enum DatabaseVendor {
     }
 
     public boolean isMySqlFamily() {
-        return this != POSTGRESQL;
+        return this != POSTGRESQL && this != SQLITE;
     }
 
     /**
@@ -38,6 +40,9 @@ public enum DatabaseVendor {
         }
         if (p.contains("mariadb")) {
             return MARIADB;
+        }
+        if (p.contains("sqlite")) {
+            return SQLITE;
         }
         if (p.contains("h2")) {
             return H2;

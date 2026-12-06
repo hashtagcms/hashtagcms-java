@@ -61,6 +61,16 @@ yet, so these changes will ship in the first Maven Central release.
 - **Existing sites** keep their theme head and footer content. To use the new asset version, edit the theme in the
   admin and add `?v=%{version}%` to the CSS and JS links (new installs get it from the seed).
 
+### Database
+- **SQLite is supported**, for a demo, local work or a small site with no database server. Set
+  `SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`; `cms:install`, the web installer, `cms:language-install`, the
+  admin and the background jobs work as on MySQL. The driver ships in `hashtagcms-core`, the schema is in the new
+  `db/migration/sqlite` folder, and `SqliteDataSource` sets SQLite up (dates as text, foreign keys on, write-ahead
+  logging, a 30-second wait for the write lock, and `NOW()`). SQLite allows one writer at a time, so run one server
+  on it. See `docs/09-running-without-a-database.md`.
+- `cms:module` writes a SQLite migration next to the MySQL and PostgreSQL ones.
+- Checked on MariaDB 11.4: a fresh install, the site, languages and the admin work as on MySQL.
+
 ### Security
 - **Internal key:** the API believes `X-Forwarded-For` only from a caller with `htcms.api.internal-key`, so rate limits
   count the visitors of a frontend in `api` mode instead of the frontend server, and a forged header from anyone

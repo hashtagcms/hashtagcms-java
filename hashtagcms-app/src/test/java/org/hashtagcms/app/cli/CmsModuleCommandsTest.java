@@ -164,4 +164,24 @@ class CmsModuleCommandsTest {
         assertFalse(sql.contains("COLLATE"));
         assertFalse(sql.contains("`id`"));
     }
+
+    @Test
+    void sqliteMigrationRunsOnSqlite() throws Exception {
+        List<CmsModuleCommands.Col> cols = CmsModuleCommands.parseFields("active:bool,title:string,starts:date,qty:int");
+        String sql = CmsModuleCommands.sqliteMigrationSource("brands", "brand_langs", "brand_id", true, cols);
+
+        assertTrue(sql.contains("\"id\" INTEGER PRIMARY KEY AUTOINCREMENT,"));
+        assertFalse(sql.contains("PRIMARY KEY (\"id\")"));
+        assertFalse(sql.contains("timestamp(0)"));
+        assertTrue(sql.contains("DEFERRABLE INITIALLY DEFERRED"));
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection("jdbc:sqlite::memory:");
+             java.sql.Statement st = c.createStatement()) {
+            for (String statement : sql.split(";")) {
+                String body = statement.lines().filter(l -> !l.startsWith("--")).collect(java.util.stream.Collectors.joining("\n")).strip();
+                if (!body.isEmpty()) st.execute(body);
+            }
+            st.execute("INSERT INTO brands (active, title) VALUES (1, 'x')");
+            st.execute("INSERT INTO brand_langs (brand_id, lang_id, name) VALUES (1, 1, 'x')");
+        }
+    }
 }

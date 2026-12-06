@@ -471,9 +471,11 @@ public class InstallController {
             return rs.next() && rs.getLong(1) > 0;
         } catch (java.sql.SQLException e) {
             // A missing users table (schema not migrated yet) is SQL state class 42 on every
-            // supported database: MySQL 42S02, PostgreSQL 42P01.
+            // supported database: MySQL 42S02, PostgreSQL 42P01. SQLite sends no SQL state, only
+            // the message "no such table".
             if (e instanceof java.sql.SQLSyntaxErrorException
-                    || (e.getSQLState() != null && e.getSQLState().startsWith("42"))) {
+                    || (e.getSQLState() != null && e.getSQLState().startsWith("42"))
+                    || (e.getMessage() != null && e.getMessage().contains("no such table"))) {
                 return false;
             }
             return true;

@@ -29,7 +29,7 @@ import java.util.Map;
 
 /**
  * Loads the bundled seed snapshots ({@code classpath:db/seed/<table>.json}) into the
- * database, on MySQL, MariaDB or PostgreSQL. Shared by {@code cms:install} and the web
+ * database, on MySQL, MariaDB, PostgreSQL or SQLite. Shared by {@code cms:install} and the web
  * installer.
  *
  * <p>All tables are loaded on one connection with foreign keys relaxed (see

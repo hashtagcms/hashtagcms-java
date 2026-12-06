@@ -1,14 +1,50 @@
-# Running Without a Database (In-Memory H2)
+# Running Without a Database Server (SQLite or In-Memory H2)
 
-This guide sets up HashtagCMS with **no database to create, install, or manage** — the
-schema is generated in memory from the JPA entities and thrown away on shutdown. Use it
-for **evaluation, local development, automated tests, and CI**.
+Two ways to run HashtagCMS with **no database server to set up**:
+
+- **[SQLite](#sqlite--a-single-file-database)**: the whole CMS in one file. The schema,
+  seed data, admin, languages and background jobs work as on MySQL, and the data is kept.
+  Use it for **demos, trying the full CMS, local development and small sites**.
+- **[In-memory H2](#in-memory-h2)**: the schema is generated in memory from the JPA
+  entities and thrown away on shutdown, with empty tables. Use it for **automated tests
+  and CI**.
+
+---
+
+## SQLite — a single-file database
+
+Point the JDBC URL at a file. It is created on first use; there is no user name or password.
+
+```bash
+export SPRING_DATASOURCE_URL="jdbc:sqlite:./hashtagcms.db"
+./htcms cms:install --admin-email you@example.com --admin-password 'choose-one'
+java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+```
+
+The web installer works too: leave out `cms:install`, start the jar and open `/install`.
+`cms:language-install`, `cms:upgrade` and the admin behave as on MySQL. The driver ships
+in `hashtagcms-core`, and the migrations in `db/migration/sqlite` are picked from the URL.
+
+HashtagCMS sets SQLite up by itself (`SqliteDataSource`): dates are stored as text
+(`yyyy-MM-dd HH:mm:ss`), foreign keys are enforced, write-ahead logging lets pages be read
+while one request writes, and a request waits up to 30 seconds for the write lock. Settings
+in the URL win, for example `jdbc:sqlite:./hashtagcms.db?busy_timeout=5000`.
+
+> **Limits.** SQLite lets one connection write at a time, and the file must be on a local
+> disk (not a network share). Run one server on it, not a cluster. For a busy site, or
+> several servers, use MySQL, MariaDB or PostgreSQL ([Installation](01-installation.md)).
+> To back it up, copy the file while the app is stopped, or run
+> `sqlite3 hashtagcms.db ".backup copy.db"`.
+
+---
+
+## In-memory H2
 
 > ⚠️ **Not for production.** The data is ephemeral (lost on every restart) and the
 > schema comes from Hibernate's DDL generation, not the versioned migrations. For a
-> persistent install, create a real database — see [Installation](01-installation.md).
+> persistent install, use SQLite (above) or a real database — see [Installation](01-installation.md).
 
-## How it differs from a normal install
+### How it differs from a normal install
 
 | | Normal install (MySQL) | No-database (H2) |
 |---|---|---|
@@ -20,7 +56,7 @@ for **evaluation, local development, automated tests, and CI**.
 
 ---
 
-## Option A — Use the example consumer app (ready-made)
+### Option A — Use the example consumer app (ready-made)
 
 The example app ([`examples/consumer-app`](../examples/consumer-app)) is already a
 complete no-database setup: it boots the whole CMS stack (`admin` + `api` + `frontend`)
@@ -38,9 +74,9 @@ the starting point for your own no-DB app.
 
 ---
 
-## Option B — Configure your own app for in-memory H2
+### Option B — Configure your own app for in-memory H2
 
-### 1. Add the H2 dependency (runtime)
+#### 1. Add the H2 dependency (runtime)
 
 ```xml
 <dependency>
@@ -50,7 +86,7 @@ the starting point for your own no-DB app.
 </dependency>
 ```
 
-### 2. Point the datasource at in-memory H2
+#### 2. Point the datasource at in-memory H2
 
 In `application.properties` (this is exactly the working config the example app uses):
 
@@ -83,7 +119,7 @@ Key points:
 - **Flyway is disabled** — the versioned migrations are MySQL-specific; Hibernate owns
   the schema here.
 
-### 3. Wire entity/repository scanning
+#### 3. Wire entity/repository scanning
 
 Your Spring Boot app must see both the shipped and your own entities:
 
@@ -96,7 +132,7 @@ public class MyApp { … }
 
 (See [Extending HashtagCMS](07-extending-hashtagcms.md) for the full wiring.)
 
-### 4. Run
+#### 4. Run
 
 ```bash
 mvn spring-boot:run
@@ -107,7 +143,7 @@ The context starts on H2 with a fresh, empty schema.
 
 ---
 
-## Getting usable data
+### Getting usable data
 
 With H2 + `create-drop` the tables start **empty** — there is no site, category,
 module, or admin user, so the admin UI and rendered pages have nothing to show. Pick
@@ -117,9 +153,9 @@ what fits your goal:
   need any seeded rows. This is what the example app's tests do. See
   [Extending HashtagCMS → TestKit](07-extending-hashtagcms.md#testing-your-extensions--the-testkit).
 - **Interactive dev with real screens** — you need seed data (sites, categories,
-  modules, an admin user). That seeding path (`cms:install`) targets **MySQL**, so for
-  a browsable, data-backed CMS use a real database ([Installation](01-installation.md))
-  rather than H2. In-memory H2 is best for *code/wiring* work and tests, not for
+  modules, an admin user). `cms:install` seeds a migrated database, not H2's generated
+  schema, so for a browsable, data-backed CMS without a server use
+  [SQLite](#sqlite--a-single-file-database) rather than H2. In-memory H2 is best for *code/wiring* work and tests, not for
   exercising the full seeded admin UI.
 - **Inspect the H2 schema** while running — enable the console:
   ```properties
@@ -132,8 +168,9 @@ what fits your goal:
 
 | Goal | Use |
 |---|---|
-| Try the code / build a consumer app / run tests / CI | **This guide (H2, no database)** |
-| A browsable CMS with seeded content, or production | [Installation](01-installation.md) (MySQL + `cms:install`) |
+| Run tests / CI, try the wiring of a consumer app | **[In-memory H2](#in-memory-h2)** |
+| A browsable CMS with seeded content, no server: a demo, local work, a small site | **[SQLite](#sqlite--a-single-file-database)** |
+| Production with real traffic, or several servers | [Installation](01-installation.md) (MySQL, MariaDB or PostgreSQL + `cms:install`) |
 
 ## See also
 - [Installation](01-installation.md) — persistent MySQL install with schema + seed.
