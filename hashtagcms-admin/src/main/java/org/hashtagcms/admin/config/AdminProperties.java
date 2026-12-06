@@ -164,5 +164,13 @@ public class AdminProperties {
         private String cacheKeyPrefix = "cms_permissions_";
         /** Permission cache TTL in seconds; 0 disables (PHP: permissions.cache_ttl). */
         private long cacheTtl = 0;
+
+        public static final List<String> DEFAULT_READ_ONLY_ACTIONS = List.of("read", "download");
+
+        /**
+         * Actions a read-only module grant still allows (PHP: permissions.readonly_actions). Every other action
+         * (edit, delete, publish, approve and your own permissions) is refused on a read-only grant.
+         */
+        private List<String> readOnlyActions = DEFAULT_READ_ONLY_ACTIONS;
     }
 }

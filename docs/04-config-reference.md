@@ -61,6 +61,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.permissions.module-cache-ttl` | long | `86400` | Permission module cache TTL (seconds). |
 | `htcms.admin.permissions.cache-key-prefix` | string | `cms_permissions_` | Permission cache key prefix. |
 | `htcms.admin.permissions.cache-ttl` | long | `0` | Permission cache TTL (seconds); `0` = off. |
+| `htcms.admin.permissions.read-only-actions` | list | `read,download` | Actions a read-only module grant still allows; every other action is refused. See [Admin Permissions](17-admin-permissions.md). |
 
 `AdminProperties` additionally exposes the listing action config (`action-field-title`,
 `action-as-ajax`, `action-icon-css`, `module-types`, `make-field-as-link`) with the

@@ -64,6 +64,11 @@ yet, so these changes will ship in the first Maven Central release.
 - **Existing sites** keep their theme head and footer content. To use the new asset version, edit the theme in the
   admin and add `?v=%{version}%` to the CSS and JS links (new installs get it from the seed).
 
+- **Download needs the `download` permission** (it needed `read`). The new `V3__download_permission` migration adds
+  `download` and gives it to every role that has `read`, so nobody loses it. Untick it in Roles rights to stop a role
+  from downloading. A read-only grant still allows it (`htcms.admin.permissions.read-only-actions`, default
+  `read,download`).
+
 ### Database
 - **SQLite is supported**, for a demo, local work or a small site with no database server. Set
   `SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`; `cms:install`, the web installer, `cms:language-install`, the
@@ -248,6 +253,13 @@ yet, so these changes will ship in the first Maven Central release.
   `htcms_get_header_menu_html`, with child dropdowns and items past the limit under "More".
 
 ### Admin
+- **Your own permissions:** add a permission such as `export` in Admin > Permissions and protect a method with
+  `@AdminAction("export")` (new, in `hashtagcms-common`). The interceptor checks it before the method runs.
+  `BaseController` gains `can(action[, record])` and `authorize(action[, record])`, and templates can ask
+  `${@cms.can('export')}` (new `cms` bean, `CmsTemplatePolicy`). All of them go through `PermissionService`, as PHP's
+  `#[AdminAction]`, `$this->can()`, `authorize()` and `@can` go through `AdminAccess`. New setting
+  `htcms.admin.permissions.read-only-actions` (default `read,download`) lists what a read-only grant still allows.
+  The listing hides Download from users without `download`. See `docs/17-admin-permissions.md`.
 - **Error pages:** errors such as 403 and 404 show a plain styled page with the status and message, like Laravel's
   error page in PHP, in place of Spring's "Whitelabel Error Page". The message is shown for 4xx only, so exception text
   from a 5xx never reaches the browser or a JSON error body. Override `templates/error.html` to change it.

@@ -28,7 +28,8 @@ import java.util.stream.Collectors;
  *   <li>a {@link ModulePolicy} bean for the module, if there is one, decides; otherwise the
  *       standard rules below;</li>
  *   <li>the module must be granted to the user ({@code cms_permissions});</li>
- *   <li>a read-only grant allows read only: every other action is refused;</li>
+ *   <li>a read-only grant allows only the actions in {@code htcms.admin.permissions.read-only-actions}
+ *       (default read and download): every other action is refused;</li>
  *   <li>the user's roles must hold the action ({@code permission_role}), read included; any
  *       action name in the {@code permissions} table works;</li>
  *   <li>with a record, a contributor must own it ({@code insert_by}, else {@code user_id}).</li>
@@ -66,6 +67,10 @@ public class PermissionService {
     @Lazy
     @Autowired(required = false)
     private SiteAccessGuard siteAccessGuard;
+
+    /** Admin settings, for the actions a read-only grant still allows; optional so mock-built tests keep working. */
+    @Autowired(required = false)
+    private org.hashtagcms.admin.config.AdminProperties adminProperties;
 
     /** Modules with their own rules, by controller name. */
     private Map<String, ModulePolicy> modulePolicies = Map.of();
@@ -124,7 +129,7 @@ public class PermissionService {
         if (grant.isEmpty()) {
             return deny(userId, controllerName, action, "module not granted");
         }
-        if (!"read".equals(action) && grant.get().isReadonly()) {
+        if (!readOnlyActions().contains(action) && grant.get().isReadonly()) {
             return deny(userId, controllerName, action, "read-only grant");
         }
         Set<String> rights = userRepository.getUserRightsByUserId(userId);
@@ -135,6 +140,14 @@ public class PermissionService {
             return deny(userId, controllerName, action, "contributor does not own the record");
         }
         return true;
+    }
+
+    /** Actions a read-only grant still allows ({@code htcms.admin.permissions.read-only-actions}). */
+    public List<String> readOnlyActions() {
+        if (adminProperties == null || adminProperties.getPermissions().getReadOnlyActions() == null) {
+            return org.hashtagcms.admin.config.AdminProperties.Permissions.DEFAULT_READ_ONLY_ACTIONS;
+        }
+        return adminProperties.getPermissions().getReadOnlyActions();
     }
 
     private boolean deny(Long userId, String module, String action, String reason) {

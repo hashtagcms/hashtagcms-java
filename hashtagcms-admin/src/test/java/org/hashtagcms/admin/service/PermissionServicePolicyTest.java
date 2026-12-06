@@ -66,6 +66,29 @@ class PermissionServicePolicyTest {
     }
 
     @Test
+    void readOnlyGrantStillDownloadsByDefault() {
+        user(7L, Set.of("read", "download", "export"), true);
+        assertThat(policy.can(7L, "page", "download")).isTrue();
+        assertThat(policy.can(7L, "page", "export")).isFalse();
+    }
+
+    @Test
+    void readOnlyActionsComeFromTheSettings() {
+        org.hashtagcms.admin.config.AdminProperties props = new org.hashtagcms.admin.config.AdminProperties();
+        props.getPermissions().setReadOnlyActions(List.of("read", "export"));
+        ReflectionTestUtils.setField(policy, "adminProperties", props);
+        user(7L, Set.of("read", "download", "export"), true);
+        assertThat(policy.can(7L, "page", "export")).isTrue();
+        assertThat(policy.can(7L, "page", "download")).isFalse();
+    }
+
+    @Test
+    void downloadNeedsTheDownloadRight() {
+        user(7L, Set.of("read"), false);
+        assertThat(policy.can(7L, "page", "download")).isFalse();
+    }
+
+    @Test
     void readOnlyGrantAllowsReadOnly() {
         user(7L, ALL, true);
         assertThat(policy.can(7L, "page", "read")).isTrue();

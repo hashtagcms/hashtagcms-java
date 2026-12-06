@@ -297,7 +297,7 @@ Set inside `configure()` on the controller. Defined in `BaseController`.
 |---|---|
 | `dataFields(String…)` | Listing columns. Dot notation (`lang.name`, `zone.name`) reads a related field. |
 | `dataWith(String…)` | Relations to eager-load for the listing. |
-| `actionFields(String…)` | Per-row action buttons (`edit`, `delete`). |
+| `actionFields(String…)` | Per-row action buttons (`edit`, `delete`). It also says which actions the module offers: delete and publish run only when listed, and an empty `actionFields()` offers none. |
 | `bindData(key, supplier)` | Data made available to the form (e.g. dropdown options). |
 | `extraData(key, supplier)` | Extra attributes added to the listing response. |
 | `dataWhere(DataWhere…)` | Default filters applied to the listing query. |
@@ -336,4 +336,5 @@ A simple lookup module (like Zone) skips steps for the `*Lang` entity/wrapper an
 ## See also
 
 - [Console Commands](02-console-commands.md) — full reference for the `cms:*` generators.
+- [Admin Permissions and Adding Your Own](17-admin-permissions.md) — protecting a custom action such as `export` with `@AdminAction`.
 - `hashtagcms-core/src/main/resources/db/migration/README.md` — schema migrations.

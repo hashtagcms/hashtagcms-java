@@ -19,6 +19,7 @@ pages are added here as topics are ported.
 6. [Creating an Admin Module](06-creating-admin-modules.md) — add a new admin CRUD module (like Country): entity, wrapper, controller, view, and the `cms:*` generators that scaffold them.
 7. [Extending HashtagCMS](07-extending-hashtagcms.md) — how the example consumer app works and how to add modules, override controllers, and swap the data provider **without modifying core**.
 8. [Overriding a Shipped Admin Controller](08-overriding-admin-controllers.md) — the bean-name rule, precedence/back-off mechanism, class-naming, pitfalls, and how it's verified.
+17. [Admin Permissions and Adding Your Own](17-admin-permissions.md) — how admin checks work, and adding a permission such as `export`: `@AdminAction`, `can()` / `authorize()`, `@cms.can()` in templates, read-only grants, `ModulePolicy`.
 11. [Frontend Rendering](11-frontend-rendering.md) — step by step how a URL becomes a page: site/category resolution → load-data → theme skeleton + hooks + module views → HTML (with status codes, module types, events, and forms).
 
 ### Deployment & Maintenance

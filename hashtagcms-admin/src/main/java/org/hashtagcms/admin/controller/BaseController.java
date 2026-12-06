@@ -113,6 +113,10 @@ public abstract class BaseController<T, ID> {
     @Autowired
     private org.hashtagcms.admin.baseoperations.UserOperations userOperations;
 
+    /** The admin policy, for {@link #can(String)} and {@link #authorize(String)}. */
+    @Autowired(required = false)
+    private org.hashtagcms.admin.service.PermissionService permissionService;
+
     @Autowired(required = false)
     protected org.hashtagcms.core.storage.MediaStorageService mediaStorageService;
 
@@ -395,9 +399,38 @@ public abstract class BaseController<T, ID> {
     }
 
     /**
-     * CSV of the module's records (PHP {@code Downloader::download}), for the listing's Download
-     * button. Needs read access to the module (checked by the admin permission interceptor).
+     * Whether the signed-in user may perform {@code action} (read, edit, delete, publish, download, or any
+     * permission in the {@code permissions} table) on this module. PHP: {@code $this->can('download')}.
      */
+    protected boolean can(String action) {
+        return can(action, null);
+    }
+
+    /** {@link #can(String)} for one record: a contributor must own it, and module policies see it. */
+    protected boolean can(String action, Object record) {
+        Long userId = userOperations != null ? userOperations.getUserId() : null;
+        return permissionService != null && permissionService.can(userId, moduleName, action, record);
+    }
+
+    /** Like {@link #can(String)}, but a refusal throws, which answers with a 403. PHP: {@code $this->authorize('download')}. */
+    protected void authorize(String action) {
+        authorize(action, null);
+    }
+
+    /** {@link #authorize(String)} for one record. */
+    protected void authorize(String action, Object record) {
+        if (!can(action, record)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "You do not have permission to " + action + " " + moduleName + ".");
+        }
+    }
+
+    /**
+     * CSV of the module's records (PHP {@code Downloader::download}), for the listing's Download
+     * button. Needs the {@code download} permission on the module (checked by the admin permission
+     * interceptor through {@link org.hashtagcms.common.web.AdminAction}).
+     */
+    @org.hashtagcms.common.web.AdminAction("download")
     @GetMapping("/download")
     public org.springframework.http.ResponseEntity<?> download() {
         if (listingInfo == null) {

@@ -41,6 +41,9 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
         this.grantedSiteIds = grantedSiteIds;
     }
 
+    /** Request attribute holding the admin module (controller name) being served, for {@code @cms.can(...)}. */
+    public static final String CURRENT_MODULE = "htcms.admin.module";
+
     /** PHP {@code BeMiddleware}'s message for a staff user with no granted site. */
     public static final String NO_SITES = "User does not have access to any sites.";
 
@@ -103,7 +106,10 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
         }
 
         Long userId = currentUserId();
-        String action = resolveAction(request, module);
+        request.setAttribute(CURRENT_MODULE, module);
+        org.hashtagcms.common.web.AdminAction declared = AnnotatedElementUtils.findMergedAnnotation(
+                handlerMethod.getMethod(), org.hashtagcms.common.web.AdminAction.class);
+        String action = declared != null ? declared.value() : resolveAction(request, module);
 
         if (permissionService.can(userId, module, action)) {
             return true;
