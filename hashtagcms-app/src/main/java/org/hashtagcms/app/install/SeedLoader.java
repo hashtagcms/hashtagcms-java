@@ -99,6 +99,68 @@ public class SeedLoader {
         }
     }
 
+    /**
+     * {@code cms:importdata} for one file or a whole export folder: inserts each table's rows in one go. With
+     * {@code checkBy} (table to columns) a row whose values in those columns are already in the table is skipped,
+     * PHP's {@code --check-existing}. A folder is loaded with foreign keys relaxed, as the seed is, so file order
+     * doesn't matter; a single file keeps them checked. Returns rows inserted per table.
+     */
+    public Map<String, Integer> importTables(Map<String, List<Map<String, Object>>> tables,
+                                             Map<String, List<String>> checkBy,
+                                             boolean relaxForeignKeys) throws Exception {
+        try (Connection c = dataSource.getConnection()) {
+            SqlDialect dialect = SqlDialect.of(c);
+            SqlDialect.ConnectionWork<Map<String, Integer>> work = conn -> {
+                Map<String, Integer> inserted = new LinkedHashMap<>();
+                for (var entry : tables.entrySet()) {
+                    String table = entry.getKey();
+                    List<String> by = checkBy == null ? null : checkBy.get(table);
+                    List<Map<String, Object>> rows = by == null || by.isEmpty()
+                            ? entry.getValue() : newRows(conn, dialect, table, entry.getValue(), by);
+                    int n = rows.isEmpty() ? 0 : insertRows(conn, dialect, table, rows);
+                    if (n > 0) {
+                        dialect.syncIdSequence(conn, table);
+                    }
+                    inserted.put(table, n);
+                }
+                return inserted;
+            };
+            return relaxForeignKeys ? dialect.withForeignKeysRelaxed(c, work) : work.run(c);
+        }
+    }
+
+    /** The rows whose values in {@code by} are not in the table yet (a row lacking one of those columns is kept). */
+    private static List<Map<String, Object>> newRows(Connection c, SqlDialect dialect, String table,
+                                                     List<Map<String, Object>> rows, List<String> by) throws Exception {
+        Map<String, Integer> types = columnTypes(c, dialect, table);
+        List<String> cols = by.stream().filter(col -> col.matches("[A-Za-z0-9_]+")
+                && types.containsKey(col.toLowerCase(Locale.ROOT))).toList();
+        if (cols.isEmpty()) {
+            return rows;
+        }
+        String sql = "SELECT 1 FROM " + dialect.quote(table) + " WHERE "
+                + String.join(" AND ", cols.stream().map(col -> dialect.quote(col) + " = ?").toList());
+        List<Map<String, Object>> fresh = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setMaxRows(1);
+            for (Map<String, Object> row : rows) {
+                if (!cols.stream().allMatch(row::containsKey) || cols.stream().anyMatch(col -> row.get(col) == null)) {
+                    fresh.add(row);
+                    continue;
+                }
+                for (int i = 0; i < cols.size(); i++) {
+                    ps.setObject(i + 1, coerce(row.get(cols.get(i)), types.get(cols.get(i).toLowerCase(Locale.ROOT))));
+                }
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        fresh.add(row);
+                    }
+                }
+            }
+        }
+        return fresh;
+    }
+
     private TableResult loadTable(Connection c, SqlDialect dialect, String table, Resource res, boolean force) {
         // On PostgreSQL a failed statement poisons the whole transaction; a savepoint per
         // table lets the remaining tables load (and keeps MySQL's per-table behaviour).

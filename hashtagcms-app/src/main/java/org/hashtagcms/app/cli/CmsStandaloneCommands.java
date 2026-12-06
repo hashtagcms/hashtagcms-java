@@ -76,16 +76,21 @@ public class CmsStandaloneCommands {
      */
     @Command(name = "cms:test-adminpanel", description = "[#CMS]: Run the admin panel test suite (source checkout + Maven)", group = "HashtagCMS")
     public String testAdminPanel(
-            @Option(longName = "filter", description = "Only run matching tests (Surefire -Dtest pattern)") String filter) {
+            @Option(longName = "filter", description = "Only run matching tests (Surefire -Dtest pattern)") String filter,
+            @Option(longName = "group", description = "Only run tests tagged with this JUnit tag (PHP --group)") String group) {
         if (!Files.isRegularFile(Path.of("pom.xml")) || !Files.isDirectory(Path.of("hashtagcms-admin"))) {
             return "Run this from the root of a HashtagCMS source checkout (pom.xml and hashtagcms-admin/ not found).";
         }
         if (filter != null && !filter.isBlank() && !filter.matches("[A-Za-z0-9_*#.,+-]+")) {
             return "Invalid --filter.";
         }
+        if (group != null && !group.isBlank() && !group.matches("[A-Za-z0-9_.,!&|()-]+")) {
+            return "Invalid --group.";
+        }
         List<String> cmd = new ArrayList<>(List.of(maven(), "-B", "-pl", "hashtagcms-admin", "-am", "test",
                 "-Dsurefire.failIfNoSpecifiedTests=false"));
         if (filter != null && !filter.isBlank()) cmd.add("-Dtest=" + filter);
+        if (group != null && !group.isBlank()) cmd.add("-Dgroups=" + group);
         try {
             Process p = new ProcessBuilder(cmd).inheritIO().start();
             if (!p.waitFor(60, TimeUnit.MINUTES)) {

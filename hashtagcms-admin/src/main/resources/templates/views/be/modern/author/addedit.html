@@ -42,28 +42,55 @@
                            th:class="${inputCls}" required="required" placeholder="Enter Email" />
                 </div>
 
-                <!-- Roles Selection -->
-                <div class="space-y-2" th:with="roleIds=${data != null and data.roles != null ? data.roles.![id] : {}}">
+                <!-- Roles Selection: Staff only -->
+                <div id="rolesSectionWrapper" class="space-y-2" th:with="roleIds=${data != null and data.roles != null ? ',' + #strings.listJoin(data.roles.![id], ',') + ',' : ''}">
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Assigned Roles</label>
                     <input type="hidden" value="1" name="updateRoles" />
                     <div class="p-4 bg-slate-50/60 rounded-xl border border-slate-100 space-y-2.5">
                         <label th:each="r : ${allRoles}" class="inline-flex items-center gap-2.5 mr-4 cursor-pointer">
-                            <input type="checkbox" name="roles" th:value="${r.id}"
-                                   th:checked="${#lists.contains(roleIds, r.id)}"
+                            <input type="checkbox" name="roles" th:value="${r.id}" onchange="updateRolePermissions()"
+                                   th:checked="${#strings.contains(roleIds, ',' + r.id + ',')}"
                                    class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
                             <span class="text-xs font-semibold text-slate-700" th:text="${r.label != null ? r.label : r.name}">Role</span>
                         </label>
                     </div>
+
+                    <!-- What the ticked roles grant (PHP: rolePermissionsPreview) -->
+                    <div id="rolePermissionsPreview" class="hidden rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-3">
+                        <div id="roleSuperAdminBadge" class="hidden flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">
+                            <i class="fa fa-star text-amber-500 text-xs"></i>
+                            <div>
+                                <p class="text-[10px] font-black uppercase tracking-widest text-amber-600">Super Admin — Unrestricted Access</p>
+                                <p class="text-[10px] text-amber-500">All permissions on all sites are granted automatically. No site assignment needed.</p>
+                            </div>
+                        </div>
+                        <div id="roleDescriptionsBox" class="space-y-2 hidden border-b border-indigo-100 pb-3">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-indigo-400"><i class="fa fa-info-circle mr-1"></i> Role Definitions</p>
+                            <div id="roleDescriptionsList" class="space-y-1"></div>
+                        </div>
+                        <p class="text-[10px] font-black uppercase tracking-widest text-indigo-400"><i class="fa fa-shield mr-1"></i> Permissions granted by selected role(s)</p>
+                        <div id="rolePermissionsList" class="flex flex-wrap gap-2"></div>
+                        <p id="rolePermissionsEmpty" class="text-[10px] text-slate-400 italic hidden">No permissions assigned to the selected role(s) yet.</p>
+                    </div>
                 </div>
 
-                <!-- Sites Selection -->
-                <div class="space-y-2" th:with="siteIds=${data != null and data.sites != null ? data.sites.![id] : {}}">
+                <!-- Shown when a super-admin role is ticked -->
+                <div id="sitesAutoNotice" class="hidden rounded-xl border border-emerald-100 bg-emerald-50 p-4 flex items-start gap-3">
+                    <i class="fa fa-check-circle text-emerald-500 mt-0.5"></i>
+                    <div>
+                        <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600">All Sites — Access Automatic</p>
+                        <p class="text-[10px] text-emerald-500 mt-0.5">Super Admin role has access to all sites automatically. No manual site assignment is required.</p>
+                    </div>
+                </div>
+
+                <!-- Sites Selection: Staff only -->
+                <div id="sitesSectionWrapper" class="space-y-2" th:with="siteIds=${data != null and data.sites != null ? ',' + #strings.listJoin(data.sites.![id], ',') + ',' : ''}">
                     <label class="block text-sm font-medium text-slate-700 mb-1.5">Authorized Sites</label>
                     <input type="hidden" value="1" name="updateSites" />
                     <div class="p-4 bg-slate-50/60 rounded-xl border border-slate-100 space-y-2.5">
                         <label th:each="s : ${allSites}" class="inline-flex items-center gap-2.5 mr-4 cursor-pointer">
                             <input type="checkbox" name="sites" th:value="${s.id}"
-                                   th:checked="${#lists.contains(siteIds, s.id)}"
+                                   th:checked="${#strings.contains(siteIds, ',' + s.id + ',')}"
                                    class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
                             <span class="text-xs font-semibold text-slate-700" th:text="${s.name}">Site</span>
                         </label>
@@ -82,9 +109,9 @@
                 <!-- User Type Selection -->
                 <div class="space-y-2">
                     <label for="user_type" th:class="${labelCls}">Author Type</label>
-                    <select id="user_type" name="user_type" th:class="${inputCls}">
-                        <option value="Staff" th:selected="${data != null and data.userType != null and #strings.toString(data.userType) == 'Staff'}">Staff</option>
-                        <option value="Visitor" th:selected="${data == null or data.userType == null or #strings.toString(data.userType) == 'Visitor'}">Visitor</option>
+                    <select id="user_type" name="user_type" th:class="${inputCls}" required="required" onchange="toggleStaffFields()"
+                            th:with="current=${data != null and data.userType != null ? #strings.toString(data.userType) : 'Visitor'}">
+                        <option th:each="t : ${userTypes}" th:value="${t}" th:text="${t}" th:selected="${t == current}">Visitor</option>
                     </select>
                 </div>
             </div>
@@ -100,6 +127,82 @@
             </div>
         </form>
     </div>
+
+    <script th:inline="javascript">
+        var __rolePermissionsMap = /*[[${rolePermissionsMap}]]*/ {};
+
+        // PHP author/addedit: roles and sites belong to Staff only.
+        function toggleStaffFields() {
+            var type = document.getElementById('user_type');
+            var isStaff = type && type.value === 'Staff';
+            ['rolesSectionWrapper', 'sitesSectionWrapper'].forEach(function (id) {
+                var el = document.getElementById(id);
+                if (el) el.classList.toggle('hidden', !isStaff);
+            });
+            if (isStaff) {
+                updateRolePermissions();
+            } else {
+                document.getElementById('sitesAutoNotice').classList.add('hidden');
+            }
+        }
+
+        // Shows what the ticked roles grant, and that a super-admin role needs no sites.
+        function updateRolePermissions() {
+            var type = document.getElementById('user_type');
+            if (type && type.value !== 'Staff') return;
+            var preview = document.getElementById('rolePermissionsPreview');
+            var list = document.getElementById('rolePermissionsList');
+            var empty = document.getElementById('rolePermissionsEmpty');
+            var badge = document.getElementById('roleSuperAdminBadge');
+            var notice = document.getElementById('sitesAutoNotice');
+            var descBox = document.getElementById('roleDescriptionsBox');
+            var descList = document.getElementById('roleDescriptionsList');
+            var ids = Array.from(document.querySelectorAll('input[name="roles"]:checked')).map(function (i) { return i.value; });
+            if (ids.length === 0) {
+                preview.classList.add('hidden');
+                notice.classList.add('hidden');
+                return;
+            }
+            var roles = ids.map(function (id) { return __rolePermissionsMap[id]; }).filter(Boolean);
+            var superAdmin = roles.some(function (r) { return r.is_super_admin; });
+            var seen = {}, perms = [];
+            roles.forEach(function (r) {
+                (r.permissions || []).forEach(function (p) {
+                    if (!seen[p.id]) { seen[p.id] = true; perms.push(p); }
+                });
+            });
+            list.innerHTML = '';
+            badge.classList.toggle('hidden', !superAdmin);
+            empty.classList.toggle('hidden', superAdmin || perms.length > 0);
+            if (!superAdmin) {
+                perms.forEach(function (p) {
+                    var tag = document.createElement('span');
+                    tag.className = 'inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white border border-indigo-200 text-indigo-700 shadow-sm';
+                    tag.textContent = p.name;
+                    list.appendChild(tag);
+                });
+            }
+            descList.innerHTML = '';
+            var anyDesc = false;
+            roles.forEach(function (r) {
+                if (!r.description) return;
+                anyDesc = true;
+                var item = document.createElement('div');
+                item.className = 'text-[10px] text-indigo-600 font-medium leading-relaxed';
+                var label = document.createElement('span');
+                label.className = 'font-black uppercase tracking-tighter mr-1';
+                label.textContent = r.name + ':';
+                item.appendChild(label);
+                item.appendChild(document.createTextNode(' ' + r.description));
+                descList.appendChild(item);
+            });
+            descBox.classList.toggle('hidden', !anyDesc);
+            preview.classList.remove('hidden');
+            notice.classList.toggle('hidden', !superAdmin);
+        }
+
+        toggleStaffFields();
+    </script>
 </div>
 </body>
 </html>

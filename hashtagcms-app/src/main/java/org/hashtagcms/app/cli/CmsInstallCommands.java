@@ -4,6 +4,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
 import org.flywaydb.core.Flyway;
 import org.hashtagcms.core.db.CmsMigrations;
+import org.hashtagcms.core.event.HashtagCmsInstalledEvent;
 import org.springframework.core.io.Resource;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,6 +40,10 @@ public class CmsInstallCommands {
     private final DataSource dataSource;
     private final ObjectMapper objectMapper;
     private final UserRepository userRepository;
+
+    /** Publishes {@link HashtagCmsInstalledEvent} so add-ons can register their admin modules and permissions. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
 
     // BCrypt rounds mirror the PHP counterpart's BCRYPT_ROUNDS (default 12).
     @org.springframework.beans.factory.annotation.Value("${htcms.security.bcrypt-rounds:${BCRYPT_ROUNDS:12}}")
@@ -119,8 +124,51 @@ public class CmsInstallCommands {
            .append(" already-populated table(s) skipped.\n");
         resetAdmin(out, adminEmail, adminPassword);
         installLanguages(out, langs);
+        if (results.stream().anyMatch(r -> r.error() != null)) {
+            // As in PHP, add-ons are told only after a clean seed; fix the warnings above and run it again.
+            return out + "Install finished with seed warnings; add-ons were not told to register. Fix them and run "
+                    + "cms:install again, or run cms:packages-register.";
+        }
+        String failed = announce(out, HashtagCmsInstalledEvent.CONSOLE);
+        if (failed != null) {
+            return out + failed;
+        }
         out.append("Install complete.");
         return out.toString();
+    }
+
+    /**
+     * {@code cms:packages-register} (PHP: the same command): for an add-on added to a site that is already
+     * installed. Publishes {@link HashtagCmsInstalledEvent} so it adds its admin modules and permissions the same way
+     * it would during {@code cms:install}. Java add-ons bring their own schema, so there are no package migrations
+     * to run first, unlike PHP.
+     */
+    @Command(name = "cms:packages-register", description = "[#CMS]: Let add-ons register their admin modules and permissions", group = "HashtagCMS")
+    public String packagesRegister() {
+        try {
+            Long sites = new JdbcTemplate(dataSource).queryForObject("SELECT COUNT(*) FROM sites", Long.class);
+            if (sites == null || sites == 0) {
+                return "HashtagCMS is not installed yet: run ./htcms cms:install first.";
+            }
+        } catch (Exception e) {
+            return "HashtagCMS is not installed yet (" + e.getMessage() + "): run ./htcms cms:install first.";
+        }
+        StringBuilder out = new StringBuilder();
+        String failed = announce(out, HashtagCmsInstalledEvent.PACKAGES_REGISTER);
+        return failed != null ? out + failed : out + "Add-ons were told to register their admin modules.";
+    }
+
+    /** Publishes the installed event; returns a failure line when a listener threw, else null. */
+    String announce(StringBuilder out, String source) {
+        if (events == null) {
+            return null;
+        }
+        try {
+            events.publishEvent(new HashtagCmsInstalledEvent(source));
+            return null;
+        } catch (RuntimeException e) {
+            return "An add-on failed to register its modules: " + e.getMessage();
+        }
     }
 
     @org.springframework.beans.factory.annotation.Value("${spring.datasource.url:}")

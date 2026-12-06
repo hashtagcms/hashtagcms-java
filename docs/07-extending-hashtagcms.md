@@ -92,7 +92,10 @@ shape the `cms:module` generator produces (see [Creating an Admin Module](06-cre
   `@HashtagAdminController` is a `@Controller` stereotype **plus** the marker that maps the class under `htcms.admin.prefix` (→ `/admin/article`). Because it lives in your scanned package and isn't in the core exclude list, it's picked up automatically — **no `AdminAutoConfiguration` edit**.
 
 To surface it in the left-nav, add a `cms_modules` row (via `./htcms cms:module …`,
-see [Console Commands](02-console-commands.md)).
+see [Console Commands](02-console-commands.md)). An add-on shipped as a jar adds that row itself:
+it listens for `HashtagCmsInstalledEvent`, published after `cms:install`, after the web installer's
+seed step and by `./htcms cms:packages-register` for a site that is already installed, and inserts
+its rows if they aren't there yet (see [cms:packages-register](02-console-commands.md#cmspackages-register)).
 
 ### Pattern 2 — Override a shipped admin controller
 

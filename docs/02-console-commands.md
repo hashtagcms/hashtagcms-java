@@ -62,6 +62,9 @@ Install HashtagCMS: create the schema and seed data.
 - Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
   (foreign-key checks are disabled during the load)
 - Optionally resets/creates a Staff admin (`--admin-email` / `--admin-password`)
+- Publishes `HashtagCmsInstalledEvent` (source `console`) once the seed has loaded cleanly, so
+  add-ons can add their admin modules and permissions (see [cms:packages-register](#cmspackages-register)).
+  A listener that throws makes the command report the failure instead of "Install complete."
 
 **Options**:
 
@@ -74,6 +77,37 @@ Install HashtagCMS: create the schema and seed data.
 | `--admin-password` | — | Password for `--admin-email` |
 
 **Interactive**: No. Idempotent — already-populated tables are skipped.
+
+---
+
+#### cms:packages-register
+
+For an add-on added to a site that is already installed: publishes `HashtagCmsInstalledEvent`
+(source `packages-register`) so the add-on adds its admin modules and permissions the same way it
+would during `cms:install`. The PHP edition's command also runs package migrations first; Java
+add-ons bring their own schema, so there is nothing to migrate.
+
+```bash
+./htcms cms:packages-register
+```
+
+An add-on listens like this, and must be idempotent because the event can come more than once:
+
+```java
+@Component
+class InvoiceModules {
+    private final JdbcTemplate jdbc;
+    InvoiceModules(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    @EventListener
+    public void register(HashtagCmsInstalledEvent event) {
+        jdbc.update("INSERT INTO cms_modules (name, controller_name, ...) SELECT 'Invoices', 'invoice', ... "
+                + "WHERE NOT EXISTS (SELECT 1 FROM cms_modules WHERE controller_name = 'invoice')");
+    }
+}
+```
+
+The web installer publishes the same event (source `browser`) after its seed step.
 
 ---
 
@@ -307,30 +341,79 @@ List a table's columns (name, type, nullability) — handy when building validat
 
 #### cms:exportdata
 
-Export a table's rows to a JSON file, or `all` for every base table.
+Export tables' rows to JSON files, one `<table>.json` per table. With no table every base
+table is exported.
 
 **Usage**:
 ```bash
 ./htcms cms:exportdata cms_modules --output export
-./htcms cms:exportdata all --output export
+./htcms cms:exportdata --output export
+./htcms cms:exportdata --tables=sites,cms_modules --limit=100
+./htcms cms:exportdata --exclude=cms_logs,background_jobs --unique-columns='{"cms_modules":["controller_name"]}'
 ```
 
-**Options**: `--output` (default `export`). Temporal columns are stored in MySQL string
-form so re-import is lossless.
+**Options** (the same as PHP's):
+
+| Option | Default | Description |
+|---|---|---|
+| `--tables` | all | Comma-separated tables to export (a table name as the first argument also works). |
+| `--exclude` | — | Comma-separated tables to leave out. |
+| `--limit` | all | Most rows per table. |
+| `--output` | `export` | Output folder. |
+| `--unique-columns` | see below | JSON of table to the columns `cms:importdata --check-existing` matches on. |
+
+Next to the files it writes `_unique_columns.json`: per table the columns from `--unique-columns`,
+else PHP's defaults (`users` → `email`, `roles`/`permissions` → `name`, `countries`/`languages`/
+`currencies` → `code`, `sites` → `domain`, `country_langs`/`category_langs` → their two ids), else
+`id`, else a common unique column (`email`, `username`, `code`, `slug`, `uuid`), else the `*_id`
+columns. Temporal columns are stored in MySQL string form so re-import is lossless.
 
 ---
 
 #### cms:importdata
 
-Import rows from a JSON file (produced by `cms:exportdata`) into a table.
+Import rows from a JSON file produced by `cms:exportdata`, or every file in the folder it wrote
+(the Java side of PHP's seeder classes).
 
 **Usage**:
 ```bash
 ./htcms cms:importdata export/cms_modules.json
 ./htcms cms:importdata export/cms_modules.json --table cms_modules
+./htcms cms:importdata export --check-existing --update-domain
 ```
 
-**Options**: `--table` (defaults to the file's base name).
+**Options**:
+
+| Option | Default | Description |
+|---|---|---|
+| `--table` | file name | Target table, for a single file. |
+| `--check-existing` | `false` | Skip rows already in the table, matched on the columns in the export's `_unique_columns.json` (else PHP's defaults, else `id`). Without it a row whose id exists fails the import. |
+| `--update-domain` | `false` | Afterwards set every site's `domain` to the host of `htcms.admin.app-url` (or `APP_URL`), as PHP does with `APP_URL`. |
+
+A folder is loaded with foreign keys relaxed, as the seed is, so file order doesn't matter; a
+single file keeps them checked. PHP's `--class` (which seeder to run) and `--force` (run in
+production) have no Java counterpart: the folder is the set of files, and there is no production
+prompt.
+
+---
+
+#### cms:test-adminpanel
+
+Runs the admin panel's test suite with Maven, from the root of a source checkout.
+
+```bash
+./htcms cms:test-adminpanel
+./htcms cms:test-adminpanel --filter='PermissionService*'
+./htcms cms:test-adminpanel --group=policy
+```
+
+| Option | Description |
+|---|---|
+| `--filter` | Only tests matching this Surefire `-Dtest` pattern (PHP `--filter`). |
+| `--group` | Only tests with this JUnit tag (`-Dgroups`, PHP `--group`). |
+
+PHP's `--testdox` and `--no-dusk` have no counterpart: Maven prints each test class's result, and
+there are no Dusk browser tests in Java.
 
 ---
 

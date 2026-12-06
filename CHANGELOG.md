@@ -253,6 +253,9 @@ yet, so these changes will ship in the first Maven Central release.
   `htcms_get_header_menu_html`, with child dropdowns and items past the limit under "More".
 
 ### Admin
+- **Author form like PHP's:** the author types come from the `users.user_type` column (enum or CHECK constraint)
+  instead of a fixed Staff/Visitor list, roles and sites show only for Staff, and ticking roles shows what they
+  grant (a super-admin role needs no sites). Saving a Visitor leaves their roles and sites as they are, as in PHP.
 - **Your own permissions:** add a permission such as `export` in Admin > Permissions and protect a method with
   `@AdminAction("export")` (new, in `hashtagcms-common`). The interceptor checks it before the method runs.
   `BaseController` gains `can(action[, record])` and `authorize(action[, record])`, and templates can ask
@@ -372,6 +375,14 @@ yet, so these changes will ship in the first Maven Central release.
   `service_params` (`a=1&b=2`) with the call: in the query string for GET, as the JSON body for POST and PUT.
 
 ### Console
+- **Install event for add-ons:** new `HashtagCmsInstalledEvent` (core), published by `cms:install` and the web
+  installer once the seed has loaded, and by the new `cms:packages-register` for an add-on added to an installed site.
+  Add-ons listen with `@EventListener` to add their admin modules and permissions, as PHP packages do with
+  `HashtagCmsInstalled`. A listener that throws makes the step report the failure.
+- **Export and import options from PHP:** `cms:exportdata` takes `--tables`, `--exclude`, `--limit` and
+  `--unique-columns` (the table argument is now optional; no table means every table) and writes
+  `_unique_columns.json`. `cms:importdata` takes a whole export folder, `--check-existing` (skip rows already there)
+  and `--update-domain` (set the sites' domain from `htcms.admin.app-url`). `cms:test-adminpanel` takes `--group`.
 - **Install seeds what PHP seeds.** The Home category is published, the seeded pages and categories belong to the
   first admin (so the blog shows an author), and `cms:language-install hi` (or `zh`) adds PHP's Hindi and Chinese
   translations of the categories, pages, countries, site title and static content. Text already translated is

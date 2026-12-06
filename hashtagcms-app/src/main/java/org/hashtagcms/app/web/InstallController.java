@@ -62,6 +62,10 @@ import java.util.regex.Pattern;
 @ConditionalOnProperty(name = "htcms.installer.enabled", havingValue = "true", matchIfMissing = true)
 public class InstallController {
 
+    /** Publishes HashtagCmsInstalledEvent after the seed step, as PHP's browser installer does. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
+
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InstallController.class);
 
     static final int MIN_ADMIN_PASSWORD_LENGTH = 8;
@@ -231,7 +235,11 @@ public class InstallController {
         try {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("step", "seed");
-            out.putAll(seed(force));
+            Map<String, Object> seeded = seed(force);
+            out.putAll(seeded);
+            if (Boolean.TRUE.equals(seeded.get("success"))) {
+                announceInstalled();
+            }
             if (request != null) {
                 out.put("siteInfo", siteInfo(request, siteDataExists()));
             }
@@ -258,6 +266,9 @@ public class InstallController {
         try {
             int migrations = migrate();
             Map<String, Object> seed = seed(force);
+            if (Boolean.TRUE.equals(seed.get("success"))) {
+                announceInstalled();
+            }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("success", true);
             out.put("migrationsExecuted", migrations);
@@ -483,6 +494,14 @@ public class InstallController {
             return true;
         } catch (Exception other) {
             return true;
+        }
+    }
+
+    /** Tells add-ons the CMS is in the database (PHP: HashtagCmsInstalled, source "browser"). A listener that throws fails the step. */
+    private void announceInstalled() {
+        if (events != null) {
+            events.publishEvent(new org.hashtagcms.core.event.HashtagCmsInstalledEvent(
+                    org.hashtagcms.core.event.HashtagCmsInstalledEvent.BROWSER));
         }
     }
 

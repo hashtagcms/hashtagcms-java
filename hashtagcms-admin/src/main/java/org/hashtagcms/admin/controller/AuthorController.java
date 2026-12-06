@@ -38,6 +38,10 @@ public class AuthorController extends BaseController<User, Long> {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired(required = false) private org.hashtagcms.admin.baseoperations.UserOperations userOps;
     @Autowired(required = false) private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
+    @Autowired(required = false) private javax.sql.DataSource dataSource;
+
+    /** PHP AuthorController: these role names grant everything on every site (RoleManager::isSuperAdmin). */
+    static final Set<String> SUPER_ADMIN_ROLES = Set.of("super-admin", "super-duper-admin");
 
     public AuthorController(UserWrapper userWrapper) {
         super(userWrapper);
@@ -52,6 +56,37 @@ public class AuthorController extends BaseController<User, Long> {
 
         bindData("allRoles", () -> roleRepository.findAll());
         bindData("allSites", () -> siteRepository.findAll());
+        // PHP: 'userTypes' => User::getUserTypes() and getExtraDataForEdit()'s rolePermissionsMap.
+        bindData("userTypes", () -> dataSource == null ? UserTypes.DEFAULT : UserTypes.read(dataSource));
+        bindData("rolePermissionsMap", () -> rolePermissionsMap(roleRepository.findAll()));
+    }
+
+    /**
+     * For the role hint on the form, as PHP builds it: per role id its name, description, whether it is a
+     * super-admin role (all sites, all permissions) and the permissions it grants.
+     */
+    static Map<String, Object> rolePermissionsMap(List<org.hashtagcms.core.model.Role> roles) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (var role : roles) {
+            boolean superAdmin = role.getName() != null && SUPER_ADMIN_ROLES.contains(role.getName().toLowerCase(Locale.ROOT));
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("name", role.getName());
+            entry.put("description", role.getDescription() == null ? "" : role.getDescription());
+            entry.put("is_super_admin", superAdmin);
+            entry.put("site_access", superAdmin ? "all" : "manual");
+            entry.put("site_access_label", superAdmin
+                    ? "All sites (automatic — no site assignment needed)"
+                    : "Specific sites only — must be manually assigned below");
+            List<Map<String, Object>> permissions = new ArrayList<>();
+            if (role.getPermissions() != null) {
+                for (var p : role.getPermissions()) {
+                    permissions.add(Map.of("id", p.getId(), "name", p.getName()));
+                }
+            }
+            entry.put("permissions", permissions);
+            map.put(String.valueOf(role.getId()), entry);
+        }
+        return map;
     }
 
     @PostMapping("/save")
@@ -86,7 +121,9 @@ public class AuthorController extends BaseController<User, Long> {
             Optional<User> saved = isEdit(request)
                     ? userRepository.findById(parseId(request).intValue())
                     : userRepository.getUserByEmail((String) request.get("email"));
-            saved.ifPresent(user -> {
+            // PHP: only a Staff author has roles and sites; saving a Visitor leaves them as they are.
+            boolean staff = "Staff".equals(String.valueOf(saveData.get("user_type")));
+            saved.filter(user -> staff).ifPresent(user -> {
                 if (roles != null) {
                     user.setRoles(roles.isEmpty() ? List.of() : roleRepository.findAllById(roles));
                 }

@@ -60,60 +60,129 @@ public class CmsDataCommands {
         return out.toString();
     }
 
-    @Command(name = "cms:exportdata", description = "[#CMS]: Export a table's rows to a JSON file ('all' = every table)", group = "HashtagCMS")
+    /** Written next to the exported files: per table, the columns {@code cms:importdata --check-existing} matches on. */
+    static final String UNIQUE_COLUMNS_FILE = "_unique_columns.json";
+
+    /** PHP ExportDatabaseData's defaults for the duplicate check. */
+    static final Map<String, List<String>> DEFAULT_UNIQUE_COLUMNS = Map.of(
+            "users", List.of("email"),
+            "roles", List.of("name"),
+            "permissions", List.of("name"),
+            "countries", List.of("code"),
+            "languages", List.of("code"),
+            "country_langs", List.of("country_id", "lang_id"),
+            "category_langs", List.of("category_id", "lang_id"),
+            "sites", List.of("domain"),
+            "currencies", List.of("code"));
+
+    /** APP_URL's counterpart, for {@code cms:importdata --update-domain}. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.app-url:${APP_URL:}}")
+    private String appUrl = "";
+
+    @Command(name = "cms:exportdata", description = "[#CMS]: Export tables' rows to JSON files (default: every table)", group = "HashtagCMS")
     public String exportData(
-            @Argument(index = 0, description = "Table name, or 'all' for every base table") String table,
-            @Option(longName = "output", description = "Output directory", defaultValue = "export") String output) {
-        if (table == null || table.isBlank()) {
-            return "Usage: ./htcms cms:exportdata <table|all> [--output dir]";
-        }
+            @Argument(index = 0, description = "Table name, or 'all' for every base table (default all)", defaultValue = "") String table,
+            @Option(longName = "tables", description = "Comma-separated tables to export (PHP --tables)") String tablesOption,
+            @Option(longName = "exclude", description = "Comma-separated tables to leave out") String exclude,
+            @Option(longName = "limit", description = "Most rows per table (default all)", defaultValue = "0") int limit,
+            @Option(longName = "output", description = "Output directory", defaultValue = "export") String output,
+            @Option(longName = "unique-columns", description = "JSON of table to the columns used to spot duplicates on import, e.g. {\"users\":[\"email\"]}") String uniqueColumnsJson) {
         try {
+            List<String> chosen = new ArrayList<>(csv(tablesOption));
+            if (table != null && !table.isBlank() && !"all".equalsIgnoreCase(table) && !"*".equals(table)) {
+                chosen.add(table.trim());
+            }
+            if (chosen.isEmpty()) {
+                chosen = listBaseTables();
+            }
+            List<String> excluded = csv(exclude);
+            chosen = chosen.stream().distinct().filter(t -> !excluded.contains(t)).toList();
+            for (String t : chosen) {
+                if (!isSafeIdentifier(t)) {
+                    return "Invalid table name: " + t;
+                }
+            }
+            Map<String, List<String>> uniqueOption = Map.of();
+            if (uniqueColumnsJson != null && !uniqueColumnsJson.isBlank()) {
+                try {
+                    uniqueOption = objectMapper.readValue(uniqueColumnsJson, objectMapper.getTypeFactory()
+                            .constructMapType(Map.class, objectMapper.getTypeFactory().constructType(String.class),
+                                    objectMapper.getTypeFactory().constructCollectionType(List.class, String.class)));
+                } catch (Exception e) {
+                    return "Invalid JSON in --unique-columns: " + e.getMessage();
+                }
+            }
             Path dir = Path.of(output);
             Files.createDirectories(dir);
-            if ("all".equalsIgnoreCase(table) || "*".equals(table)) {
-                int tables = 0, rows = 0;
-                for (String t : listBaseTables()) {
-                    rows += exportOne(t, dir);
-                    tables++;
-                }
-                return "Exported " + tables + " table(s), " + rows + " row(s) total to " + dir.toAbsolutePath();
+            int rows = 0;
+            Map<String, List<String>> unique = new LinkedHashMap<>();
+            for (String t : chosen) {
+                rows += exportOne(t, dir, Math.max(0, limit));
+                unique.put(t, uniqueOption.getOrDefault(t, DEFAULT_UNIQUE_COLUMNS.getOrDefault(t, guessUniqueColumns(t))));
             }
-            if (!isSafeIdentifier(table)) {
-                return "Invalid table name.";
+            objectMapper.writerWithDefaultPrettyPrinter().writeValue(dir.resolve(UNIQUE_COLUMNS_FILE).toFile(), unique);
+            if (chosen.size() == 1) {
+                return "Exported " + rows + " row(s) from '" + chosen.getFirst() + "' to "
+                        + dir.resolve(chosen.getFirst() + ".json").toAbsolutePath();
             }
-            int n = exportOne(table, dir);
-            return "Exported " + n + " row(s) from '" + table + "' to " + dir.resolve(table + ".json").toAbsolutePath();
+            return "Exported " + chosen.size() + " table(s), " + rows + " row(s) total to " + dir.toAbsolutePath();
         } catch (Exception e) {
             return "Export failed: " + e.getMessage();
         }
     }
 
-    /** Export one table to {dir}/{table}.json; returns the row count. */
-    private int exportOne(String table, Path dir) throws Exception {
+    /** Export one table to {dir}/{table}.json, at most {@code limit} rows (0 = all); returns the row count. */
+    private int exportOne(String table, Path dir, int limit) throws Exception {
         List<Map<String, Object>> rows = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT * FROM " + table);
-             ResultSet rs = ps.executeQuery()) {
-            ResultSetMetaData md = rs.getMetaData();
-            int cols = md.getColumnCount();
-            while (rs.next()) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                for (int i = 1; i <= cols; i++) {
-                    int type = md.getColumnType(i);
-                    // Store temporal columns as their MySQL string form ('yyyy-MM-dd HH:mm:ss')
-                    // so re-inserting them via setObject is lossless and driver-friendly.
-                    Object val = switch (type) {
-                        case java.sql.Types.TIMESTAMP, java.sql.Types.TIMESTAMP_WITH_TIMEZONE,
-                             java.sql.Types.DATE, java.sql.Types.TIME -> rs.getString(i);
-                        default -> rs.getObject(i);
-                    };
-                    row.put(md.getColumnLabel(i), val);
+             PreparedStatement ps = c.prepareStatement("SELECT * FROM " + table)) {
+            if (limit > 0) {
+                ps.setMaxRows(limit);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                ResultSetMetaData md = rs.getMetaData();
+                int cols = md.getColumnCount();
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    for (int i = 1; i <= cols; i++) {
+                        int type = md.getColumnType(i);
+                        // Store temporal columns as their MySQL string form ('yyyy-MM-dd HH:mm:ss')
+                        // so re-inserting them via setObject is lossless and driver-friendly.
+                        Object val = switch (type) {
+                            case java.sql.Types.TIMESTAMP, java.sql.Types.TIMESTAMP_WITH_TIMEZONE,
+                                 java.sql.Types.DATE, java.sql.Types.TIME -> rs.getString(i);
+                            default -> rs.getObject(i);
+                        };
+                        row.put(md.getColumnLabel(i), val);
+                    }
+                    rows.add(row);
                 }
-                rows.add(row);
             }
         }
         objectMapper.writerWithDefaultPrettyPrinter().writeValue(dir.resolve(table + ".json").toFile(), rows);
         return rows.size();
+    }
+
+    /** PHP guessUniqueColumns: id, else a common unique name, else the *_id columns. */
+    private List<String> guessUniqueColumns(String table) throws Exception {
+        List<String> columns = new ArrayList<>();
+        try (Connection c = dataSource.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT * FROM " + table + " WHERE 1=0");
+             ResultSet rs = ps.executeQuery()) {
+            ResultSetMetaData md = rs.getMetaData();
+            for (int i = 1; i <= md.getColumnCount(); i++) {
+                columns.add(md.getColumnName(i).toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        if (columns.contains("id")) {
+            return List.of("id");
+        }
+        for (String common : List.of("email", "username", "code", "slug", "uuid")) {
+            if (columns.contains(common)) {
+                return List.of(common);
+            }
+        }
+        return columns.stream().filter(col -> col.endsWith("_id")).toList();
     }
 
     /** Base tables in the current schema (excludes the Flyway history table). */
@@ -129,35 +198,115 @@ public class CmsDataCommands {
         return tables;
     }
 
-    @Command(name = "cms:importdata", description = "[#CMS]: Import rows from a JSON file into a table", group = "HashtagCMS")
+    @Command(name = "cms:importdata", description = "[#CMS]: Import rows from a JSON file, or every file in an export folder", group = "HashtagCMS")
     public String importData(
-            @Argument(index = 0, description = "Path to the JSON file produced by cms:exportdata") String file,
-            @Option(longName = "table", description = "Target table (defaults to the file's base name)") String table) {
+            @Argument(index = 0, description = "A JSON file from cms:exportdata, or the folder it wrote") String file,
+            @Option(longName = "table", description = "Target table for a single file (defaults to the file's base name)") String table,
+            @Option(longName = "check-existing", description = "Skip rows already in the table (matched on _unique_columns.json, else id)", defaultValue = "false") boolean checkExisting,
+            @Option(longName = "update-domain", description = "Set every site's domain to the host of htcms.admin.app-url (APP_URL)", defaultValue = "false") boolean updateDomain) {
         if (file == null || file.isBlank()) {
-            return "Usage: ./htcms cms:importdata <file.json> [--table name]";
+            return "Usage: ./htcms cms:importdata <file.json|folder> [--table name] [--check-existing] [--update-domain]";
         }
         Path path = Path.of(file);
         if (!Files.exists(path)) {
             return "File not found: " + path.toAbsolutePath();
         }
-        String target = (table != null && !table.isBlank())
-                ? table
-                : path.getFileName().toString().replaceFirst("\\.json$", "");
-        if (!isSafeIdentifier(target)) {
-            return "Invalid target table name: " + target;
+        boolean folder = Files.isDirectory(path);
+        if (folder && table != null && !table.isBlank()) {
+            return "--table only works with a single file.";
+        }
+        String domain = null;
+        if (updateDomain) {
+            domain = hostOf(appUrl);
+            if (domain == null) {
+                return "--update-domain needs htcms.admin.app-url (or APP_URL) set to the site's URL.";
+            }
         }
         try {
-            List<Map<String, Object>> rows = objectMapper.readValue(path.toFile(),
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class));
-            if (rows.isEmpty()) {
-                return "No rows to import.";
+            Map<String, List<Map<String, Object>>> tables = new LinkedHashMap<>();
+            List<Path> files;
+            if (folder) {
+                try (var list = Files.list(path)) {
+                    files = list.filter(p -> p.getFileName().toString().endsWith(".json"))
+                            .filter(p -> !p.getFileName().toString().startsWith("_"))
+                            .sorted().toList();
+                }
+            } else {
+                files = List.of(path);
             }
-            int inserted = new SeedLoader(dataSource, objectMapper).importRows(target, rows);
-            return "Imported " + inserted + " row(s) into '" + target + "'.";
+            for (Path f : files) {
+                String target = !folder && table != null && !table.isBlank()
+                        ? table : f.getFileName().toString().replaceFirst("\\.json$", "");
+                if (!isSafeIdentifier(target)) {
+                    return "Invalid target table name: " + target;
+                }
+                tables.put(target, objectMapper.readValue(f.toFile(),
+                        objectMapper.getTypeFactory().constructCollectionType(List.class, Map.class)));
+            }
+            Map<String, List<String>> checkBy = checkExisting ? uniqueColumnsFor(path, folder, tables.keySet()) : null;
+            Map<String, Integer> inserted = new SeedLoader(dataSource, objectMapper).importTables(tables, checkBy, folder);
+
+            StringBuilder out = new StringBuilder();
+            int total = 0;
+            for (var e : inserted.entrySet()) {
+                int offered = tables.get(e.getKey()).size();
+                total += e.getValue();
+                out.append("Imported ").append(e.getValue()).append(" row(s) into '").append(e.getKey()).append("'");
+                if (checkExisting && offered > e.getValue()) {
+                    out.append(", ").append(offered - e.getValue()).append(" already there");
+                }
+                out.append(".\n");
+            }
+            if (folder) {
+                out.append("Total: ").append(total).append(" row(s) from ").append(inserted.size()).append(" file(s).\n");
+            }
+            if (domain != null) {
+                int n = new org.springframework.jdbc.core.JdbcTemplate(dataSource).update("UPDATE sites SET domain = ?", domain);
+                out.append("Set the domain of ").append(n).append(" site(s) to '").append(domain).append("'.\n");
+            }
+            return out.toString().strip();
         } catch (Exception e) {
             return "Import failed: " + e.getMessage()
-                    + " (rows with existing primary keys will conflict — clear the table or export a subset).";
+                    + (checkExisting ? "" : " (rows with existing primary keys will conflict: use --check-existing, clear the table or export a subset).");
         }
+    }
+
+    /** Columns to match on per table: the export's _unique_columns.json, else PHP's defaults, else id. */
+    private Map<String, List<String>> uniqueColumnsFor(Path path, boolean folder, java.util.Set<String> tables) throws Exception {
+        Path dir = folder ? path : path.toAbsolutePath().getParent();
+        Map<String, List<String>> fromExport = Map.of();
+        Path sidecar = dir == null ? null : dir.resolve(UNIQUE_COLUMNS_FILE);
+        if (sidecar != null && Files.isRegularFile(sidecar)) {
+            fromExport = objectMapper.readValue(sidecar.toFile(), objectMapper.getTypeFactory()
+                    .constructMapType(Map.class, objectMapper.getTypeFactory().constructType(String.class),
+                            objectMapper.getTypeFactory().constructCollectionType(List.class, String.class)));
+        }
+        Map<String, List<String>> by = new LinkedHashMap<>();
+        for (String t : tables) {
+            by.put(t, fromExport.getOrDefault(t, DEFAULT_UNIQUE_COLUMNS.getOrDefault(t, List.of("id"))));
+        }
+        return by;
+    }
+
+    /** The host of a URL such as https://www.example.com/path, or null. */
+    static String hostOf(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        try {
+            String u = url.contains("://") ? url.trim() : "http://" + url.trim();
+            String host = java.net.URI.create(u).getHost();
+            return host == null || host.isBlank() ? null : host;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static List<String> csv(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(value.split(",")).map(String::trim).filter(v -> !v.isEmpty()).toList();
     }
 
     private static final java.util.Set<String> SKIP_FOLDERS =
