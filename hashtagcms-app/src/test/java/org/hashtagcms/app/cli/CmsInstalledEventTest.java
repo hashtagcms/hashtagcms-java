@@ -46,7 +46,7 @@ class CmsInstalledEventTest {
         assertThat(c.packagesRegister()).contains("not installed yet");
         assertThat(published).isEmpty();
 
-        String out = c.install("en", false, false, null, null);
+        String out = c.install("en", false, false, null, null, "Admin", null, null, null, null);
         assertThat(out).endsWith("Install complete.");
         assertThat(published).containsExactly(new HashtagCmsInstalledEvent(HashtagCmsInstalledEvent.CONSOLE));
         assertThat(sitesSeenByListener.getFirst()).isPositive();
@@ -62,7 +62,7 @@ class CmsInstalledEventTest {
             throw new IllegalStateException("invoice tables missing");
         });
 
-        String out = c.install("en", false, false, null, null);
+        String out = c.install("en", false, false, null, null, "Admin", null, null, null, null);
         assertThat(out).contains("An add-on failed to register its modules: invoice tables missing")
                 .doesNotContain("Install complete.");
     }
@@ -71,7 +71,7 @@ class CmsInstalledEventTest {
     void schemaOnlyDoesNotPublish() {
         SqliteDataSource ds = new SqliteDataSource("jdbc:sqlite:" + dir.resolve("cms3.db"));
         CmsInstallCommands c = commands(ds, published::add);
-        c.install("en", true, false, null, null);
+        c.install("en", true, false, null, null, "Admin", null, null, null, null);
         assertThat(published).isEmpty();
     }
 }

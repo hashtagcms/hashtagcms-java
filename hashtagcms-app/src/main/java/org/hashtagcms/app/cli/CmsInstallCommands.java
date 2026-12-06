@@ -67,7 +67,12 @@ public class CmsInstallCommands {
             @Option(longName = "schema-only", description = "Skip the seed step (schema only)", defaultValue = "false") boolean schemaOnly,
             @Option(longName = "force", description = "Seed even tables that already have rows", defaultValue = "false") boolean force,
             @Option(longName = "admin-email", description = "Reset/create this admin after seeding") String adminEmail,
-            @Option(longName = "admin-password", description = "Password for --admin-email") String adminPassword) {
+            @Option(longName = "admin-password", description = "Password for --admin-email") String adminPassword,
+            @Option(longName = "admin-name", description = "The admin's name (with --admin-email)", defaultValue = "Admin") String adminName,
+            @Option(longName = "site-name", description = "Site name (with --admin-email; default HashtagCMS)") String siteName,
+            @Option(longName = "site-title", description = "Site title (default: the site name)") String siteTitle,
+            @Option(longName = "site-domain", description = "Site domain, scheme://host[:port] (default: htcms.admin.app-url / APP_URL, else http://localhost:<server.port>)") String siteDomain,
+            @Option(longName = "site-context", description = "Site context (default: a new UUID)") String siteContext) {
 
         StringBuilder out = new StringBuilder();
 
@@ -91,7 +96,7 @@ public class CmsInstallCommands {
         }
 
         if (schemaOnly) {
-            resetAdmin(out, adminEmail, adminPassword);
+            resetAdmin(out, adminEmail, adminPassword, adminName);
             return out + "Done (schema only; seeding skipped).";
         }
 
@@ -122,7 +127,11 @@ public class CmsInstallCommands {
         out.append("Seed: ").append(t.get("seededTables")).append(" table(s) populated (")
            .append(t.get("totalRows")).append(" rows), ").append(t.get("skippedTables"))
            .append(" already-populated table(s) skipped.\n");
-        resetAdmin(out, adminEmail, adminPassword);
+        if (adminEmail != null && !adminEmail.isBlank()) {
+            // As PHP's cms:install --admin-email: finish the install here, site details included.
+            configureSite(out, siteName, siteTitle, siteDomain, siteContext);
+        }
+        resetAdmin(out, adminEmail, adminPassword, adminName);
         installLanguages(out, langs);
         if (results.stream().anyMatch(r -> r.error() != null)) {
             // As in PHP, add-ons are told only after a clean seed; fix the warnings above and run it again.
@@ -202,7 +211,67 @@ public class CmsInstallCommands {
      * exists yet, {@value #DEFAULT_ADMIN_EMAIL} is created with a random password. A generated
      * password is printed once and never stored in plain text.
      */
+    /** APP_URL's counterpart: the default site domain for {@code cms:install --admin-email}. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.app-url:${APP_URL:}}")
+    private String appUrl = "";
+
+    @org.springframework.beans.factory.annotation.Value("${server.port:8080}")
+    private int serverPort = 8080;
+
+    /**
+     * PHP: {@code InstallSteps::configureSite}. Names the seeded site and sets its domain and context, once: when
+     * {@code site_installed} is already 1 (the browser installer or an earlier run did it) the site is left alone.
+     */
+    void configureSite(StringBuilder out, String siteName, String siteTitle, String siteDomain, String siteContext) {
+        try {
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            List<String> installed = jdbc.queryForList(
+                    "SELECT value FROM site_props WHERE site_id = 1 AND name = 'site_installed'", String.class);
+            if (!installed.isEmpty() && "1".equals(installed.get(0))) {
+                out.append("The site was already configured, so its details were left as they are.\n");
+                return;
+            }
+            String name = blankTo(siteName, "HashtagCMS");
+            String title = blankTo(siteTitle, name);
+            String domain = blankTo(siteDomain, defaultDomain());
+            String context = blankTo(siteContext, java.util.UUID.randomUUID().toString());
+            jdbc.update("UPDATE sites SET name = ?, domain = ?, context = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
+                    name, domain, context);
+            jdbc.update("UPDATE site_langs SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE site_id = 1", title);
+            jdbc.update("UPDATE site_props SET value = '1', updated_at = CURRENT_TIMESTAMP "
+                    + "WHERE site_id = 1 AND name = 'site_installed'");
+            out.append("Site: ").append(name).append(" at ").append(domain).append(" (context ").append(context).append(").\n");
+        } catch (Exception e) {
+            out.append("WARNING: site details not set: ").append(e.getMessage()).append('\n');
+        }
+    }
+
+    /** Scheme, host and port of APP_URL, as the browser installer stores it; else this server on localhost. */
+    String defaultDomain() {
+        String url = appUrl == null ? "" : appUrl.trim();
+        if (!url.isEmpty()) {
+            try {
+                java.net.URI u = java.net.URI.create(url);
+                if (u.getHost() != null) {
+                    String scheme = u.getScheme() == null ? "http" : u.getScheme();
+                    return scheme + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
+                }
+            } catch (IllegalArgumentException ignored) {
+                // fall through to localhost
+            }
+        }
+        return "http://localhost:" + serverPort;
+    }
+
+    private static String blankTo(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value.trim();
+    }
+
     private void resetAdmin(StringBuilder out, String email, String password) {
+        resetAdmin(out, email, password, null);
+    }
+
+    private void resetAdmin(StringBuilder out, String email, String password, String name) {
         try {
             if (email == null || email.isBlank()) {
                 if (staffUserExists()) {
@@ -211,7 +280,7 @@ public class CmsInstallCommands {
                 email = DEFAULT_ADMIN_EMAIL;
             }
             AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
-                    userRepository, new JdbcTemplate(dataSource), passwordEncoder(), email, password);
+                    userRepository, new JdbcTemplate(dataSource), passwordEncoder(), name, email, password);
             out.append("Admin ").append(r.created() ? "account created" : "password reset")
                .append(" for ").append(r.email()).append(".\n");
             if (r.generatedPassword() != null) {

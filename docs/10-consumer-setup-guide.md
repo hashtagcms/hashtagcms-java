@@ -153,8 +153,9 @@ supported routes:
 
 ### Route A — Provision with the HashtagCMS installer *(recommended: schema + seed + admin)*
 
-The HashtagCMS bundle (`org.hashtagcms:hashtagcms-app`) includes the `cms:*` console.
-Use it **once** to provision your database, then run your own app against it.
+The HashtagCMS bundle (`hashtagcms-app-<version>.jar`, attached to each
+[GitHub release](https://github.com/hashtagcms/hashtagcms-java/releases); it is not on Maven Central)
+includes the `cms:*` console. Use it **once** to provision your database, then run your own app against it.
 
 ```bash
 # 1) create an empty database
@@ -164,8 +165,11 @@ mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4 COLLATE utf8mb4_
 SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
 SPRING_DATASOURCE_USERNAME=mycms SPRING_DATASOURCE_PASSWORD=change-me \
   java -jar hashtagcms-app-<version>.jar cms:install \
-    --admin-email you@co.com --admin-password 'Secret1!'
+    --admin-email you@co.com --admin-password 'Secret1!' \
+    --site-domain http://localhost:8080
 ```
+
+`--site-domain` is the scheme, host and port your app answers on: the frontend finds the site by it.
 
 `cms:install` creates the schema (bundled Flyway baseline), seeds the reference dataset
 (sites, categories, modules, roles, `cms_modules`, …), and sets your admin. It is

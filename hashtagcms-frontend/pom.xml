@@ -15,6 +15,9 @@
 <!--    <packaging>jar</packaging>-->
     <packaging>jar</packaging>
 
+    <name>HashtagCMS Frontend</name>
+    <description>The site renderer with the modern theme. Reads the database directly or, in api mode, a HashtagCMS API.</description>
+
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>21</maven.compiler.release>

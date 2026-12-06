@@ -13,7 +13,7 @@
     <packaging>jar</packaging>
 
     <name>HashtagCMS TestKit</name>
-    <description>SPI TestKit providing fake LicenseGate, FakeLicenseEnforcer, and FakeLoadDataProvider for consumer integration tests.</description>
+    <description>Test helpers for apps built on HashtagCMS: @WithHashtagCmsTestKit and a FakeLoadDataProvider for integration tests without a database.</description>
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>

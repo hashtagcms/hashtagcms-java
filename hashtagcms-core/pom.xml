@@ -12,6 +12,9 @@
     <artifactId>hashtagcms-core</artifactId>
     <packaging>jar</packaging>
 
+    <name>HashtagCMS Core</name>
+    <description>Entities, repositories, services, migrations and caching that the API, admin and frontend share.</description>
+
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>

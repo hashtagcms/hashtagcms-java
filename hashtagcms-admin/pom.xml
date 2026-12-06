@@ -12,6 +12,9 @@
     <artifactId>hashtagcms-admin</artifactId>
     <packaging>jar</packaging>
 
+    <name>HashtagCMS Admin</name>
+    <description>The admin panel: listing, edit and module screens, permissions, site cloning and background jobs.</description>
+
     <properties>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>

@@ -54,6 +54,7 @@ Install HashtagCMS: create the schema and seed data.
 ```bash
 ./htcms cms:install
 ./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
+./htcms cms:install --admin-email you@co.com --site-name 'My Site' --site-domain https://www.example.com
 ```
 
 **What it does**:
@@ -61,7 +62,8 @@ Install HashtagCMS: create the schema and seed data.
 - Creates the schema by running the bundled Flyway baseline programmatically
 - Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
   (foreign-key checks are disabled during the load)
-- Optionally resets/creates a Staff admin (`--admin-email` / `--admin-password`)
+- With `--admin-email`, finishes the install as the browser installer would (PHP: the same): names the
+  site and sets its domain and a new context, once, then creates the Staff admin
 - Publishes `HashtagCmsInstalledEvent` (source `console`) once the seed has loaded cleanly, so
   add-ons can add their admin modules and permissions (see [cms:packages-register](#cmspackages-register)).
   A listener that throws makes the command report the failure instead of "Install complete."
@@ -74,7 +76,12 @@ Install HashtagCMS: create the schema and seed data.
 | `--schema-only` | `false` | Create schema only; skip seeding |
 | `--force` | `false` | Seed even tables that already contain rows |
 | `--admin-email` | — | After seeding, reset/create this Staff admin |
-| `--admin-password` | — | Password for `--admin-email` |
+| `--admin-password` | — | Password for `--admin-email` (a random one is printed once when left out) |
+| `--admin-name` | `Admin` | The admin's name |
+| `--site-name` | `HashtagCMS` | Site name (with `--admin-email`) |
+| `--site-title` | the site name | Site title |
+| `--site-domain` | `htcms.admin.app-url` / `APP_URL`, else `http://localhost:<server.port>` | Scheme, host and port the site answers on. The frontend finds the site by it. |
+| `--site-context` | a new UUID | Site context |
 
 **Interactive**: No. Idempotent — already-populated tables are skipped.
 

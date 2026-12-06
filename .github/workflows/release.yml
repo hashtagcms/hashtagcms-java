@@ -18,7 +18,6 @@ on:
 
 permissions:
   contents: write
-  packages: write
 
 jobs:
   release:
@@ -50,7 +49,7 @@ jobs:
 
           if [ -n "$TARGET_VERSION" ]; then
             echo "Setting reactor POM versions to: ${TARGET_VERSION}"
-            mvn -B versions:set -DnewVersion="${TARGET_VERSION}" -DgenerateBackupPoms=false
+            mvn -B versions:set -DnewVersion="${TARGET_VERSION}" -DgenerateBackupPoms=false -DprocessAllModules=true
           else
             echo "No explicit version or tag specified. Keeping existing POM version."
           fi
@@ -64,35 +63,25 @@ jobs:
                     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0
                                         https://maven.apache.org/xsd/settings-1.0.0.xsd">
             <servers>
-              <!-- GitHub Packages registry -->
-              <server>
-                <id>hashtagcms-releases</id>
-                <username>${env.GITHUB_ACTOR}</username>
-                <password>${env.GITHUB_TOKEN}</password>
-              </server>
-              <server>
-                <id>hashtagcms-snapshots</id>
-                <username>${env.GITHUB_ACTOR}</username>
-                <password>${env.GITHUB_TOKEN}</password>
-              </server>
-
-              <!-- Maven Central / Sonatype (Opt-in via GTM strategy) -->
+              <!-- Maven Central Portal user token (central.sonatype.com > View Account > Generate User Token) -->
               <server>
                 <id>central</id>
-                <username>${env.OSSRH_USERNAME}</username>
-                <password>${env.OSSRH_PASSWORD}</password>
-              </server>
-              <server>
-                <id>ossrh</id>
-                <username>${env.OSSRH_USERNAME}</username>
-                <password>${env.OSSRH_PASSWORD}</password>
+                <username>${env.CENTRAL_USERNAME}</username>
+                <password>${env.CENTRAL_PASSWORD}</password>
               </server>
             </servers>
           </settings>
           SETTINGS_EOF
 
+      # Secrets cannot be used in a step's `if:`, so expose "is there a key?" as an env value first.
+      - name: Check signing key
+        id: gpg
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: echo "present=$([ -n "$GPG_PRIVATE_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Import GPG Key
-        if: "${{ !inputs.dry_run && secrets.GPG_PRIVATE_KEY != '' }}"
+        if: ${{ !inputs.dry_run && steps.gpg.outputs.present == 'true' }}
         uses: crazy-max/ghaction-import-gpg@v6
         with:
           gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -100,25 +89,22 @@ jobs:
 
       - name: Build, Sign and Deploy
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          OSSRH_PASSWORD: ${{ secrets.OSSRH_PASSWORD }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          HAS_KEY: ${{ steps.gpg.outputs.present }}
         run: |
-          EXTRA_ARGS=""
-          if [ "${{ inputs.dry_run }}" = "true" ] || [ -z "${{ secrets.GPG_PRIVATE_KEY }}" ]; then
-            echo "Skipping GPG signing (no GPG key provided or dry-run)"
-            EXTRA_ARGS="-Dgpg.skip=true"
-          else
-            EXTRA_ARGS="-Dgpg.passphrase=${{ secrets.GPG_PASSPHRASE }}"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: build, test and bundle for Central without signing or uploading."
+            mvn -B clean deploy -Prelease -Dgpg.skip=true -DskipUpload=true
+            exit 0
           fi
-
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            echo "Performing Dry Run (verify only)..."
-            mvn -B clean verify -Prelease $EXTRA_ARGS
-          else
-            echo "Deploying release artifacts..."
-            mvn -B clean deploy -Prelease -DskipTests $EXTRA_ARGS
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "::error::GPG_PRIVATE_KEY is not set. Maven Central rejects unsigned artifacts." >&2
+            exit 1
           fi
+          mvn -B clean deploy -Prelease -DskipTests
 
       - name: Create GitHub Release
         if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
@@ -129,4 +115,4 @@ jobs:
           draft: false
           prerelease: false
           files: |
-            hashtagcms-app/target/hashtagcms-app-*.jar
+            hashtagcms-app/target/hashtagcms-app-*[0-9].jar

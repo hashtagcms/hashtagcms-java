@@ -12,7 +12,12 @@
     <artifactId>hashtagcms-app</artifactId>
     <packaging>jar</packaging>
 
+    <name>HashtagCMS App</name>
+    <description>The runnable bundle (API, admin and frontend in one jar) with the installer and the htcms command line. Not published.</description>
+
     <properties>
+        <!-- The runnable bundle is shipped as a jar/Docker image, not on Maven Central. -->
+        <hashtagcms.skipPublishing>true</hashtagcms.skipPublishing>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

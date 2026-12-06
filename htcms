@@ -38,4 +38,19 @@ else
   JAVA="java"
 fi
 
+# Spring Shell re-reads the arguments as one command line, so a value with spaces
+# ('My Site') would split into two words: keep such values together by quoting them.
+for arg do
+  shift
+  case "$arg" in
+    *[[:space:]]*)
+      case "$arg" in
+        \"*\"|\'*\') ;;
+        --*=*) arg="${arg%%=*}=\"${arg#*=}\"" ;;
+        *) arg="\"$arg\"" ;;
+      esac ;;
+  esac
+  set -- "$@" "$arg"
+done
+
 exec "$JAVA" -jar "$JAR" "$@"

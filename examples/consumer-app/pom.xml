@@ -24,6 +24,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Do not deploy example consumer app to artifact repository -->
         <maven.deploy.skip>true</maven.deploy.skip>
+        <hashtagcms.skipPublishing>true</hashtagcms.skipPublishing>
     </properties>
 
     <dependencies>

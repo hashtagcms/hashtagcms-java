@@ -18,10 +18,10 @@ import lombok.Getter;
 public class AdminUiConfig {
 
     @Value("${htcms.admin.pagination.items-per-page:20}") private long limit;
-    @Value("${htcms.admin.pagination.prev-sign}")          private String prevSign;
-    @Value("${htcms.admin.pagination.next-sign}")          private String nextSign;
+    @Value("${htcms.admin.pagination.prev-sign:<<}")          private String prevSign;
+    @Value("${htcms.admin.pagination.next-sign:>>}")          private String nextSign;
     private String contextPath = "";
-    @Value("${htcms.admin.prefix}")              private String adminPrefix;
+    @Value("${htcms.admin.prefix:/admin}")           private String adminPrefix;
     /** API base path with a leading slash, e.g. {@code /api/hashtagcms} (from {@code htcms.api.route-prefix}). */
     private String apiPrefix = "/api/hashtagcms";
 

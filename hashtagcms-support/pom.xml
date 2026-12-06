@@ -11,6 +11,7 @@
 
     <artifactId>hashtagcms-support</artifactId>
     <packaging>jar</packaging>
+    <name>HashtagCMS Support</name>
     <description>Helpers shared by every HashtagCMS module that need no database: web security, rate limits, the
         HTTP client, resilience, mail, exceptions and URL helpers. A frontend in api mode depends on this and not on
         hashtagcms-core.</description>

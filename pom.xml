@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
+<project child.project.url.inherit.append.path="false" xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 
@@ -38,7 +38,7 @@
         </developer>
     </developers>
 
-    <scm>
+    <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
         <connection>scm:git:https://github.com/hashtagcms/hashtagcms-java.git</connection>
         <developerConnection>scm:git:git@github.com:hashtagcms/hashtagcms-java.git</developerConnection>
         <url>https://github.com/hashtagcms/hashtagcms-java</url>
@@ -68,11 +68,8 @@
         <disruptor.version>3.4.4</disruptor.version>
         <db-scheduler.version>17.3.0</db-scheduler.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- Repository coordinates for `mvn -Prelease deploy`; override in settings.xml / CI. -->
-        <hashtagcms.releases.id>hashtagcms-releases</hashtagcms.releases.id>
-        <hashtagcms.releases.url>https://maven.pkg.github.com/hashtagcms/hashtagcms-java</hashtagcms.releases.url>
-        <hashtagcms.snapshots.id>hashtagcms-snapshots</hashtagcms.snapshots.id>
-        <hashtagcms.snapshots.url>https://maven.pkg.github.com/hashtagcms/hashtagcms-java</hashtagcms.snapshots.url>
+        <!-- Set to true in a module that must not go to Maven Central (the bundle app, examples). -->
+        <hashtagcms.skipPublishing>false</hashtagcms.skipPublishing>
     </properties>
 
     <dependencyManagement>
@@ -240,23 +237,14 @@
         </pluginManagement>
     </build>
 
-    <distributionManagement>
-        <repository>
-            <id>${hashtagcms.releases.id}</id>
-            <url>${hashtagcms.releases.url}</url>
-        </repository>
-        <snapshotRepository>
-            <id>${hashtagcms.snapshots.id}</id>
-            <url>${hashtagcms.snapshots.url}</url>
-        </snapshotRepository>
-    </distributionManagement>
 
     <profiles>
         <!--
           Release engineering. Activate with `mvn -Prelease deploy`.
           Produces -sources and -javadoc jars and GPG-signs all artifacts.
-          Credentials come from ~/.m2/settings.xml (server ids matching the
-          distributionManagement / repository ids) or CI secrets — never the repo.
+          Uploads to Maven Central through central-publishing-maven-plugin; the token
+          comes from the "central" server in ~/.m2/settings.xml or CI secrets, never the repo.
+          Dry run without uploading: mvn -Prelease deploy -Dcentral.skipUpload=true
         -->
         <profile>
             <id>release</id>
@@ -302,11 +290,12 @@
                     <plugin>
                         <groupId>org.sonatype.central</groupId>
                         <artifactId>central-publishing-maven-plugin</artifactId>
-                        <version>0.6.0</version>
+                        <version>0.12.0</version>
                         <extensions>true</extensions>
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
+                            <skipPublishing>${hashtagcms.skipPublishing}</skipPublishing>
                         </configuration>
                     </plugin>
                 </plugins>

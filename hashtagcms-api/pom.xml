@@ -12,6 +12,9 @@
     <artifactId>hashtagcms-api</artifactId>
     <packaging>jar</packaging>
 
+    <name>HashtagCMS API</name>
+    <description>The headless REST API, at the same paths as the PHP edition (/api/hashtagcms/...).</description>
+
 
     <properties>
         <maven.compiler.source>21</maven.compiler.source>

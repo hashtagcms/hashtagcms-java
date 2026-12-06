@@ -4,17 +4,43 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>org.hashtagcms</groupId>
-        <artifactId>hashtagcms-java</artifactId>
-        <version>1.0.0</version>
-    </parent>
-
+    <!--
+      No parent on purpose: a BOM that inherits from hashtagcms-java (and so from
+      spring-boot-starter-parent) would hand every importer all of Spring Boot's managed
+      versions too. Keep <version> equal to the root pom's when releasing
+      (mvn versions:set -DnewVersion=x.y.z -DprocessAllModules).
+    -->
+    <groupId>org.hashtagcms</groupId>
     <artifactId>hashtagcms-bom</artifactId>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <name>HashtagCMS Java BOM</name>
-    <description>Bill of Materials aligning all HashtagCMS Enterprise module versions. Import this to omit per-dependency versions.</description>
+    <description>Bill of Materials aligning all HashtagCMS Java module versions. Import this to omit per-dependency versions.</description>
+    <url>https://hashtagcms.org</url>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>marghoobsuleman</id>
+            <name>Marghoob Suleman</name>
+            <email>marghoobsuleman@gmail.com</email>
+            <url>https://github.com/marghoobsuleman</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/hashtagcms/hashtagcms-java.git</connection>
+        <developerConnection>scm:git:git@github.com:hashtagcms/hashtagcms-java.git</developerConnection>
+        <url>https://github.com/hashtagcms/hashtagcms-java</url>
+    </scm>
 
     <!--
       Consumers import this BOM:
@@ -83,4 +109,38 @@
         </dependencies>
     </dependencyManagement>
 
+    <profiles>
+        <!-- Same release steps as the root pom (signing and the Central upload), since the BOM has no parent. -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.4</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

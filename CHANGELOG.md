@@ -12,6 +12,14 @@ Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-
 yet, so these changes will ship in the first Maven Central release.
 
 ### Upgrade notes
+- **`cms:install --admin-email` sets up the site too**, as in PHP: new `--site-name`, `--site-title`, `--site-domain`,
+  `--site-context` and `--admin-name`. The domain defaults to `htcms.admin.app-url` / `APP_URL`, else
+  `http://localhost:<server.port>`, and the context to a new UUID. Before, a console install kept the seed's
+  `http://localhost:8081` domain and the same context on every install, so the site was not found on any other host.
+  The seed's `site_installed` is now `0` until an installer sets up the site, as in PHP.
+- **A plain Spring Boot app with only `hashtagcms-starter` starts.** The admin no longer needs
+  `htcms.admin.pagination.prev-sign`, `next-sign` or `htcms.admin.prefix` to be set (defaults `<<`, `>>`, `/admin`);
+  only the bundle's own properties files set them before.
 - **The API has PHP's paths.** It now lives under `/api/hashtagcms` (PHP's default `route_prefix`) instead of `/api`,
   and answers only the paths PHP has: `health-check`, `public/user/v1/{register,login,password/forgot,password/reset}`,
   `public/configs/v1/site-configs`, `public/sites/v1/{load-data,load-data-mobile,blog/latests,blog/story}`,

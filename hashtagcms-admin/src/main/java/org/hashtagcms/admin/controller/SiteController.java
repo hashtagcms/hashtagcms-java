@@ -53,7 +53,7 @@ public class SiteController extends BaseController<Site, Long> {
     @Autowired private org.hashtagcms.admin.service.SiteClonerService siteClonerService;
     @Autowired private org.hashtagcms.admin.jobs.BackgroundJobs backgroundJobs;
     @org.springframework.beans.factory.annotation.Value("${server.servlet.context-path:}") private String contextPath;
-    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix}") private String adminPrefix;
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix:/admin}") private String adminPrefix;
 
     private String getAdminPath() {
         return org.hashtagcms.support.web.ContextPaths.join(contextPath, adminPrefix != null ? adminPrefix : "/admin");
