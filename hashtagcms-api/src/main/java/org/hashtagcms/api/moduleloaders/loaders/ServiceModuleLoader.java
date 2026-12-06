@@ -47,10 +47,9 @@ public class ServiceModuleLoader implements ModuleLoader {
             if (StringUtils.isBlank(apiUrl)) {
                 throw new IllegalArgumentException("Api url can not br null/blank for URLService module");
             }
-            if (loadedModule.getIndividualCache() == 0) {
-                Object data = moduleLoaderHelper.callModuleService(loadedModule, module, context, apiUrl);
-                loadedModule.setData(data);
-            }
+            // Always called, whatever individual_cache says: PHP never looks at it here.
+            Object data = moduleLoaderHelper.callModuleService(loadedModule, module, context, apiUrl);
+            loadedModule.setData(data);
         } catch (Exception ex) {
             loadedModule.setData(null);
             loadedModule.setError(ex.getMessage());

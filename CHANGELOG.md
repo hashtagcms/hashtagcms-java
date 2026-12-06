@@ -351,6 +351,9 @@ yet, so these changes will ship in the first Maven Central release.
   `htcms.frontend.more-categories-on-blog-listing` when no category is given, skips expired pages, supports `?page=`, and no
   longer limits the list to `content_type = blog`. The result is cached with the site's load-data cache. A post whose
   author account was deleted is still listed (PHP 3.1.3 does the same).
+- **Service modules match PHP:** a Service module is called whatever its `individual_cache` says (it used to be
+  skipped when caching was on, so it came back empty), and Service and UrlService modules send their
+  `service_params` (`a=1&b=2`) with the call: in the query string for GET, as the JSON body for POST and PUT.
 
 ### Console
 - **Install seeds what PHP seeds.** The Home category is published, the seeded pages and categories belong to the

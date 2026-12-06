@@ -13,9 +13,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -109,15 +106,6 @@ public class CustomModuleLoader implements ModuleLoader {
 
     /** PHP {@code parse_str}: {@code a=1&b=two} into a map, values URL-decoded. */
     static Map<String, String> parseParams(String raw) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (raw == null || raw.isBlank()) return out;
-        for (String pair : raw.split("&")) {
-            if (pair.isEmpty()) continue;
-            int eq = pair.indexOf('=');
-            String k = eq >= 0 ? pair.substring(0, eq) : pair;
-            String v = eq >= 0 ? pair.substring(eq + 1) : "";
-            out.put(URLDecoder.decode(k, StandardCharsets.UTF_8), URLDecoder.decode(v, StandardCharsets.UTF_8));
-        }
-        return out;
+        return org.hashtagcms.api.helpers.ModuleLoaderHelper.parseServiceParams(raw);
     }
 }

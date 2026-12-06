@@ -162,8 +162,39 @@ public class ModuleLoaderHelper {
         final String cbType = loadedModule.getAlias() + "_" + loadedModule.getId();
         circuitBreakerUtils.registerCB(cbType);
 
+        // service_params (a=1&b=2) go with the call, as in PHP: in the query string for GET (a name already in
+        // the URL is replaced), as the JSON body for POST and PUT.
+        final Map<String, String> serviceParams = parseServiceParams(module.getServiceParams());
+        final boolean hasParams = !serviceParams.isEmpty();
+        final boolean sendsBody = methodType == HttpMethod.POST || methodType == HttpMethod.PUT;
+
         return httpClientRequestExecutor.execute(cbType, methodType, new URI(modifiedUrl).toString(),
-                    CollectionUtils.isEmpty(headerList) ? null : headerList, null, null, httpClient);
+                    CollectionUtils.isEmpty(headerList) ? null : headerList,
+                    hasParams && !sendsBody ? serviceParams : null,
+                    hasParams && sendsBody ? serviceParams : null,
+                    httpClient);
+    }
+
+    /** PHP {@code parse_str}: {@code a=1&b=two} into a map, keys and values URL-decoded, in order. */
+    public static Map<String, String> parseServiceParams(String raw) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return out;
+        }
+        for (String pair : raw.trim().split("&")) {
+            if (pair.isEmpty()) {
+                continue;
+            }
+            int eq = pair.indexOf('=');
+            String k = eq >= 0 ? pair.substring(0, eq) : pair;
+            String v = eq >= 0 ? pair.substring(eq + 1) : "";
+            if (k.isBlank()) {
+                continue;
+            }
+            out.put(java.net.URLDecoder.decode(k, java.nio.charset.StandardCharsets.UTF_8),
+                    java.net.URLDecoder.decode(v, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return out;
     }
 
 
