@@ -68,6 +68,9 @@ public abstract class BaseController<T, ID> {
 
     /** Drops a site's cached config after a change to it (PHP {@code Site::clearConfigCache}). */
     @Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.CMSModulesRepository cmsModulesRepository;
+
+    @Autowired(required = false)
     private org.hashtagcms.core.cache.SiteConfigCacheEvictor siteConfigCacheEvictor;
 
     @Autowired
@@ -425,6 +428,21 @@ public abstract class BaseController<T, ID> {
         }
     }
 
+    /** The entity's fields as snake_case column names, superclass fields first (the order of the table). */
+    static List<String> entityColumnOrder(Class<?> type) {
+        java.util.Deque<Class<?>> chain = new java.util.ArrayDeque<>();
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) chain.push(c);
+        List<String> names = new java.util.ArrayList<>();
+        for (Class<?> c : chain) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                String snake = f.getName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(java.util.Locale.ROOT);
+                if (!names.contains(snake)) names.add(snake);
+            }
+        }
+        return names;
+    }
+
     /**
      * CSV of the module's records (PHP {@code Downloader::download}), for the listing's Download
      * button. Needs the {@code download} permission on the module (checked by the admin permission
@@ -437,7 +455,8 @@ public abstract class BaseController<T, ID> {
             return org.springframework.http.ResponseEntity.badRequest()
                     .body(Map.of("error", true, "message", "This module has nothing to download."));
         }
-        String csv = org.hashtagcms.admin.baseoperations.CsvExport.toCsv(listingOperations.exportRows(listingInfo), listingInfo.dataWith());
+        String csv = org.hashtagcms.admin.baseoperations.CsvExport.toCsv(listingOperations.exportRows(listingInfo),
+                listingInfo.dataWith(), entityColumnOrder(listingInfo.dataSourceClass()));
         String file = moduleName + "-" + java.time.LocalDate.now() + ".csv";
         return org.springframework.http.ResponseEntity.ok()
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file + "\"")
@@ -493,7 +512,18 @@ public abstract class BaseController<T, ID> {
      */
     public String renderSaveInfo(Map<String, Object> requestData, Model model, String error) {
         Map<String, Object> viewData = new HashMap<>();
+        // The module's name as the admin menu shows it ("Module Property"), like PHP; else the controller name.
         String modName = this.moduleName != null ? capitalize(this.moduleName) : "Module";
+        if (this.moduleName != null && cmsModulesRepository != null) {
+            try {
+                var module = cmsModulesRepository.findByControllerName(this.moduleName);
+                if (module != null && module.getName() != null && !module.getName().isBlank()) {
+                    modName = module.getName();
+                }
+            } catch (Exception ignored) {
+                // keep the controller name
+            }
+        }
         viewData.put("moduleName", modName);
 
         String backUrl = requestData != null && requestData.get("backURL") != null
@@ -529,7 +559,7 @@ public abstract class BaseController<T, ID> {
             return renderSaveInfo(requestData, model, null);
         } catch (Exception e) {
             log.error("Error saving entity in {}: {}", moduleName, e.getMessage(), e);
-            return renderSaveInfo(requestData, model, saveErrorMessage(e));
+            return formWithErrors(requestData, model, saveErrorMessage(e));
         }
     }
 
@@ -676,7 +706,7 @@ public abstract class BaseController<T, ID> {
             return renderSaveInfo(requestData, model, null);
         } catch (Exception e) {
             log.error("Error saving entity with lang in {}: {}", moduleName, e.getMessage(), e);
-            return renderSaveInfo(requestData, model, saveErrorMessage(e));
+            return formWithErrors(requestData, model, saveErrorMessage(e));
         }
     }
 
@@ -684,8 +714,49 @@ public abstract class BaseController<T, ID> {
     public String validationError(org.hashtagcms.admin.util.HashtagCmsValidator.ValidationResult validation,
                                   Map<String, Object> requestData,
                                   Model model) {
-        String errorMsg = String.join("<br/>", validation.getErrors().values());
-        return renderSaveInfo(requestData, model, errorMsg);
+        return formWithErrors(requestData, model, validation.getErrors());
+    }
+
+    /**
+     * PHP parity (QA 2026-12-07, J5): a failed save goes back to the add/edit form with the errors listed and what
+     * was typed kept, instead of a separate error page that loses the input. The layout shows {@code formErrors}
+     * above the form and puts {@code oldInput} back into the fields by name.
+     */
+    @SuppressWarnings("unchecked")
+    protected String formWithErrors(Map<String, Object> requestData, Model model, Map<String, String> errors) {
+        Map<String, Object> old = new java.util.LinkedHashMap<>();
+        if (requestData != null) {
+            requestData.forEach((k, v) -> {
+                String key = k == null ? "" : k.toLowerCase();
+                if (key.isEmpty() || key.contains("password") || key.startsWith("_csrf") || key.equals("_token")) return;
+                if (v == null || v instanceof String || v instanceof Number || v instanceof Boolean) {
+                    old.put(k, v);
+                } else if (v instanceof java.util.Collection<?> c) {
+                    old.put(k, new java.util.ArrayList<>(c.stream().map(String::valueOf).toList()));
+                } else if (v.getClass().isArray() && v instanceof Object[] arr) {
+                    old.put(k, java.util.Arrays.stream(arr).map(String::valueOf).toList());
+                }
+            });
+        }
+        model.addAttribute("formErrors", new java.util.ArrayList<>(errors.values()));
+        model.addAttribute("formErrorFields", new java.util.ArrayList<>(errors.keySet()));
+        model.addAttribute("oldInput", old);
+        ID id = null;
+        try {
+            id = isEdit(requestData) ? parseId(requestData) : null;
+        } catch (Exception ignored) {
+            // not a usable id: show the add form
+        }
+        try {
+            return form(id, model);
+        } catch (Exception e) {
+            log.warn("Could not re-render the {} form with errors: {}", moduleName, e.getMessage());
+            return renderSaveInfo(requestData, model, String.join("<br/>", errors.values()));
+        }
+    }
+
+    protected String formWithErrors(Map<String, Object> requestData, Model model, String error) {
+        return formWithErrors(requestData, model, Map.of("_save", error));
     }
 
     /** Save with lang (JSON response helper). */

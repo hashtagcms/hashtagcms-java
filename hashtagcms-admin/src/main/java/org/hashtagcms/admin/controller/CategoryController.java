@@ -177,6 +177,18 @@ public class CategoryController extends BaseController<Category, Long> {
                 );
             } catch (Exception ignored) {}
         }
+        // PHP sends CategorySite::with('lang'): each row carries lang.name, which the settings screen reads.
+        List<Map<String, Object>> withLang = new java.util.ArrayList<>();
+        for (Map<String, Object> row : categories) {
+            Map<String, Object> copy = new java.util.LinkedHashMap<>(row);
+            Object name = row.get("category_name") != null ? row.get("category_name") : row.get("name");
+            Map<String, Object> lang = new java.util.LinkedHashMap<>();
+            lang.put("category_id", row.get("category_id"));
+            lang.put("name", name);
+            copy.put("lang", lang);
+            withLang.add(copy);
+        }
+        categories = withLang;
         viewData.put("categories", categories);
 
         java.util.Set<String> userRights = viewRenderer.currentUserRights();
@@ -422,7 +434,7 @@ public class CategoryController extends BaseController<Category, Long> {
         Long ownId = isEdit ? parseId(request) : 0L;
         String linkRewrite = String.valueOf(lastSubmittedValue("link_rewrite", request.get("link_rewrite"))).trim();
         if (linkRewriteTaken(siteId, linkRewrite, ownId)) {
-            return renderSaveInfo(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another category of this site.");
+            return formWithErrors(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another category of this site.");
         }
 
         Map<String, Object> saveData = pick(request,
@@ -485,7 +497,7 @@ public class CategoryController extends BaseController<Category, Long> {
             return renderSaveInfo(request, model, null);
         } catch (Exception e) {
             LOG.error("Error saving category: {}", e.getMessage(), e);
-            return renderSaveInfo(request, model, saveErrorMessage(e));
+            return formWithErrors(request, model, saveErrorMessage(e));
         }
     }
 

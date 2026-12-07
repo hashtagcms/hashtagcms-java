@@ -24,6 +24,15 @@ public final class CsvExport {
     }
 
     public static String toCsv(List<Map<String, Object>> rows, Collection<String> relations) {
+        return toCsv(rows, relations, List.of());
+    }
+
+    /**
+     * Columns in {@code columnOrder} (the entity's field order, which follows the table) come first, in that order;
+     * other columns follow alphabetically. The rows are hash maps, so without this the columns came out in a
+     * different order on every download (QA 2026-12-07, J12).
+     */
+    public static String toCsv(List<Map<String, Object>> rows, Collection<String> relations, List<String> columnOrder) {
         Set<String> rel = relations == null ? Set.of() : new LinkedHashSet<>(relations);
         Set<String> own = new LinkedHashSet<>();
         Set<String> nested = new LinkedHashSet<>();
@@ -48,8 +57,21 @@ public final class CsvExport {
                 own.add(key);
             }
         }
+        List<String> order = columnOrder == null ? List.of() : columnOrder;
         List<String> columns = new ArrayList<>(own);
-        columns.addAll(nested);
+        columns.sort((a, b) -> {
+            if (a.equals(b)) return 0;
+            if ("id".equals(a)) return -1;
+            if ("id".equals(b)) return 1;
+            int ia = order.indexOf(a), ib = order.indexOf(b);
+            if (ia >= 0 && ib >= 0) return Integer.compare(ia, ib);
+            if (ia >= 0) return -1;
+            if (ib >= 0) return 1;
+            return a.compareTo(b);
+        });
+        List<String> nestedSorted = new ArrayList<>(nested);
+        java.util.Collections.sort(nestedSorted);
+        columns.addAll(nestedSorted);
         if (created) columns.add("created_at");
         if (updated) columns.add("updated_at");
 

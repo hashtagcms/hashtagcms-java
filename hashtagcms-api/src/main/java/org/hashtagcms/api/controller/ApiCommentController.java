@@ -88,7 +88,14 @@ public class ApiCommentController {
         String name = param("name", body, request);
         String email = param("email", body, request);
         String comment = param("comment", body, request);
-        Map<String, List<String>> errors = PublicFormRules.validateContact(name, email, null, comment);
+        Map<String, List<String>> errors = new LinkedHashMap<>(PublicFormRules.validateContact(name, email, null, comment));
+        // PHP parity (QA 2026-12-07): a comment belongs to a category; say so instead of "could not be posted".
+        String rawCategory = param("category_id", body, request);
+        if (rawCategory == null) {
+            errors.put("category_id", List.of("category_id is required: a comment belongs to a category (and optionally a page in it)."));
+        } else if (!rawCategory.matches("-?\\d+")) {
+            errors.put("category_id", List.of("category_id must be a number."));
+        }
         if (!errors.isEmpty()) {
             return ResponseEntity.status(400).body(Map.of("success", false, "message", errors));
         }

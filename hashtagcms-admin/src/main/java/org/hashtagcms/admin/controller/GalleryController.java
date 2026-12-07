@@ -385,7 +385,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
             // Add mode
             boolean hasExplicitPath = request.containsKey("path") && request.get("path") != null && !request.get("path").toString().isBlank();
             if (files.isEmpty() && !hasExplicitPath) {
-                return renderSaveInfo(request, model, "Please choose at least one file.");
+                return formWithErrors(request, model, "Please choose at least one file.");
             }
 
             if (!files.isEmpty()) {

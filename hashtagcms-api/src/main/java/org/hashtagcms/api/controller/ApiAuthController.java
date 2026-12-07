@@ -106,8 +106,8 @@ public class ApiAuthController {
 
         String token = tokenService.issue(user.getId(),
                 LocalDateTime.now() + "_register_" + user.getName() + "_" + user.getId());
-        // PHP returns the freshly created model here, not a UserResource.
-        return ResponseEntity.ok(Map.of("user", registeredUser(user), "token", tokenPayload(token)));
+        // The same user shape (UserResource, camelCase) as login and me (PHP parity, QA 2026-12-07).
+        return ResponseEntity.ok(Map.of("user", userResource(user), "token", tokenPayload(token)));
     }
 
     public ResponseEntity<?> register(String name, String email, String password, String passwordConfirmation) {

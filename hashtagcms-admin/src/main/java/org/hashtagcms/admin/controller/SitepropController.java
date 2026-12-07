@@ -78,7 +78,7 @@ public class SitepropController extends BaseController<SiteProp, Long> {
                 "group_name", "max:100"), MESSAGES);
         if (validation.fails()) return validationError(validation, request, model);
         List<String> platforms = submittedValues("platform_id", request);
-        if (platforms.isEmpty()) return renderSaveInfo(request, model, "Please select a platform.");
+        if (platforms.isEmpty()) return formWithErrors(request, model, "Please select a platform.");
 
         boolean isEdit = isEdit(request);
         Long editId = isEdit ? parseId(request) : null;
@@ -90,7 +90,7 @@ public class SitepropController extends BaseController<SiteProp, Long> {
 
         for (String platformId : platforms) {
             if (propTaken(siteId, Long.valueOf(platformId), name, group, editId)) {
-                return renderSaveInfo(request, model, "A property named \"" + name
+                return formWithErrors(request, model, "A property named \"" + name
                         + "\" already exists for this site / platform / group combination.");
             }
         }
@@ -116,7 +116,7 @@ public class SitepropController extends BaseController<SiteProp, Long> {
             clearSiteConfigCache(siteId);
             return renderSaveInfo(request, model, null);
         } catch (Exception e) {
-            return renderSaveInfo(request, model, saveErrorMessage(e));
+            return formWithErrors(request, model, saveErrorMessage(e));
         }
     }
 

@@ -32,7 +32,11 @@ public class PermissionController extends BaseController<Permission, Long> {
     @Override
     protected void configure() {
         dataFields("id", "name", "label", "updated_at");
-        actionFields("edit", "delete");
+        // PHP has no add/edit form for permissions (no permission/addedit view, no menu entry), so the routes
+        // went to a missing template and answered 500 (QA 2026-12-07, J10). Like PHP: no form, list and delete only;
+        // /create and /edit/{id} go back to the list.
+        actionFields("delete");
+        showAddButton(false);
     }
 
     @PostMapping("/save")

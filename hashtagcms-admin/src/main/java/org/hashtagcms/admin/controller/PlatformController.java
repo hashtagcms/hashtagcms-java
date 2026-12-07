@@ -56,11 +56,11 @@ public class PlatformController extends BaseController<Platform, Long> {
 
         String linkRewrite = request.get("link_rewrite").toString().trim();
         if (!LINK_REWRITE.matcher(linkRewrite).matches()) {
-            return renderSaveInfo(request, model, "The link rewrite may only contain letters, digits and \"_\".");
+            return formWithErrors(request, model, "The link rewrite may only contain letters, digits and \"_\".");
         }
         linkRewrite = linkRewrite.toLowerCase(java.util.Locale.ROOT);
         if (linkRewriteTaken(linkRewrite, isEdit(request) ? parseId(request) : null)) {
-            return renderSaveInfo(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another platform.");
+            return formWithErrors(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another platform.");
         }
 
         Map<String, Object> saveData = pick(request, "id", "name");

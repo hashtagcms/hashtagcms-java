@@ -43,20 +43,86 @@ public class ApiCommonController {
         return ResponseEntity.ok(Map.of("result", "okay"));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private LoadDataController loadDataController;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private tools.jackson.databind.ObjectMapper objectMapper;
+
     /**
-     * PHP parity stub for load-module: {@code GET api/hashtagcms/public/service/v1/load-module}
+     * PHP {@code ServiceController::loadModule}: {@code GET api/hashtagcms/public/service/v1/load-module?name=ALIAS}
+     * plus the load-data-mobile parameters. Answers {@code {meta, module}} for the module with that alias on the
+     * category's theme (its own modules or a hook's), 400 without a name, 404 for an unknown alias.
      */
     @GetMapping("/public/service/v1/load-module")
-    public ResponseEntity<Map<String, Object>> loadModule() {
-        return ResponseEntity.ok(Map.of("result", "will be available in later version"));
+    public ResponseEntity<?> loadModule(HttpServletRequest httpRequest,
+                                        org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
+                                        @RequestParam(value = "name", required = false) String name,
+                                        @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Module alias is missing", "status", 400));
+        }
+        Map<String, Object> meta = asMap(mobileData(httpRequest, loadDataRequest, clientType).get("meta"));
+        Map<String, Object> theme = asMap(meta.get("theme"));
+        List<Object> modules = new java.util.ArrayList<>(asList(theme.get("modules")));
+        for (Object hook : asList(theme.get("hooks"))) {
+            modules.addAll(asList(asMap(hook).get("modules")));
+        }
+        for (Object module : modules) {
+            if (name.equals(asMap(module).get("alias"))) {
+                return ResponseEntity.ok(Map.of("meta", metaWithoutTheme(meta), "module", module));
+            }
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the module alias", "status", 404));
     }
 
     /**
-     * PHP parity stub for load-hook: {@code GET api/hashtagcms/public/service/v1/load-hook}
+     * PHP {@code ServiceController::loadHook}: {@code GET api/hashtagcms/public/service/v1/load-hook?name=ALIAS},
+     * answering {@code {meta, hook}}.
      */
     @GetMapping("/public/service/v1/load-hook")
-    public ResponseEntity<Map<String, Object>> loadHook() {
-        return ResponseEntity.ok(Map.of("result", "will be available in later version"));
+    public ResponseEntity<?> loadHook(HttpServletRequest httpRequest,
+                                      org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
+                                      @RequestParam(value = "name", required = false) String name,
+                                      @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
+        if (name == null || name.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Hook alias is missing", "status", 400));
+        }
+        Map<String, Object> meta = asMap(mobileData(httpRequest, loadDataRequest, clientType).get("meta"));
+        for (Object hook : asList(asMap(meta.get("theme")).get("hooks"))) {
+            if (name.equals(asMap(hook).get("alias"))) {
+                return ResponseEntity.ok(Map.of("meta", metaWithoutTheme(meta), "hook", hook));
+            }
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the hook alias", "status", 404));
+    }
+
+    private Map<String, Object> mobileData(HttpServletRequest httpRequest, org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
+                                           String clientType) throws Exception {
+        Object body = loadDataController.loadDataMobile(httpRequest, loadDataRequest, clientType).getBody();
+        // The same JSON names as the load-data-mobile response.
+        return body == null ? Map.of() : objectMapper.convertValue(body, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+    }
+
+    private static Map<String, Object> metaWithoutTheme(Map<String, Object> meta) {
+        Map<String, Object> copy = new java.util.LinkedHashMap<>(meta);
+        if (copy.get("theme") instanceof Map<?, ?> theme) {
+            Map<String, Object> t = new java.util.LinkedHashMap<>(asMap(theme));
+            t.remove("hooks");
+            t.remove("modules");
+            copy.put("theme", t);
+        }
+        return copy;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asMap(Object value) {
+        return value instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> asList(Object value) {
+        return value instanceof List<?> l ? (List<Object>) l : List.of();
     }
 
     /**
@@ -128,7 +194,8 @@ public class ApiCommonController {
 
         long existing = subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull(e, resolvedSiteId);
         if (existing > 0) {
-            return ResponseEntity.ok(Map.of("success", true, "message", "You are already subscribed with us."));
+            // Same answer as a new subscription, so the API does not tell anyone which emails are on the list (PHP parity).
+            return ResponseEntity.ok(Map.of("success", true, "message", "Thank you."));
         }
 
         Subscriber subscriber = Subscriber.builder()

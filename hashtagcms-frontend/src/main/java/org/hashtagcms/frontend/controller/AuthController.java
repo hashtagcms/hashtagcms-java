@@ -66,8 +66,8 @@ public class AuthController {
             return "redirect:" + postAuthTarget(request, redirect);
         }
         if (!registrationEnabled) {
-            return "redirect:" + LangPlatformRedirects.apply(request,
-                    "/login?error_code=1&error_message=" + enc("Registration is disabled."));
+            org.hashtagcms.support.web.AuthErrors.put(request, "Registration is disabled.");
+            return "redirect:" + LangPlatformRedirects.apply(request, "/login?error_code=1");
         }
         name = name == null ? "" : name.trim();
         email = email == null ? "" : email.trim();
@@ -76,15 +76,15 @@ public class AuthController {
             error = "That email is already registered.";
         }
         if (error != null) {
-            return "redirect:" + LangPlatformRedirects.apply(request,
-                    "/register?error_code=1&error_message=" + enc(error));
+            org.hashtagcms.support.web.AuthErrors.put(request, error);
+            return "redirect:" + LangPlatformRedirects.apply(request, "/register?error_code=1");
         }
         try {
             userGateway.register(name, email, password);
         } catch (IllegalStateException | IllegalArgumentException e) {
             // In api mode the API checks the email (and its own rules) when registering.
-            return "redirect:" + LangPlatformRedirects.apply(request,
-                    "/register?error_code=1&error_message=" + enc(e.getMessage()));
+            org.hashtagcms.support.web.AuthErrors.put(request, e.getMessage());
+            return "redirect:" + LangPlatformRedirects.apply(request, "/register?error_code=1");
         }
         try {
             Authentication authentication = authenticationManager.authenticate(

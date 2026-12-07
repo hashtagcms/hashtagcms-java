@@ -21,7 +21,7 @@ public class LoadDataRequest implements Serializable {
     /**
      * Site context
      */
-    @NotBlank(message = "Site is mandatory")
+    @NotBlank(message = "Site context is missing.")
     private String site;
 
     /**

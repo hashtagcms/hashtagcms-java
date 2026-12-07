@@ -44,8 +44,17 @@ public class PasswordController {
     @GetMapping("/password/reset")
     public String showRequestForm(Model model, HttpServletRequest request) {
         if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
+        // PHP renders the site's "password" category in the theme (its reset-email module), not a standalone page
+        // (QA 2026-12-07, J7). The status/error flash shows in the theme's message banner.
+        if (themedPasswordPage) {
+            return "forward:" + LangPlatformRedirects.apply(request, "/password");
+        }
         return "forgot-password";
     }
+
+    /** Off only for a frontend without the seeded "password" category; then the standalone page is used. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.frontend.themed-password-page:true}")
+    private boolean themedPasswordPage = true;
 
     /** PHP: {@code password.email} — validate the e-mail and send a reset link. */
     @PostMapping("/password/email")
@@ -56,6 +65,7 @@ public class PasswordController {
         String backToRequest = "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
         if (email == null || email.isBlank() || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
             ra.addFlashAttribute("error", "Please enter a valid e-mail address.");
+            ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE_ERROR, "Please enter a valid e-mail address.");
             return backToRequest;
         }
         // No token means no account uses the e-mail. The answer is the same either way, so the form does not tell a
@@ -65,6 +75,7 @@ public class PasswordController {
             passwordResetService.sendResetLink(email, token, baseUrl(request));
         }
         ra.addFlashAttribute("status", RESET_LINK_MAYBE_SENT);
+        ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, RESET_LINK_MAYBE_SENT);
         return backToRequest;
     }
 

@@ -5,7 +5,7 @@
     <div class="flex flex-col md:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-4">
             <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                &copy; <span th:text="${#dates.format(#dates.createNow(), 'yyyy')}">2026</span> HashtagCms v<span th:text="${cmsVersion != null ? cmsVersion : '3.0.8'}">3.0.8</span>
+                &copy; <span th:text="${#dates.format(#dates.createNow(), 'yyyy')}">2026</span> HashtagCms v<span th:text="${cmsVersion != null ? cmsVersion : ''}"></span>
             </span>
             <div class="h-4 w-[1px] bg-slate-200 hidden md:block"></div>
             <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 flex items-center gap-1">

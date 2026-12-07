@@ -214,8 +214,14 @@ public class FrontendFormController {
         if (wantsJson(request)) return json(result);
         if (Boolean.TRUE.equals(result.get("success"))) {
             ra.addFlashAttribute("success", result.get("message"));
+            // Also as the site-wide flash banner, so a theme without its own message box still says it worked.
+            ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, result.get("message"));
         } else {
             Object message = result.get("message");
+            ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE_ERROR,
+                    message instanceof Map<?, ?> map ? String.join(" ", map.values().stream()
+                            .map(v -> v instanceof java.util.Collection<?> c && !c.isEmpty() ? String.valueOf(c.iterator().next()) : String.valueOf(v))
+                            .toList()) : String.valueOf(message));
             ra.addFlashAttribute("errors", message instanceof Map<?, ?> map ? map
                     : Map.of("error", java.util.List.of(String.valueOf(message))));
             ra.addFlashAttribute("old", old);

@@ -83,8 +83,8 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         if (validation.fails()) return validationError(validation, request, model);
         List<String> modules = submittedValues("module_id", request);
         List<String> platforms = submittedValues("platform_id", request);
-        if (modules.isEmpty()) return renderSaveInfo(request, model, "Please select a module.");
-        if (platforms.isEmpty()) return renderSaveInfo(request, model, "Please select a platform.");
+        if (modules.isEmpty()) return formWithErrors(request, model, "Please select a module.");
+        if (platforms.isEmpty()) return formWithErrors(request, model, "Please select a platform.");
 
         boolean isEdit = isEdit(request);
         Long editId = isEdit ? parseId(request) : null;
@@ -98,7 +98,7 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         for (String moduleId : modules) {
             for (String platformId : platforms) {
                 if (propTaken(Long.valueOf(moduleId), siteId, Long.valueOf(platformId), name, group, editId)) {
-                    return renderSaveInfo(request, model, "A property named \"" + name
+                    return formWithErrors(request, model, "A property named \"" + name
                             + "\" already exists for this module / site / platform / group combination.");
                 }
             }
@@ -132,7 +132,7 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
             }
             return renderSaveInfo(request, model, null);
         } catch (Exception e) {
-            return renderSaveInfo(request, model, saveErrorMessage(e));
+            return formWithErrors(request, model, saveErrorMessage(e));
         }
     }
 

@@ -305,6 +305,18 @@ public class GenericUpdateRepository<T, ID> {
         if (row == null) return;
         for (Map.Entry<String, Object> entry : row.entrySet()) {
             Object val = entry.getValue();
+            // A plain java.util.Date goes to the driver through setObject: SQLite then stores its toString()
+            // ("Mon Dec 07 02:22:28 UTC 2026"), which Hibernate can't read back. A Timestamp is stored properly
+            // on every database.
+            if (val instanceof java.util.Date d && !(val instanceof java.sql.Timestamp)
+                    && !(val instanceof java.sql.Date) && !(val instanceof java.sql.Time)) {
+                entry.setValue(new java.sql.Timestamp(d.getTime()));
+                continue;
+            }
+            if (val instanceof java.time.LocalDateTime ldt) {
+                entry.setValue(java.sql.Timestamp.valueOf(ldt));
+                continue;
+            }
             if (val instanceof String s && s.trim().isEmpty()) {
                 String key = entry.getKey();
                 if ("target".equalsIgnoreCase(key) || "link_relation".equalsIgnoreCase(key)

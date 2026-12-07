@@ -118,7 +118,7 @@ public class FestivalController extends BaseController<Festival, Long> {
             saveData.put("start_date", parseDateTime(request.get("start_date")));
             saveData.put("end_date", parseDateTime(request.get("end_date")));
         } catch (IllegalArgumentException e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
         saveData.put("z_index", blank(request.get("z_index")) ? 9999999 : request.get("z_index"));
         saveData.put("direction", blank(request.get("direction")) ? 1 : request.get("direction"));
@@ -135,7 +135,7 @@ public class FestivalController extends BaseController<Festival, Long> {
                 saveData.put("lottie", "");
             }
         } catch (IllegalArgumentException e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
         if (!isEdit(request)) {
             Integer count = jdbcTemplate.queryForObject(

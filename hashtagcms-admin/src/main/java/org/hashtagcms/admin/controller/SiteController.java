@@ -124,14 +124,14 @@ public class SiteController extends BaseController<Site, Long> {
         ));
         if (validation.fails()) {
             String errorMsg = String.join("<br/>", validation.getErrors().values());
-            return renderSaveInfo(request, model, errorMsg);
+            return formWithErrors(request, model, errorMsg);
         }
         // PHP: domain and context are unique among live sites.
         Long ownId = isEdit(request) ? parseId(request) : 0L;
         for (String column : List.of("domain", "context")) {
             String value = String.valueOf(request.get(column)).trim();
             if (siteValueTaken(column, value, ownId)) {
-                return renderSaveInfo(request, model, "The " + column + " \"" + value + "\" is already used by another site.");
+                return formWithErrors(request, model, "The " + column + " \"" + value + "\" is already used by another site.");
             }
         }
 
@@ -154,7 +154,7 @@ public class SiteController extends BaseController<Site, Long> {
             String faviconPath = imageFieldValue("site", favicon, "favicon", request);
             if (faviconPath != null) saveData.put("favicon", faviconPath);
         } catch (IllegalArgumentException e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
 
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
@@ -447,40 +447,88 @@ public class SiteController extends BaseController<Site, Long> {
             @RequestParam(required = false) Map<String, Object> formParams,
             @RequestBody(required = false) Map<String, Object> bodyParams) {
         Map<String, Object> request = (bodyParams != null && !bodyParams.isEmpty()) ? bodyParams : (formParams != null ? formParams : Map.of());
-        if (request.get("site_id") == null || request.get("type") == null) {
-            return ResponseEntity.badRequest().body(Map.of("status", 400, "message", "site_id and type are required"));
+        Object rawSiteId = request.get("site_id") != null ? request.get("site_id") : request.get("siteId");
+        Object rawType = request.get("type");
+        List<Long> ids = parseIds(request.get("ids"));
+        if (rawSiteId == null || rawType == null || rawType.toString().isBlank() || ids.isEmpty()) {
+            return ResponseEntity.status(422).body(Map.of("status", 422, "message", "site_id, ids and type are required."));
         }
-        Long   siteId     = Long.valueOf(request.get("site_id").toString());
+        Long siteId;
+        try {
+            siteId = Long.valueOf(rawSiteId.toString());
+        } catch (NumberFormatException e) {
+            return ResponseEntity.status(422).body(Map.of("status", 422, "message", "site_id must be a number."));
+        }
         if (!canManageSite(siteId)) {
             return siteAccessDenied();
         }
-        String removeWhat = (String) request.get("type");
-        List<Long> ids    = parseIds(request.get("ids"));
+        String removeWhat = rawType.toString().toLowerCase();
+        String table = switch (removeWhat) {
+            case "modules" -> "modules";
+            case "staticmodules" -> "static_module_contents";
+            case "siteproperties" -> "site_props";
+            case "moduleproperties" -> "module_props";
+            case "themes" -> "themes";
+            case "categories" -> "categories";
+            default -> null;
+        };
+        if (table == null) {
+            return ResponseEntity.status(422).body(Map.of("status", 422, "message", "Unknown type: " + rawType));
+        }
 
+        // PHP parity (QA 2026-12-07, P2): only this site's own rows, and never what the site can't run without:
+        // its default category and theme, and the system site property site_installed.
+        Long defaultCategory = null;
+        Long defaultTheme = null;
+        try {
+            Map<String, Object> site = jdbcTemplate.queryForMap("SELECT category_id, theme_id FROM sites WHERE id = ?", siteId);
+            defaultCategory = site.get("category_id") instanceof Number n ? n.longValue() : null;
+            defaultTheme = site.get("theme_id") instanceof Number n ? n.longValue() : null;
+        } catch (org.springframework.dao.EmptyResultDataAccessException e) {
+            return ResponseEntity.status(404).body(Map.of("status", 404, "message", "Site not found."));
+        }
+
+        List<Map<String, Object>> deleted = new java.util.ArrayList<>();
+        List<Map<String, Object>> skipped = new java.util.ArrayList<>();
         for (Long id : ids) {
-            switch (removeWhat.toLowerCase()) {
-                case "modules" -> jdbcTemplate.update("DELETE FROM modules WHERE id = ? AND site_id = ?", id, siteId);
-                case "staticmodules" -> {
-                    jdbcTemplate.update("DELETE FROM static_module_content_langs WHERE static_module_content_id = ?", id);
-                    jdbcTemplate.update("DELETE FROM static_module_contents WHERE id = ? AND site_id = ?", id, siteId);
-                }
-                case "siteproperties" -> jdbcTemplate.update("DELETE FROM site_props WHERE id = ? AND site_id = ?", id, siteId);
-                case "moduleproperties" -> {
-                    jdbcTemplate.update("DELETE FROM module_prop_langs WHERE module_prop_id = ?", id);
-                    jdbcTemplate.update("DELETE FROM module_props WHERE id = ? AND site_id = ?", id, siteId);
-                }
-                case "themes" -> jdbcTemplate.update("DELETE FROM themes WHERE id = ? AND site_id = ?", id, siteId);
+            Integer own = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id = ? AND site_id = ?",
+                    Integer.class, id, siteId);
+            if (own == null || own == 0) {
+                continue;
+            }
+            String reason = null;
+            if ("site_props".equals(table)) {
+                String name = jdbcTemplate.queryForObject("SELECT name FROM site_props WHERE id = ?", String.class, id);
+                if ("site_installed".equals(name)) reason = "Used by HashtagCMS itself.";
+            } else if ("categories".equals(table) && id.equals(defaultCategory)) {
+                reason = "It is the site's default category.";
+            } else if ("themes".equals(table) && id.equals(defaultTheme)) {
+                reason = "It is the site's default theme.";
+            }
+            if (reason != null) {
+                skipped.add(Map.of("id", id, "reason", reason));
+                continue;
+            }
+            switch (table) {
+                case "static_module_contents" -> jdbcTemplate.update("DELETE FROM static_module_content_langs WHERE static_module_content_id = ?", id);
+                case "module_props" -> jdbcTemplate.update("DELETE FROM module_prop_langs WHERE module_prop_id = ?", id);
                 case "categories" -> {
                     jdbcTemplate.update("DELETE FROM category_langs WHERE category_id = ?", id);
                     jdbcTemplate.update("DELETE FROM category_site WHERE category_id = ?", id);
-                    jdbcTemplate.update("DELETE FROM categories WHERE id = ? AND site_id = ?", id, siteId);
                 }
+                default -> { }
             }
+            jdbcTemplate.update("DELETE FROM " + table + " WHERE id = ? AND site_id = ?", id, siteId);
+            deleted.add(Map.of("id", id));
         }
 
         clearSiteConfigCache(siteId);
         Object freshData = getBySiteData(siteId, removeWhat);
-        return ResponseEntity.ok(Map.of("deleted", 1, "siteData", freshData));
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("deleted", deleted);
+        result.put("skipped", skipped);
+        result.put("siteData", freshData);
+        return ResponseEntity.ok(result);
     }
 
     // ── Copy settings ────────────────────────────────────────────────────────────

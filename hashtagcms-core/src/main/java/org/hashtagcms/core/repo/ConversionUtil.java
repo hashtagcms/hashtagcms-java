@@ -78,6 +78,14 @@ public class ConversionUtil {
             } catch (Exception ignored) {}
         }
 
-        throw new RuntimeException(String.format("Can not convert %s (value: %s) to %s", name, value, targetType.getSimpleName()));
+        // Shown to the person who filled the form: say which field and what it needs, not the Java type.
+        String field = name == null ? "value" : name.replace('_', ' ').trim();
+        String kind = Number.class.isAssignableFrom(targetType) ? (targetType == Double.class || targetType == Float.class
+                || targetType == java.math.BigDecimal.class ? "a number" : "a whole number")
+                : java.util.Date.class.isAssignableFrom(targetType) || java.time.temporal.Temporal.class.isAssignableFrom(targetType) ? "a date"
+                : targetType == Boolean.class ? "yes or no"
+                : targetType.isEnum() ? "one of the listed values"
+                : "a valid " + targetType.getSimpleName().toLowerCase();
+        throw new RuntimeException(String.format("The %s field must be %s (you entered \"%s\").", field, kind, value));
     }
 }

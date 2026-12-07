@@ -37,9 +37,9 @@ class CustomApiPrefixIntegrationTest {
         mockMvc.perform(get("/api/hashtagcms/health-check"))
                 .andExpect(status().isNotFound());
 
-        // Parity stub route should also live under custom prefix
+        // load-module also lives under the custom prefix (400 without a module name, as in PHP)
         mockMvc.perform(get("/custom/api/v2/public/service/v1/load-module"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result").value("will be available in later version"));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Module alias is missing"));
     }
 }

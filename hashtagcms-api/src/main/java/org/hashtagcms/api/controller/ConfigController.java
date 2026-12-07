@@ -43,10 +43,18 @@ public class ConfigController {
      *          It includes built-in caching and fallback mechanisms.
      */
     @GetMapping("/site-configs")
-    public ResponseEntity<ConfigData> getSiteConfig(
+    public ResponseEntity<?> getSiteConfig(
             final LoadDataRequest request,
-            @RequestHeader(value = "client_type", required = false) final String clientType
+            @RequestHeader(value = "client_type", required = false) final String clientType,
+            @RequestHeader(value = "x-site", required = false) final String siteHeader
     ) {
+        if ((request.getSite() == null || request.getSite().isBlank()) && siteHeader != null && !siteHeader.isBlank()) {
+            request.setSite(siteHeader.trim());
+        }
+        if (request.getSite() == null || request.getSite().isBlank()) {
+            // PHP ServiceController::siteConfigs: no site context is a 400, an unknown one a 404.
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Site context is missing.", "status", 400));
+        }
         ConfigData data;
         try {
             data = cacheEnabled

@@ -135,7 +135,7 @@ public class AuthorController extends BaseController<User, Long> {
 
             return renderSaveInfo(request, model, null);
         } catch (Exception e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
     }
 

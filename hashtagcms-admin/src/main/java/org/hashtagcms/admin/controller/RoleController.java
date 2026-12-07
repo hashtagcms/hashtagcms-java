@@ -70,7 +70,7 @@ public class RoleController extends BaseController<Role, Long> {
             roleRepository.save(role);
             return renderSaveInfo(request, model, null);
         } catch (Exception e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
     }
 

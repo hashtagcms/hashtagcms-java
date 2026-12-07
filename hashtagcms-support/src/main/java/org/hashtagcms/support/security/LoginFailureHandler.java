@@ -43,9 +43,8 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
             return;
         }
         String localizedLoginPath = org.hashtagcms.support.web.LangPlatformRedirects.apply(request, loginPath);
-        StringBuilder url = new StringBuilder(localizedLoginPath)
-                .append("?error_code=1&error_message=")
-                .append(URLEncoder.encode(FAILED, StandardCharsets.UTF_8));
+        org.hashtagcms.support.web.AuthErrors.put(request, FAILED);
+        StringBuilder url = new StringBuilder(localizedLoginPath).append("?error_code=1");
         String redirect = request.getParameter("redirect");
         if (redirect != null && !redirect.isBlank()) {
             url.append("&redirect=").append(URLEncoder.encode(redirect, StandardCharsets.UTF_8));

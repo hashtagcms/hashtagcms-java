@@ -81,7 +81,7 @@ public class HomeController {
     @ResponseBody
     public ResponseEntity<String> home(@RequestParam(name = "error_message", required = false) String errorMessage,
                                        HttpServletRequest httpRequest) {
-        return renderSegments(List.of(), errorMessage, httpRequest, Map.of());
+        return renderSegments(List.of(), org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of());
     }
 
     /**
@@ -114,7 +114,7 @@ public class HomeController {
                 if (!s.isBlank()) segs.add(s);
             }
         }
-        return renderSegments(segs, errorMessage, httpRequest, Map.of());
+        return renderSegments(segs, org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of());
     }
 
     /**

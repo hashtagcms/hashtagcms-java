@@ -29,6 +29,7 @@ public class LanguageController extends BaseController<Lang, Long> {
     @Autowired private org.hashtagcms.admin.service.LangDataCopier langDataCopier;
     @Autowired private org.springframework.context.ApplicationEventPublisher eventPublisher;
     @Autowired private org.hashtagcms.admin.jobs.BackgroundJobs backgroundJobs;
+    @Autowired private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     /** Queue acknowledgement returned by PHP {@code Lang::copyLangData(..., isQueue=true)}. */
     private static final java.util.List<Map<String, Object>> QUEUED = java.util.List.of(
@@ -222,6 +223,59 @@ public class LanguageController extends BaseController<Lang, Long> {
             }
         } catch (Exception ignored) {
             // PHP swallows lang_count refresh failures too.
+        }
+    }
+
+    /**
+     * Deleting a language hard-deletes it together with its rows in every {@code *_langs} table and its
+     * {@code lang_site} links (QA 2026-12-07, J2): rows left behind pointed at a missing Lang and the
+     * Categories, Contents, Blogs, Sites, Languages and Module properties lists answered 500.
+     * A language a site uses as its default is refused, since the site can't run without it.
+     */
+    @Override
+    @org.springframework.web.bind.annotation.RequestMapping(
+            value = {"/destroy/{id}", "/destroy"},
+            method = {org.springframework.web.bind.annotation.RequestMethod.DELETE, org.springframework.web.bind.annotation.RequestMethod.POST}
+    )
+    public org.springframework.http.ResponseEntity<?> delete(
+            @org.springframework.web.bind.annotation.PathVariable(required = false) Long id,
+            @RequestParam(value = "id", required = false) Long queryId) {
+        Long targetId = id != null ? id : queryId;
+        if (targetId != null) {
+            java.util.List<String> sites = jdbcTemplate.queryForList(
+                    "SELECT name FROM sites WHERE lang_id = ?", String.class, targetId);
+            if (!sites.isEmpty()) {
+                return org.springframework.http.ResponseEntity.badRequest().body(Map.of("id", targetId, "success", false,
+                        "message", "This language is the default language of " + String.join(", ", sites)
+                                + ". Choose another default language for the site first."));
+            }
+        }
+        // Child rows first (foreign keys on MySQL/PostgreSQL), all in one transaction: if the delete is refused
+        // (rights, site access, not found) the child rows come back.
+        return new org.springframework.transaction.support.TransactionTemplate(transactionManager).execute(tx -> {
+            if (targetId != null) {
+                removeLanguageRows(targetId);
+            }
+            org.springframework.http.ResponseEntity<?> response = super.delete(id, queryId);
+            if (!response.getStatusCode().is2xxSuccessful()) {
+                tx.setRollbackOnly();
+            }
+            return response;
+        });
+    }
+
+    private void removeLanguageRows(Long langId) {
+        java.util.List<Long> siteIds = jdbcTemplate.queryForList(
+                "SELECT site_id FROM lang_site WHERE lang_id = ?", Long.class, langId);
+        for (String table : langDataCopier.langTables()) {
+            if (table != null && table.matches("[A-Za-z0-9_]+_langs")) {
+                jdbcTemplate.update("DELETE FROM " + table + " WHERE lang_id = ?", langId);
+            }
+        }
+        jdbcTemplate.update("DELETE FROM lang_site WHERE lang_id = ?", langId);
+        for (Long siteId : siteIds) {
+            jdbcTemplate.update("UPDATE sites SET lang_count = (SELECT COUNT(*) FROM lang_site WHERE site_id = ?) WHERE id = ?",
+                    siteId, siteId);
         }
     }
 }

@@ -23,6 +23,26 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ViewRenderer {
 
+    /** This build's version (Maven writes pom.properties into every jar), shown in the admin footer and sidebar. */
+    static final String CMS_VERSION = readVersion();
+
+    private static String readVersion() {
+        try (java.io.InputStream in = ViewRenderer.class.getResourceAsStream(
+                "/META-INF/maven/org.hashtagcms/hashtagcms-admin/pom.properties")) {
+            if (in != null) {
+                java.util.Properties p = new java.util.Properties();
+                p.load(in);
+                String v = p.getProperty("version");
+                if (v != null && !v.isBlank()) return v;
+            }
+        } catch (java.io.IOException ignored) {
+            // fall through
+        }
+        String v = ViewRenderer.class.getPackage().getImplementationVersion();
+        return v != null ? v : "dev";
+    }
+
+
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -111,7 +131,7 @@ public class ViewRenderer {
         model.addAttribute("controllerName", controllerName != null ? controllerName : "");
         model.addAttribute("activeController", controllerName != null ? controllerName : "");
 
-        String cmsVersion = "3.0.8";
+        String cmsVersion = CMS_VERSION;
         model.addAttribute("cmsVersion", cmsVersion);
         model.addAttribute("adminVersion", data.getOrDefault("adminVersion", cmsVersion));
 

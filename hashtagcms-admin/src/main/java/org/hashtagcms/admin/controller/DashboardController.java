@@ -39,34 +39,21 @@ public class DashboardController {
 
         Date startOfToday = Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant());
 
-        long contactTodayCount = contactRepository.countTodayBySiteId(siteId, startOfToday);
-        long subscriberTodayCount = subscriberRepository.countTodayBySiteId(siteId, startOfToday);
-        long commentTodayCount = commentRepository.countTodayBySiteId(siteId, startOfToday);
-
-        String contactToday = (contactTodayCount > 0) ? " ( " + contactTodayCount + " <span class='new'>new</span> )" : "";
-        String subscriberToday = (subscriberTodayCount > 0) ? " ( " + subscriberTodayCount + " <span class='new'>new</span> )" : "";
-        String commentToday = (commentTodayCount > 0) ? " ( " + commentTodayCount + " <span class='new'>new</span> )" : "";
-
-        List<Map<String, Object>> dashboardData = List.of(
-                Map.of(
-                        "label", "Contacts" + contactToday,
-                        "total", contactRepository.countBySiteIdAndDeletedAtIsNull(siteId),
-                        "icon", "fa fa-telegram",
-                        "link", "contact"
-                ),
-                Map.of(
-                        "label", "Subscribers" + subscriberToday,
-                        "total", subscriberRepository.countBySiteIdAndDeletedAtIsNull(siteId),
-                        "icon", "fa fa-handshake-o",
-                        "link", "subscriber"
-                ),
-                Map.of(
-                        "label", "Comments" + commentToday,
-                        "total", commentRepository.countBySiteIdAndDeletedAtIsNull(siteId),
-                        "icon", "fa fa-comments-o",
-                        "link", "comment"
-                )
-        );
+        // Show a tile only to users who can open that module: the counts are data, and the links would 403 (QA 2026-12-07).
+        Long userId = viewRenderer.getUser() != null ? viewRenderer.getUser().getId() : null;
+        List<Map<String, Object>> dashboardData = new java.util.ArrayList<>();
+        if (canRead(userId, "contact")) {
+            dashboardData.add(tile("Contacts", contactRepository.countTodayBySiteId(siteId, startOfToday),
+                    contactRepository.countBySiteIdAndDeletedAtIsNull(siteId), "fa fa-telegram", "contact"));
+        }
+        if (canRead(userId, "subscriber")) {
+            dashboardData.add(tile("Subscribers", subscriberRepository.countTodayBySiteId(siteId, startOfToday),
+                    subscriberRepository.countBySiteIdAndDeletedAtIsNull(siteId), "fa fa-handshake-o", "subscriber"));
+        }
+        if (canRead(userId, "comment")) {
+            dashboardData.add(tile("Comments", commentRepository.countTodayBySiteId(siteId, startOfToday),
+                    commentRepository.countBySiteIdAndDeletedAtIsNull(siteId), "fa fa-comments-o", "comment"));
+        }
 
         // PHP: config('hashtagcmsadmin.chartPages')
         int topPageLimit = adminProperties.getChartPages() > 0 ? adminProperties.getChartPages() : 10;
@@ -83,5 +70,20 @@ public class DashboardController {
         data.put("graphData", graphData);
 
         return viewRenderer.render(viewRenderer.view("dashboard/index"), data, model);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.hashtagcms.admin.service.PermissionService permissionService;
+
+    private boolean canRead(Long userId, String module) {
+        return permissionService == null || userId == null || permissionService.can(userId, module, "read");
+    }
+
+    private static Map<String, Object> tile(String label, long today, long total, String icon, String link) {
+        return Map.of(
+                "label", label + (today > 0 ? " ( " + today + " <span class='new'>new</span> )" : ""),
+                "total", total,
+                "icon", icon,
+                "link", link);
     }
 }

@@ -69,7 +69,7 @@ class ApiCommonControllerTest {
     }
 
     @Test
-    void subscribeExistingEmailReturnsFriendlyMessage() {
+    void subscribeExistingEmailAnswersLikeANewOne() {
         when(siteRepository.findByContext("hashtagcms")).thenReturn(sampleSite());
         when(subscriberRepository.countByEmailAndSiteIdAndDeletedAtIsNull("news@example.com", 1L)).thenReturn(1L);
 
@@ -77,7 +77,8 @@ class ApiCommonControllerTest {
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         @SuppressWarnings("unchecked")
         Map<String, Object> body = (Map<String, Object>) r.getBody();
-        assertThat(body.get("message").toString()).contains("already subscribed");
+        // The same answer as a new subscription, so nobody can tell which emails are on the list.
+        assertThat(body.get("message")).isEqualTo("Thank you.");
         verify(subscriberRepository, never()).save(any());
     }
 
@@ -96,14 +97,14 @@ class ApiCommonControllerTest {
     }
 
     @Test
-    void serviceStubsReturnExpectedMessage() {
-        ResponseEntity<Map<String, Object>> mod = controller.loadModule();
-        assertThat(mod.getStatusCode().value()).isEqualTo(200);
-        assertThat(mod.getBody().get("result").toString()).contains("will be available");
+    void loadModuleAndHookNeedAName() throws Exception {
+        ResponseEntity<?> mod = controller.loadModule(null, null, null, null);
+        assertThat(mod.getStatusCode().value()).isEqualTo(400);
+        assertThat(((Map<?, ?>) mod.getBody()).get("message")).isEqualTo("Module alias is missing");
 
-        ResponseEntity<Map<String, Object>> hook = controller.loadHook();
-        assertThat(hook.getStatusCode().value()).isEqualTo(200);
-        assertThat(hook.getBody().get("result").toString()).contains("will be available");
+        ResponseEntity<?> hook = controller.loadHook(null, null, " ", null);
+        assertThat(hook.getStatusCode().value()).isEqualTo(400);
+        assertThat(((Map<?, ?>) hook.getBody()).get("message")).isEqualTo("Hook alias is missing");
     }
 
     @Test

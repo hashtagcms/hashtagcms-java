@@ -200,7 +200,7 @@ class ApiAuthControllerTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void registerReturnsTheModelShapeLikePhp() {
+    void registerReturnsTheSameUserShapeAsLogin() {
         when(userRepository.getUserByEmail("new@test.com")).thenReturn(Optional.empty());
         when(encoder.encode(anyString())).thenReturn("ENC_PASS");
         User saved = User.builder().name("Newbie").email("new@test.com").password("ENC_PASS").userType(UserType.Visitor).build();
@@ -209,8 +209,10 @@ class ApiAuthControllerTest {
         when(tokenService.issue(eq(99L), anyString())).thenReturn("99|token");
 
         Map<String, Object> body = (Map<String, Object>) controller.register("Newbie", "new@test.com", "password123", null).getBody();
+        // UserResource (camelCase), as login and me answer (QA 2026-12-07; PHP register now does the same).
         assertThat((Map<String, Object>) body.get("user"))
-                .containsOnlyKeys("name", "email", "user_type", "updated_at", "created_at", "id")
+                .containsKeys("id", "name", "email", "userType")
+                .doesNotContainKeys("user_type", "created_at")
                 .containsEntry("id", 99L);
     }
 }

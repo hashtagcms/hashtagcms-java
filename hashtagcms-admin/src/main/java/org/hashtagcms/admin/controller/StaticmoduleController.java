@@ -54,7 +54,7 @@ public class StaticmoduleController extends BaseController<StaticModuleContent, 
         String alias = request.get("alias").toString().trim().toUpperCase(java.util.Locale.ROOT);
         Long siteId = Long.valueOf(request.get("site_id").toString().trim());
         if (aliasTaken(siteId, alias, isEdit(request) ? parseId(request) : null)) {
-            return renderSaveInfo(request, model, "The alias \"" + alias + "\" is already used by another static module of this site.");
+            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another static module of this site.");
         }
 
         Map<String, Object> saveData = pick(request, "id");

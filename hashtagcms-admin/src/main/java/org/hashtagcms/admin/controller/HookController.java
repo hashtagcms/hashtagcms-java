@@ -50,7 +50,7 @@ public class HookController extends BaseController<Hook, Long> {
 
         String alias = request.get("alias").toString().trim().toUpperCase(java.util.Locale.ROOT);
         if (aliasTaken(alias, isEdit(request) ? parseId(request) : null)) {
-            return renderSaveInfo(request, model, "The alias \"" + alias + "\" is already used by another hook.");
+            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another hook.");
         }
 
         Map<String, Object> saveData = pick(request, "id", "name", "description", "direction");

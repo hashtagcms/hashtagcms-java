@@ -80,10 +80,10 @@ public class ThemeController extends BaseController<Theme, Long> {
         Long ownId = isEdit(request) ? parseId(request) : null;
         String alias = request.get("alias").toString().toUpperCase(Locale.ROOT);
         if (aliasTaken(siteId, alias, ownId)) {
-            return renderSaveInfo(request, model, "The alias \"" + alias + "\" is already used by another theme of this site.");
+            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another theme of this site.");
         }
         String skeletonError = skeletonError(request.get("skeleton").toString(), siteId);
-        if (skeletonError != null) return renderSaveInfo(request, model, skeletonError);
+        if (skeletonError != null) return formWithErrors(request, model, skeletonError);
 
         Map<String, Object> saveData = pick(request, "id", "name", "skeleton", "body_class", "header_content", "footer_content");
         saveData.put("alias", alias);
@@ -93,7 +93,7 @@ public class ThemeController extends BaseController<Theme, Long> {
             String preview = imageFieldValue("theme", imgPreview, "img_preview", request);
             if (preview != null) saveData.put("img_preview", preview);
         } catch (IllegalArgumentException e) {
-            return renderSaveInfo(request, model, e.getMessage());
+            return formWithErrors(request, model, e.getMessage());
         }
 
         String view = saveEntityData(request, saveData, model);

@@ -84,7 +84,9 @@ public class PageController extends BaseController<Page, Long> {
         var validation = validator.validate(request, Map.of(
                 "lang_name", "required|max:255",
                 "link_rewrite", "required|max:255",
-                "category_id", "required"
+                "category_id", "required",
+                // PHP BlogPageCommon: lang_page_content is required (QA 2026-12-07, J12).
+                "lang_page_content", "required"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
