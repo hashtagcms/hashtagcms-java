@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -42,7 +44,7 @@ public class UniqueRule implements ValidationRule {
 
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, queryParams);
         if (count != null && count > 0) {
-            return field + " has already been taken.";
+            return "The " + FieldLabel.of(field) + " has already been taken.";
         }
 
         return null;

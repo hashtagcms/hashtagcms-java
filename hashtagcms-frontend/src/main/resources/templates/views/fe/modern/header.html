@@ -55,18 +55,28 @@
                     <a th:href="${h.path('register')}" class="modern-button"
                        th:text="${h.trans('hashtagcms::links.register','Register')}">Register</a>
                 </div>
-                <!-- Authenticated -->
-                <div class="hidden sm:flex items-center space-x-4" th:if="${auth != null and auth.loggedIn}">
+                <!-- Authenticated: the same three icons as the PHP theme (dashboard for staff, profile, sign out) -->
+                <div class="flex items-center space-x-2 border-l border-slate-100 pl-5" th:if="${auth != null and auth.loggedIn}">
                     <a th:if="${auth.staff}" th:href="${h.adminPath('dashboard')}"
-                       class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
-                       th:text="${h.trans('hashtagcms::links.dashboard','Dashboard')}">Dashboard</a>
+                       class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-full transition-all"
+                       th:title="${h.trans('hashtagcms::links.dashboard','Dashboard')}"
+                       th:aria-label="${h.trans('hashtagcms::links.dashboard','Dashboard')}">
+                        <i aria-hidden="true" class="fa fa-dashboard text-base"></i>
+                    </a>
                     <a th:href="${h.path('profile')}"
-                       class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors"
-                       th:text="${auth.name != '' ? auth.name : h.trans('hashtagcms::links.profile','Profile')}">Profile</a>
-                    <form th:action="${h.path('logout')}" method="post" class="inline">
+                       class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-slate-50 rounded-full transition-all"
+                       th:title="${h.trans('hashtagcms::links.profile','Profile')}"
+                       th:aria-label="${h.trans('hashtagcms::links.profile','Profile')}">
+                        <i aria-hidden="true" class="fa fa-user text-base"></i>
+                    </a>
+                    <form th:action="${h.path('logout')}" method="post" class="inline-flex m-0">
                         <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
-                        <button type="submit" class="modern-button"
-                                th:text="${h.trans('hashtagcms::links.logout','Logout')}">Logout</button>
+                        <button type="submit"
+                                class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-all"
+                                th:title="${h.trans('hashtagcms::links.logout','Logout')}"
+                                th:aria-label="${h.trans('hashtagcms::links.logout','Logout')}">
+                            <i aria-hidden="true" class="fa fa-sign-out text-base"></i>
+                        </button>
                     </form>
                 </div>
                 <button class="lg:hidden w-10 h-10 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-50 transition-all"

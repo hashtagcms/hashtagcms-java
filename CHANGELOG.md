@@ -105,6 +105,18 @@ yet, so these changes will ship in the first Maven Central release.
 - **API**: JSON 405/404 for a wrong method or unknown path under the prefix; `load-module` and `load-hook` implemented; register returns the user resource; a comment needs `category_id`; `site-configs` without a site answers 400.
 - **Admin**: the footer shows the version from the build; dashboard tiles follow read rights; page and blog need content; CSV columns keep the entity's order; the permission create route is gone (PHP has no form). Admin assets rebuilt on `@hashtagcms/admin-ui-kit` 2.0.8; default `BE_RESOURCE_VERSION` is `071220261230`.
 
+### QA pass, round 2 (2026-12-07)
+- **Frontend / Profile**: `/profile` showed a heading and no form. It now has the PHP form (name, father's and mother's name, mobile, date of birth, gender) and saves it.
+- **Frontend / Header**: a signed-in visitor sees the same three icons as the PHP theme (dashboard for staff, profile, sign out).
+- **Admin / Validation messages** name the field as a person reads it, in Laravel's wording: "The page content field is required." instead of "lang_page_content is required."
+- **Admin / A signed-in visitor at `/admin`** gets 403 "You don't have permission to access this module." instead of a silent redirect home. A staff user with no module grant is told to ask an administrator to grant modules.
+- **Admin / CSV**: no byte order mark, dates as `2026-09-05 10:17:25`, rows by id, and columns in the table's own order (`id, zone_id, currency_id, iso_code, ...`), as in PHP.
+- **Admin / Site list**: `site/getSitesForUsers` and `getAllSite` answer the table's snake_case columns, as PHP does and as admin-ui-kit reads them.
+- **Admin / Menu modules**: `/create` and `/edit` on Settings, Layout, Localization and Pages Manager go to the module (they answered 404).
+- **Admin / Author form**: roles and sites are multi-selects, as in PHP. The role form lists permission keys (`read`, `edit`, ...), as in PHP.
+- **API**: `load-data` reports one missing parameter at a time, in a fixed order, with PHP's words ("Lang is missing"). An unauthenticated call answers "Unauthenticated." with the full stop.
+- **Admin assets** rebuilt on `@hashtagcms/admin-ui-kit` 2.0.9; `htcms.admin.version` default is `071220261430`.
+
 ### Database
 - **Seed matches PHP's.** Removed test leftovers from the seed: country 245 "ZY" (Testland) and its name, zone 9
   "Asia-East", and the site's link to country 244. Germany (country 1) needs a zip code and shows the tax label,

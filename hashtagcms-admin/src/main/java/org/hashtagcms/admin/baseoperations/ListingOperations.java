@@ -97,7 +97,7 @@ public class ListingOperations<T, ID> {
      */
     public List<Map<String, Object>> exportRows(ListingInfo<T> info) {
         if (info.dataSource() == null) return List.of();
-        ReadQueryBuilder<T> builder = info.dataSource().read().with(info.dataWith()).orderByDesc(Constants.ID);
+        ReadQueryBuilder<T> builder = info.dataSource().read().with(info.dataWith()).orderBy(Constants.ID); // PHP: oldest first
         builder = applyDataWhere(builder, info.dataWhere());
         builder = applyContributorFilter(builder, info);
         return builder.get();

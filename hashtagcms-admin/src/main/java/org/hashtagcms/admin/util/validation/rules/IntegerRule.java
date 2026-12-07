@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 
 import java.util.Map;
@@ -15,7 +17,7 @@ public class IntegerRule implements ValidationRule {
     @Override
     public String validate(String field, Object value, String[] params, Map<String, Object> allData) {
         if (value != null && !value.toString().trim().isEmpty() && !value.toString().trim().matches("-?\\d+")) {
-            return field + " must be an integer.";
+            return "The " + FieldLabel.of(field) + " field must be an integer.";
         }
         return null;
     }

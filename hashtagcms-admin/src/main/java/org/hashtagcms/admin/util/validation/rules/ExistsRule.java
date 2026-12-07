@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -32,7 +34,7 @@ public class ExistsRule implements ValidationRule {
         Integer count = jdbcTemplate.queryForObject(sql, Integer.class, value);
         
         if (count == null || count == 0) {
-            return "The selected " + field + " is invalid.";
+            return "The selected " + FieldLabel.of(field) + " is invalid.";
         }
 
         return null;

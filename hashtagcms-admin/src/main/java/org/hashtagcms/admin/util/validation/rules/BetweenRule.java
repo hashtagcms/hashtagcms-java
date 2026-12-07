@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 
 import java.util.Map;
@@ -23,7 +25,7 @@ public class BetweenRule implements ValidationRule {
             double min = Double.parseDouble(params[0].trim());
             double max = Double.parseDouble(params[1].trim());
             if (v < min || v > max) {
-                return field + " must be between " + params[0].trim() + " and " + params[1].trim() + ".";
+                return "The " + FieldLabel.of(field) + " field must be between " + params[0].trim() + " and " + params[1].trim() + ".";
             }
         } catch (NumberFormatException e) {
             return null;

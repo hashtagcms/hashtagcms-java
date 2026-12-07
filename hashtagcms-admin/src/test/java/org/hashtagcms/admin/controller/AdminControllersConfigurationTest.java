@@ -268,7 +268,7 @@ class AdminControllersConfigurationTest {
 
         SiteController siteController = new SiteController();
         org.springframework.test.util.ReflectionTestUtils.setField(siteController, "siteRepository", siteRepository);
-        assertThat(siteController.getSitesForUsers().getBody()).containsExactly(site);
-        assertThat(siteController.allSites().getBody()).containsExactly(site);
+        assertThat(siteController.getSitesForUsers().getBody()).extracting(r -> r.get("id")).containsExactly(site.getId());
+        assertThat(siteController.allSites().getBody()).extracting(r -> r.get("id")).containsExactly(site.getId());
     }
 }

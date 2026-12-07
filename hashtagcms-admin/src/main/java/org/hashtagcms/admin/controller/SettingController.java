@@ -29,4 +29,10 @@ public class SettingController {
         viewData.put("controllerName", "setting");
         return viewRenderer.render(viewRenderer.view("common/index"), viewData, model);
     }
+
+    /** Nothing to add or edit here: back to the module (PHP parity). */
+    @GetMapping({"/create", "/add", "/edit", "/edit/{id}"})
+    public String noForm(jakarta.servlet.http.HttpServletRequest request) {
+        return MenuModule.redirectToIndex(request, "setting");
+    }
 }

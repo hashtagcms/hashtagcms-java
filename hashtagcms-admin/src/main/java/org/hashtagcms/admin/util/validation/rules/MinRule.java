@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 import java.util.Map;
 
@@ -17,7 +19,7 @@ public class MinRule implements ValidationRule {
         try {
             int min = Integer.parseInt(params[0]);
             if (value.toString().length() < min) {
-                return field + " must be at least " + min + " characters.";
+                return "The " + FieldLabel.of(field) + " field must be at least " + min + " characters.";
             }
         } catch (Exception e) {
             // Log or ignore malformed rule

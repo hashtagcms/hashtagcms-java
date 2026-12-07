@@ -331,7 +331,7 @@ public class ApiAuthController {
     }
 
     private ResponseEntity<?> unauthorized() {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthenticated"));
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthenticated."));
     }
 
     private LocalDate parseDate(String s) {

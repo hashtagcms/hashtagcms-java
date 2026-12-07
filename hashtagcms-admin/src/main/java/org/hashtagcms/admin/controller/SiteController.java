@@ -613,10 +613,10 @@ public class SiteController extends BaseController<Site, Long> {
     // ── All sites & User sites (mirrors PHP getSitesForUsers & getAllSite) ──────────
     @GetMapping("/getSitesForUsers")
     @ResponseBody
-    public ResponseEntity<List<Site>> getSitesForUsers() {
+    public ResponseEntity<List<Map<String, Object>>> getSitesForUsers() {
         Long userId = userOperations != null ? userOperations.getUserId() : null;
         if (userId == null || (userOperations != null && userOperations.isSuperAdmin())) {
-            return ResponseEntity.ok(siteRepository.findAll());
+            return ResponseEntity.ok(siteRows(siteRepository.findAll()));
         }
         List<Site> sites = siteRepository.findSitesByUserId(userId);
         if (sites == null || sites.isEmpty()) {
@@ -626,12 +626,41 @@ public class SiteController extends BaseController<Site, Long> {
             }
         }
         // PHP Site::getSupportedSitesForUser: only the granted sites, so no grants means no sites.
-        return ResponseEntity.ok(sites != null ? sites : List.of());
+        return ResponseEntity.ok(siteRows(sites != null ? sites : List.of()));
+    }
+
+    /**
+     * The sites as the PHP edition answers them, which is what admin-ui-kit reads: the table's own snake_case columns
+     * and nothing else (the entity's camelCase names and its lang/platform relations are Java's, not the kit's).
+     */
+    private static List<Map<String, Object>> siteRows(List<Site> sites) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Site site : sites) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", site.getId());
+            row.put("name", site.getName());
+            row.put("category_id", site.getCategoryId());
+            row.put("theme_id", site.getThemeId());
+            row.put("platform_id", site.getPlatformId());
+            row.put("lang_id", site.getLangId());
+            row.put("country_id", site.getCountryId());
+            row.put("currency_id", site.getCurrencyId());
+            row.put("under_maintenance", site.getUnderMaintenance());
+            row.put("domain", site.getDomain());
+            row.put("context", site.getContext());
+            row.put("favicon", site.getFavicon());
+            row.put("lang_count", site.getLangCount());
+            row.put("created_at", site.getCreatedAt());
+            row.put("updated_at", site.getUpdatedAt());
+            row.put("deleted_at", site.getDeletedAt());
+            rows.add(row);
+        }
+        return rows;
     }
 
     @GetMapping({"/getAllSite", "/allsites"})
     @ResponseBody
-    public ResponseEntity<List<Site>> allSites() {
+    public ResponseEntity<List<Map<String, Object>>> allSites() {
         // PHP now answers getAllSite with Site::getSupportedSitesForUser, so a site admin sees only their sites.
         return getSitesForUsers();
     }

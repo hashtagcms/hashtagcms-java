@@ -105,11 +105,38 @@ public final class CsvExport {
 
     private static String format(Object value) {
         if (value == null) return "";
-        String s = String.valueOf(value);
+        String s = dateTime(value);
         if (!s.isEmpty() && "=+-@".indexOf(s.charAt(0)) >= 0 && !(value instanceof Number)) {
             s = "'" + s;
         }
         return s;
+    }
+
+    private static final java.time.format.DateTimeFormatter DATE_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private static final java.util.regex.Pattern ISO_DATE_TIME =
+            java.util.regex.Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}:\\d{2}:\\d{2})(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$");
+
+    /**
+     * Dates as PHP writes them in its CSV ({@code 2026-12-07 05:30:00}), which a spreadsheet reads as a date; Java's
+     * own text for them ({@code 2026-12-07T05:30:00.123}) is not.
+     */
+    static String dateTime(Object value) {
+        if (value instanceof java.time.LocalDateTime t) return DATE_TIME.format(t);
+        if (value instanceof java.sql.Timestamp t) return DATE_TIME.format(t.toLocalDateTime());
+        if (value instanceof java.time.OffsetDateTime t) return DATE_TIME.format(t);
+        if (value instanceof java.time.ZonedDateTime t) return DATE_TIME.format(t);
+        if (value instanceof java.time.Instant t) {
+            return DATE_TIME.format(t.atZone(java.time.ZoneId.systemDefault()));
+        }
+        if (value instanceof java.sql.Date d) return d.toString();
+        if (value instanceof java.util.Date d) {
+            return DATE_TIME.format(d.toInstant().atZone(java.time.ZoneId.systemDefault()));
+        }
+        String s = String.valueOf(value);
+        java.util.regex.Matcher m = ISO_DATE_TIME.matcher(s);
+        return m.matches() ? m.group(1) + " " + m.group(2) : s;
     }
 
     private static void appendLine(StringBuilder sb, List<String> cells) {

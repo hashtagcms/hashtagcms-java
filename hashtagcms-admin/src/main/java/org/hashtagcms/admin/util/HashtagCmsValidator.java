@@ -63,7 +63,8 @@ public class HashtagCmsValidator {
                         String defaultKey = "validation." + ruleName;
                         
                         Object[] messageParams = new Object[params.length + 1];
-                        messageParams[0] = field;
+                        // The field as a person reads it ("page content"), never the column name ("lang_page_content").
+                        messageParams[0] = org.hashtagcms.admin.util.validation.FieldLabel.of(field);
                         System.arraycopy(params, 0, messageParams, 1, params.length);
 
                         java.util.Locale locale = org.springframework.context.i18n.LocaleContextHolder.getLocale();

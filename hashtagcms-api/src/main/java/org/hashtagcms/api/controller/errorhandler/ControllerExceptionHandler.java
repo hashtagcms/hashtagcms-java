@@ -46,8 +46,21 @@ public final class ControllerExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> validation(final MethodArgumentNotValidException exception) {
         log.error("Javax validation exception : ", exception);
-        var errorMessage = exception.getAllErrors().stream().map(DefaultMessageSourceResolvable::getDefaultMessage)
-                .filter(x -> !x.isEmpty()).collect(Collectors.joining(", "));
+        // One problem at a time and always the same one, as the PHP API answers: the site first, then lang, platform
+        // and category, then any other field by name. (All messages used to be joined, in an order that changed per call.)
+        var order = java.util.List.of("site", "lang", "platform", "category");
+        var errorMessage = exception.getBindingResult().getFieldErrors().stream()
+                .filter(e -> e.getDefaultMessage() != null && !e.getDefaultMessage().isEmpty())
+                .sorted(java.util.Comparator
+                        .comparingInt((org.springframework.validation.FieldError e) -> {
+                            int i = order.indexOf(e.getField());
+                            return i < 0 ? order.size() : i;
+                        })
+                        .thenComparing(org.springframework.validation.FieldError::getField))
+                .map(DefaultMessageSourceResolvable::getDefaultMessage)
+                .findFirst()
+                .orElseGet(() -> exception.getAllErrors().stream().map(DefaultMessageSourceResolvable::getDefaultMessage)
+                        .filter(x -> x != null && !x.isEmpty()).sorted().findFirst().orElse("Invalid request."));
         return createResponse(errorMessage, HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST);
     }
 

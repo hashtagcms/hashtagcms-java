@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 import java.util.Map;
 
@@ -17,7 +19,7 @@ public class MaxRule implements ValidationRule {
         try {
             int max = Integer.parseInt(params[0]);
             if (value.toString().length() > max) {
-                return field + " must be at most " + max + " characters.";
+                return "The " + FieldLabel.of(field) + " field must not be greater than " + max + " characters.";
             }
         } catch (Exception e) {
             // Log or ignore malformed rule

@@ -64,7 +64,7 @@
                                 class="w-full rounded-2xl border border-slate-300 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all p-3 text-sm font-semibold text-gray-900"
                                 onchange="document.getElementById('updatePermission').value=1">
                             <option th:each="p : ${allPermissions}" th:value="${p.id}"
-                                    th:text="${p.label != null ? p.label : p.name}"
+                                    th:text="${p.name}"
                                     th:selected="${#lists.contains(selIds, p.id)}"></option>
                         </select>
                         <p class="text-[10px] text-slate-400 italic mt-2"><i class="fa fa-info-circle mr-1"></i>Hold Ctrl/Cmd to select multiple permissions.</p>

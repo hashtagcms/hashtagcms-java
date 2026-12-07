@@ -142,6 +142,21 @@ public class PermissionService {
         return true;
     }
 
+    /**
+     * Whether the user has been granted any admin module at all. A staff user with a role but no module grant is
+     * refused everywhere, the dashboard included, so the refusal can say what is missing.
+     */
+    public boolean hasAnyModule(Long userId) {
+        if (userId == null) {
+            return false;
+        }
+        try {
+            return canSeeAll(userId) || cmsPermissionRepository.countByUserId(userId) > 0;
+        } catch (RuntimeException e) {
+            return true; // never let the hint itself break the refusal
+        }
+    }
+
     /** Actions a read-only grant still allows ({@code htcms.admin.permissions.read-only-actions}). */
     public List<String> readOnlyActions() {
         if (adminProperties == null || adminProperties.getPermissions().getReadOnlyActions() == null) {

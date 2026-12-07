@@ -44,6 +44,13 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
     /** Request attribute holding the admin module (controller name) being served, for {@code @cms.can(...)}. */
     public static final String CURRENT_MODULE = "htcms.admin.module";
 
+    /** PHP {@code CmsModuleInfo}'s message for a module the user has not been granted. */
+    public static final String NO_MODULE_ACCESS = "You don't have permission to access this module.";
+
+    /** For a staff user who has a role but not one module grant: says what an administrator has to do. */
+    public static final String NO_MODULES_GRANTED = "Your account has not been given access to any admin module yet. "
+            + "Ask an administrator to grant it from Users, then Permission.";
+
     /** PHP {@code BeMiddleware}'s message for a staff user with no granted site. */
     public static final String NO_SITES = "User does not have access to any sites.";
 
@@ -71,12 +78,13 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
             }
         }
 
-        // Staff-only: the admin panel is for staff users; a logged-in Visitor is sent home.
+        // Staff-only: the admin panel is for staff users; a logged-in Visitor is refused (403).
         CustomUserDetails principal = currentUser();
         if (principal != null && principal.getUser() != null
                 && principal.getUser().getUserType() != UserType.Staff) {
-            log.info("[admin] non-staff user '{}' blocked from admin; redirecting home", principal.getUsername());
-            response.sendRedirect(request.getContextPath() + "/");
+            // PHP BeMiddleware answers 403 here. A silent redirect home left the visitor guessing why.
+            log.info("[admin] non-staff user '{}' blocked from admin", principal.getUsername());
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, NO_MODULE_ACCESS);
             return false;
         }
 
@@ -117,8 +125,15 @@ public class AdminPermissionInterceptor implements HandlerInterceptor {
 
         log.info("[admin] access denied: user={} module='{}' action='{}' uri={}",
                 userId, module, action, request.getRequestURI());
-        response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                "You do not have permission to " + action + " " + module + ".");
+        String message;
+        if (!permissionService.hasAnyModule(userId)) {
+            message = NO_MODULES_GRANTED;
+        } else if ("read".equals(action)) {
+            message = NO_MODULE_ACCESS;
+        } else {
+            message = "You do not have permission to " + action + " " + module + ".";
+        }
+        response.sendError(HttpServletResponse.SC_FORBIDDEN, message);
         return false;
     }
 

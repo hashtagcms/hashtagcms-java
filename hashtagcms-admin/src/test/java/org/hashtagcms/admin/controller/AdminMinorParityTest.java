@@ -100,7 +100,7 @@ class AdminMinorParityTest {
         String[] lat = {"-90", "90"};
         assertThat(between.validate("latitude", "45.5", lat, Map.of())).isNull();
         assertThat(between.validate("latitude", "", lat, Map.of())).isNull();
-        assertThat(between.validate("latitude", "91", lat, Map.of())).isEqualTo("latitude must be between -90 and 90.");
+        assertThat(between.validate("latitude", "91", lat, Map.of())).isEqualTo("The latitude field must be between -90 and 90.");
         assertThat(between.validate("latitude", "-90.1", lat, Map.of())).isNotNull();
 
         IntegerRule integer = new IntegerRule();

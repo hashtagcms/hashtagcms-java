@@ -36,16 +36,16 @@ public class ProfileController {
     public org.springframework.http.ResponseEntity<?> me() {
         UserGateway.UserSession visitor = org.hashtagcms.frontend.security.CurrentVisitor.session();
         if (visitor == null) {
-            return org.springframework.http.ResponseEntity.status(401).body(java.util.Map.of("message", "Unauthenticated"));
+            return org.springframework.http.ResponseEntity.status(401).body(java.util.Map.of("message", "Unauthenticated."));
         }
         return org.springframework.http.ResponseEntity.ok(userGateway.profile(visitor));
     }
 
-    @PostMapping("/profile")
-    public String store(@RequestParam String name,
+    @PostMapping({"/profile", "/profile/store"})
+    public String store(@RequestParam(required = false) String name,
                         @RequestParam(name = "father_name", required = false) String fatherName,
                         @RequestParam(name = "mother_name", required = false) String motherName,
-                        @RequestParam String mobile,
+                        @RequestParam(required = false) String mobile,
                         @RequestParam(name = "date_of_birth", required = false) String dateOfBirth,
                         @RequestParam(required = false) String gender,
                         jakarta.servlet.http.HttpServletRequest request,
@@ -60,6 +60,7 @@ public class ProfileController {
         String profileRedirect = "redirect:" + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/profile");
         if (name == null || name.isBlank() || mobile == null || mobile.isBlank()) {
             ra.addFlashAttribute("error", "Name and mobile are required.");
+            ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE_ERROR, "The name and mobile fields are required.");
             return profileRedirect;
         }
 
@@ -68,6 +69,7 @@ public class ProfileController {
                 name, fatherName, motherName, mobile, dob != null ? dob.toString() : null, gender));
 
         ra.addFlashAttribute("success", "Your profile has been saved.");
+        ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, "Your profile has been saved.");
         return profileRedirect;
     }
 

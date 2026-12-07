@@ -123,6 +123,10 @@ public abstract class BaseController<T, ID> {
     @Autowired(required = false)
     protected org.hashtagcms.core.storage.MediaStorageService mediaStorageService;
 
+    /** Reads the table's own column order for the CSV download; optional so mock-built tests keep working. */
+    @Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate csvJdbcTemplate;
+
     /**
      * Upload a file for a module (mirrors PHP BaseAdminController UploadManager trait).
      *
@@ -444,6 +448,32 @@ public abstract class BaseController<T, ID> {
     }
 
     /**
+     * The table's columns in the order the database holds them, which is the order of PHP's CSV
+     * ({@code id, zone_id, currency_id, iso_code, ...}). Falls back to the entity's field order, where a
+     * {@code @JoinColumn} such as {@code zone_id} would come last.
+     */
+    private List<String> tableColumnOrder(Class<?> type) {
+        List<String> fallback = entityColumnOrder(type);
+        jakarta.persistence.Table table = type == null ? null : type.getAnnotation(jakarta.persistence.Table.class);
+        if (csvJdbcTemplate == null || table == null || !table.name().matches("^\\w+$")) {
+            return fallback;
+        }
+        try {
+            List<String> names = csvJdbcTemplate.query("SELECT * FROM " + table.name() + " WHERE 1 = 0", rs -> {
+                List<String> cols = new java.util.ArrayList<>();
+                java.sql.ResultSetMetaData meta = rs.getMetaData();
+                for (int i = 1; i <= meta.getColumnCount(); i++) {
+                    cols.add(meta.getColumnLabel(i).toLowerCase(java.util.Locale.ROOT));
+                }
+                return cols;
+            });
+            return names == null || names.isEmpty() ? fallback : names;
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
+    /**
      * CSV of the module's records (PHP {@code Downloader::download}), for the listing's Download
      * button. Needs the {@code download} permission on the module (checked by the admin permission
      * interceptor through {@link org.hashtagcms.common.web.AdminAction}).
@@ -456,12 +486,12 @@ public abstract class BaseController<T, ID> {
                     .body(Map.of("error", true, "message", "This module has nothing to download."));
         }
         String csv = org.hashtagcms.admin.baseoperations.CsvExport.toCsv(listingOperations.exportRows(listingInfo),
-                listingInfo.dataWith(), entityColumnOrder(listingInfo.dataSourceClass()));
+                listingInfo.dataWith(), tableColumnOrder(listingInfo.dataSourceClass()));
         String file = moduleName + "-" + java.time.LocalDate.now() + ".csv";
         return org.springframework.http.ResponseEntity.ok()
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file + "\"")
                 .contentType(org.springframework.http.MediaType.parseMediaType("text/csv; charset=UTF-8"))
-                .body("\uFEFF" + csv);
+                .body(csv); // no byte order mark: PHP sends none, and it ends up inside the first header name
     }
 
     /**

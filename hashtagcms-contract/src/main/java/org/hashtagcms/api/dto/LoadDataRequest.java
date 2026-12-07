@@ -27,20 +27,20 @@ public class LoadDataRequest implements Serializable {
     /**
      * Platform link rewrite.
      */
-    @NotBlank(message = "Platform is mandatory")
+    @NotBlank(message = "Platform is missing")
     private String platform;
 
     /**
      * Language ISO code.
      */
-    @NotBlank(message = "Language is mandatory")
+    @NotBlank(message = "Lang is missing")
     private String lang;
 
     /**
      * The category (page e.g. home, menu etc.) of content to be loaded.
      *
      */
-    @NotBlank(message = "Category is mandatory")
+    @NotBlank(message = "Category is missing")
     private String category;
 
     /**

@@ -16,4 +16,8 @@ public interface CMSPermissionRepository extends JpaRepository<CMSPermission, CM
     @Transactional
     @Query(value = "DELETE FROM cms_permissions WHERE user_id = :userId", nativeQuery = true)
     void deleteByUserId(@Param("userId") Long userId);
+
+    /** How many modules a user has been granted; 0 means the admin panel has nothing to show them. */
+    @Query(value = "SELECT COUNT(*) FROM cms_permissions WHERE user_id = :userId", nativeQuery = true)
+    long countByUserId(@Param("userId") Long userId);
 }

@@ -8,9 +8,73 @@
                         <h1 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.user_profile','User Profile')}">User Profile</h1>
                         <p class="text-lg text-slate-500 leading-relaxed font-normal mb-8" th:text="${h.trans('hashtagcms::messages.profile_manage_desc','Manage your personal details and account preferences.')}">Manage your personal details and account preferences.</p>
                     </div>
+                    <div class="space-y-8" th:if="${user != null}">
+                        <div class="flex items-start space-x-5">
+                            <div class="w-10 h-10 bg-white rounded-lg shadow-sm flex items-center justify-center text-blue-600 border border-slate-100 flex-shrink-0"><i class="fa fa-envelope text-lg"></i></div>
+                            <div>
+                                <h4 class="font-bold text-slate-900 text-sm" th:text="${h.trans('hashtagcms::messages.email_readonly','Email (read only)')}">Email (read only)</h4>
+                                <p class="text-slate-500 text-sm mt-1 truncate max-w-[200px]" th:text="${user['email']}">you@example.com</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="lg:col-span-8">
-                    <div class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">
+                    <div th:if="${user != null}" class="modern-card bg-white border-slate-100 shadow-xl shadow-slate-200/50 p-8 lg:p-12">
+                        <form method="POST" th:action="${h.path('profile/store')}" action="/profile/store" class="space-y-10">
+                            <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
+                            <div class="space-y-6">
+                                <div class="flex items-center gap-4 mb-2">
+                                    <div class="h-px flex-grow bg-slate-100"></div>
+                                    <h2 class="text-xs font-bold text-slate-400 tracking-widest uppercase" th:text="${h.trans('hashtagcms::messages.personal_details','Personal details')}">Personal details</h2>
+                                    <div class="h-px flex-grow bg-slate-100"></div>
+                                </div>
+                                <div class="space-y-2">
+                                    <label for="name" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.full_name','Full name')}">Full name</label>
+                                    <input type="text" required class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm" id="name" name="name" placeholder="John Doe" th:value="${user['name']}">
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div class="space-y-2">
+                                        <label for="father_name" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.father_name','Father''s name')}">Father's name</label>
+                                        <input type="text" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm" id="father_name" name="father_name" th:value="${profile['father_name']}">
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label for="mother_name" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.mother_name','Mother''s name')}">Mother's name</label>
+                                        <input type="text" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm" id="mother_name" name="mother_name" th:value="${profile['mother_name']}">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="space-y-6">
+                                <div class="flex items-center gap-4 mb-2">
+                                    <div class="h-px flex-grow bg-slate-100"></div>
+                                    <h2 class="text-xs font-bold text-slate-400 tracking-widest uppercase" th:text="${h.trans('hashtagcms::messages.additional_details','Additional details')}">Additional details</h2>
+                                    <div class="h-px flex-grow bg-slate-100"></div>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div class="space-y-2">
+                                        <label for="mobile" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.mobile_number','Mobile number')}">Mobile number</label>
+                                        <input type="text" required class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm" id="mobile" name="mobile" placeholder="+1 234 567 890" th:value="${profile['mobile']}">
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label for="date_of_birth" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.date_of_birth','Date of birth')}">Date of birth</label>
+                                        <input type="date" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm" id="date_of_birth" name="date_of_birth" th:value="${profile['date_of_birth']}">
+                                    </div>
+                                </div>
+                                <div class="space-y-2">
+                                    <label for="gender" class="block text-xs font-bold text-slate-700 tracking-wide uppercase" th:text="${h.trans('hashtagcms::messages.gender','Gender')}">Gender</label>
+                                    <div class="relative">
+                                        <select id="gender" name="gender" class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all appearance-none bg-white text-sm">
+                                            <option th:each="g : ${genders}" th:value="${g}" th:text="${g}" th:selected="${g == profile['gender']}">Male</option>
+                                        </select>
+                                        <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400"><i class="fa fa-chevron-down text-[10px]"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="pt-4">
+                                <button type="submit" class="modern-button w-full sm:w-auto" th:text="${h.trans('hashtagcms::messages.save_changes','Save Changes')}">Save Changes</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div th:if="${user == null}" class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">
                         <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-slate-100 text-slate-300"><i class="fa fa-lock text-2xl"></i></div>
                         <h2 class="text-xl font-bold text-slate-900 tracking-tight"
                             th:utext="${#strings.replace(h.trans('hashtagcms::messages.login_to_view_profile','You need to :login to view your profile.'),':login','&lt;a href=&quot;' + h.path('login') + '&quot; class=&quot;text-blue-600 font-bold hover:underline&quot;&gt;' + h.trans('hashtagcms::links.login','Login') + '&lt;/a&gt;')}">

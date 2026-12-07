@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.util.validation.rules;
 
+import org.hashtagcms.admin.util.validation.FieldLabel;
+
 import org.hashtagcms.admin.util.validation.ValidationRule;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -18,7 +20,7 @@ public class EmailRule implements ValidationRule {
         if (value == null || value.toString().isEmpty()) return null;
 
         if (!EMAIL_PATTERN.matcher(value.toString()).matches()) {
-            return field + " must be a valid email address.";
+            return "The " + FieldLabel.of(field) + " field must be a valid email address.";
         }
         return null;
     }
