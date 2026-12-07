@@ -95,6 +95,16 @@ yet, so these changes will ship in the first Maven Central release.
   from downloading. A read-only grant still allows it (`htcms.admin.permissions.read-only-actions`, default
   `read,download`).
 
+### QA pass (2026-12-07)
+- **SQLite**: new categories, pages, blogs, static modules and module props could not be edited, because their `*_langs` dates were saved as `java.util.Date` text. Dates are saved as timestamps.
+- **Languages**: deleting a language removes its rows from every `*_langs` table and `lang_site` (hard delete, in one transaction). A site's default language cannot be deleted.
+- **Category > Settings** listed nothing (JS error); fixed.
+- **Site settings remove** follows PHP: accepts `site_id` or `siteId`, 422 for bad input, only the site's own rows, keeps the default category and theme and system props, and says what it kept.
+- **Admin forms**: validation errors stay on the form with a message, the bad fields marked and the input kept, instead of an error page.
+- **Frontend**: the contact and newsletter forms show their confirmation; the password reset page uses the theme (`htcms.frontend.themed-password-page`, default true). Login errors no longer echo text from the URL.
+- **API**: JSON 405/404 for a wrong method or unknown path under the prefix; `load-module` and `load-hook` implemented; register returns the user resource; a comment needs `category_id`; `site-configs` without a site answers 400.
+- **Admin**: the footer shows the version from the build; dashboard tiles follow read rights; page and blog need content; CSV columns keep the entity's order; the permission create route is gone (PHP has no form). Admin assets rebuilt on `@hashtagcms/admin-ui-kit` 2.0.8; default `BE_RESOURCE_VERSION` is `071220261230`.
+
 ### Database
 - **Seed matches PHP's.** Removed test leftovers from the seed: country 245 "ZY" (Testland) and its name, zone 9
   "Asia-East", and the site's link to country 244. Germany (country 1) needs a zip code and shows the tax label,
