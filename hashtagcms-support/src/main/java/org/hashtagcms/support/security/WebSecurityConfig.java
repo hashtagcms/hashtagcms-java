@@ -56,6 +56,17 @@ public class WebSecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${htcms.security.remember-me-key:${REMEMBER_ME_KEY:}}")
     private String rememberMeKey;
 
+    /** The admin panel's address when it runs on another server (env {@code HTCMS_ADMIN_URL}): staff go there after login. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.url:}")
+    private String adminUrl;
+
+    /** The admin module's own security; present when this app has the admin panel. */
+    static final String ADMIN_MODULE_CLASS = "org.hashtagcms.admin.security.AdminSecurityConfiguration";
+
+    private boolean adminInThisApp() {
+        return org.springframework.util.ClassUtils.isPresent(ADMIN_MODULE_CLASS, getClass().getClassLoader());
+    }
+
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(WebSecurityConfig.class);
 
     /** {@code htcms.frontend.data.mode}: in {@code api} mode visitors sign in through the API, so there is no remember-me. */
@@ -117,7 +128,7 @@ public class WebSecurityConfig {
                         .loginProcessingUrl("/login")
                         .usernameParameter("email")
                         .passwordParameter("password")
-                        .successHandler(new LoginSuccessHandler("/", prefix))
+                        .successHandler(new LoginSuccessHandler("/", prefix, adminUrl, adminInThisApp()))
                         .failureHandler(new LoginFailureHandler("/login"))
                         .permitAll())
                 // Frontend logout: clear the session and return to the home page, keeping the

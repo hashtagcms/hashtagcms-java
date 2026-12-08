@@ -95,8 +95,10 @@ original localized URL after sign-in). E.g. a failed login on `/hi/web/login` re
 `renderCategory` builds a `LoadDataRequest` from (in order of precedence) query params →
 Host-based site resolution → configured defaults:
 
-- **site** — `?site=` → the site whose `domain` matches the request `Host`
-  (`SiteRepository.findByDomain`) → `htcms.frontend.site` default. Yields the site **context** string.
+- **site** — `?site=` → `SiteResolver`: the site whose `domain` is the request's address → the site whose
+  domain is the host ignoring scheme, port and `www.` → `htcms.frontend.domains` → `htcms.frontend.site` → the
+  only site (with a warning). Yields the site **context** string; with none, the page is 404 "No site matches this
+  domain (<host>)".
 - **platform** — `?platform=` → `htcms.frontend.platform` (default `web`).
 - **lang** — `?lang=` → `htcms.frontend.lang` (default `en`, an ISO code).
 - **category** — the path segment (`/` for home), overridable via `?category=`.

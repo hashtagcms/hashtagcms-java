@@ -140,10 +140,11 @@ The shared security reads the signed-in user through `org.hashtagcms.support.sec
 ### One request in `api` mode
 
 1. **Site.** The request host is looked up in `htcms.frontend.domains` (like PHP's
-   `hashtagcms.domains`) to find the site context. This
-   needs no call. In `database` mode, a host that isn't in the map falls back to the
-   sites' own domains in the database. In `api` mode there is no such fallback, so every
-   host the frontend serves must be in the map.
+   `hashtagcms.domains`; port and a leading `www.` don't count) to find the site context.
+   This needs no call. In `database` mode the sites' own domains in the database are tried
+   first, as PHP does. In `api` mode there is no database, so every host the frontend
+   serves must be in the map (or `htcms.frontend.site` set); any other host gets the
+   "No site matches this domain" page.
 2. **Config.** `LoadDataProvider` returns the site config from the frontend's cache, and
    calls `GET /configs/v1/site-configs` only when the cached copy is missing or expired
    (see [Caching in `api` mode](#caching-in-api-mode)). The response carries the site's langs, platforms, categories and defaults.

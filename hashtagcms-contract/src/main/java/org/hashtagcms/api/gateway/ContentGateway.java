@@ -22,6 +22,24 @@ public interface ContentGateway {
      */
     Optional<SiteRef> siteByDomain(String domain);
 
+    /**
+     * The site whose domain is {@code host} when the scheme, port and a leading {@code www.} are ignored
+     * ({@link SiteHosts}), for a request whose exact address matches no site. Empty in {@code api} mode.
+     */
+    default Optional<SiteRef> siteByHost(String host) {
+        return Optional.empty();
+    }
+
+    /** The site, when the install has exactly one; empty when it has several, and in {@code api} mode. */
+    default Optional<SiteRef> onlySite() {
+        return Optional.empty();
+    }
+
+    /** How many sites there are, or -1 when this gateway can't tell ({@code api} mode). */
+    default int siteCount() {
+        return -1;
+    }
+
     /** Whether {@code isoCode} is a language of the site, for reading the {@code /{lang}/...} URL prefix. */
     boolean isLanguage(String site, String isoCode);
 

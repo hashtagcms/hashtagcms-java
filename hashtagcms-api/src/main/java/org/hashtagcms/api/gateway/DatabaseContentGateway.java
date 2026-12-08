@@ -45,6 +45,29 @@ public class DatabaseContentGateway implements ContentGateway {
         return Optional.ofNullable(siteRepository.findByDomain(domain)).map(this::ref);
     }
 
+    @Override
+    public Optional<SiteRef> siteByHost(String host) {
+        String wanted = SiteHosts.normalize(host);
+        if (wanted.isEmpty()) return Optional.empty();
+        return liveSites().stream().filter(s -> wanted.equals(SiteHosts.normalize(s.getDomain())))
+                .min(java.util.Comparator.comparing(Site::getId)).map(this::ref);
+    }
+
+    @Override
+    public Optional<SiteRef> onlySite() {
+        List<Site> all = liveSites();
+        return all.size() == 1 ? Optional.of(ref(all.get(0))) : Optional.empty();
+    }
+
+    @Override
+    public int siteCount() {
+        return liveSites().size();
+    }
+
+    private List<Site> liveSites() {
+        return siteRepository.findAll().stream().filter(s -> s.getDeletedAt() == null).toList();
+    }
+
     /** Languages are global in the database, so the site is not needed. */
     @Override
     public boolean isLanguage(String site, String isoCode) {

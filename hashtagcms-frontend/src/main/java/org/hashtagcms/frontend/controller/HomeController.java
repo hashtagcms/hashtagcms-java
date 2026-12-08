@@ -155,6 +155,11 @@ public class HomeController {
 
         String siteParam = httpRequest.getParameter("site");
         String site = (siteParam != null && !siteParam.isBlank()) ? siteParam : siteResolver.context(httpRequest);
+        // No site matches the host. A database with no sites at all (an app with its own data provider) carries on
+        // as before, with no site context.
+        if ((site == null || site.isBlank()) && siteCountOrUnknown() != 0) {
+            return noSite(httpRequest.getServerName());
+        }
 
         // Peel an optional leading language (by ISO code), then platform (by link-rewrite).
         String urlLang = null, urlPlatform = null;
@@ -402,6 +407,35 @@ public class HomeController {
     }
 
     /** The 503 page of a site under maintenance (PHP {@code hashtagcms.message.maintenance.html}). */
+    /**
+     * No site matches the request's host (and the install has several sites, or none can be read). A clear page
+     * instead of a bare 404, as PHP's SiteConfigResolver gives.
+     */
+    private int siteCountOrUnknown() {
+        try {
+            return contentGateway.siteCount();
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Hosts already logged by {@link #noSite}, so each is logged once. */
+    private final java.util.Set<String> noSiteHosts = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private ResponseEntity<String> noSite(String host) {
+        String h = org.springframework.web.util.HtmlUtils.htmlEscape(host == null ? "" : host);
+        if (noSiteHosts.size() < 100 && noSiteHosts.add(String.valueOf(host))) {
+            log.warn("[frontend] No site matches the domain '{}'. Set a site's domain to it, map it in "
+                    + "htcms.frontend.domains, or set htcms.frontend.site.", host);
+        }
+        String body = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>No site matches this domain</title>"
+                + "<meta name=\"robots\" content=\"noindex\"></head><body style=\"font-family:sans-serif;margin:3rem\">"
+                + "<h1>No site matches this domain (" + h + ")</h1>"
+                + "<p>Set a site's domain to this address in the admin panel, map the domain to a site in "
+                + "<code>htcms.frontend.domains</code>, or set <code>htcms.frontend.site</code>.</p></body></html>";
+        return ResponseEntity.status(404).contentType(HTML_UTF8).body(body);
+    }
+
     private ResponseEntity<String> maintenance() {
         String content = maintenanceHtml != null && !maintenanceHtml.isBlank() ? maintenanceHtml : "Site is under maintenance";
         if (!content.contains("<html")) {

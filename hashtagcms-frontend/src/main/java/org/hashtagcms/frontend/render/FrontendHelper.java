@@ -90,6 +90,10 @@ public class FrontendHelper {
     @Value("${htcms.admin.prefix:/admin}")
     private String adminPrefix;
 
+    /** {@code htcms.admin.url}: the admin panel on another server; {@link #adminPath(String)} links there when set. */
+    @Value("${htcms.admin.url:}")
+    private String adminUrl;
+
     @Autowired(required = false)
     private TranslationService translationService;
 
@@ -116,6 +120,7 @@ public class FrontendHelper {
         c.version = version;
         c.themeAssets = themeAssets;
         c.adminPrefix = adminPrefix;
+        c.adminUrl = adminUrl;
         c.translationService = translationService;
         c.locale = locale;
         c.urlPrefix = urlPrefix;
@@ -206,6 +211,13 @@ public class FrontendHelper {
      * its own {@code /admin/**} routes. {@code adminPath('dashboard')} -&gt; {@code /ctx/admin/dashboard}.
      */
     public String adminPath(String name) {
+        if (adminUrl != null && !adminUrl.isBlank()) {
+            String root = adminUrl.trim().replaceAll("/+$", "");
+            if (name == null || name.isBlank()) {
+                return root;
+            }
+            return root + "/" + (name.startsWith("/") ? name.substring(1) : name);
+        }
         String base = (adminPrefix == null || adminPrefix.isBlank()) ? "/admin" : adminPrefix;
         if (!base.startsWith("/")) {
             base = "/" + base;

@@ -520,7 +520,13 @@ htcms.frontend.data.api-base-url=https://api.example.com/api/hashtagcms
 htcms.frontend.domains=www.example.com=my-site,localhost=my-site
 # The same key as the API's htcms.api.internal-key (recommended)
 htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY:}
+# Where staff go after signing in here, when the admin runs elsewhere (else: the home page)
+# htcms.admin.url=https://admin.example.com/admin
 ```
+
+One website can serve several sites: list each host with its site's context in `htcms.frontend.domains`
+(`www.shop.example=shop,www.blog.example=blog`). A port and a leading `www.` don't count, so
+`example.com=my-site` also covers `www.example.com:8080`.
 
 Without `htcms.frontend.data.mode=api` the app refuses to start and says why, since it has no database to read.
 Without the internal key it starts with a warning, and the API then hides login-required content from this website
@@ -620,6 +626,7 @@ htcms.frontend.data.mode=api
 htcms.frontend.data.api-base-url=http://api:8080/api/hashtagcms
 htcms.frontend.domains=www.example.com=my-site
 htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY}
+htcms.admin.url=https://admin.example.com/admin   # staff go there after signing in on the website
 ```
 
 Things to plan for:
@@ -732,7 +739,7 @@ docker compose up -d --build
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Could not find artifact org.hashtagcms:...` | Before the Maven Central release, or a mirror blocks it | `mvn -DskipTests install` in a clone, and `mavenLocal()` in Gradle |
-| The website's `/` answers 404 "No page exists" | The request's host isn't the site's domain | Set `htcms.frontend.domains=<host>=<context>` or `htcms.frontend.site=<context>`, or install with the right `--site-domain` |
+| The website answers 404 "No site matches this domain" | Several sites, and the request's host is none of their domains | Set the site's domain in the admin, `htcms.frontend.domains=<host>=<context>` or `htcms.frontend.site=<context>`, or install with the right `--site-domain` |
 | `Ambiguous handler methods mapped for '/'` | Your app and the website both map `/` | See [Who owns `/`](#a2-things-to-check-in-an-existing-app) |
 | `no such table` for a CMS table | Tables not created | Run `cms:install` with your app's jar, or set `htcms.db.migrate=true` |
 | Admin opens but has no sites or modules | Tables created by `htcms.db.migrate`, CMS data not loaded | Run `cms:install` once |

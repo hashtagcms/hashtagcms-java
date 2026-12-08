@@ -16,7 +16,8 @@ import java.io.IOException;
  * <ol>
  *   <li>an explicit app-relative {@code redirect} parameter wins;</li>
  *   <li>otherwise the originally-requested (saved) URL — Laravel's {@code intended()};</li>
- *   <li>otherwise route by user type: staff &rarr; {@code /admin/dashboard}, visitor &rarr; home.</li>
+ *   <li>otherwise route by user type: staff &rarr; {@code htcms.admin.url} when set, else this app's
+ *       {@code /admin/dashboard} when it has the admin module, else home; visitor &rarr; home.</li>
  * </ol>
  */
 public class LoginSuccessHandler implements AuthenticationSuccessHandler {
@@ -24,14 +25,27 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final RequestCache requestCache = new HttpSessionRequestCache();
     private final String defaultTargetUrl;
     private final String adminPrefix;
+    private final String adminUrl;
+    private final boolean adminInThisApp;
 
     public LoginSuccessHandler(String defaultTargetUrl) {
         this(defaultTargetUrl, "/admin");
     }
 
     public LoginSuccessHandler(String defaultTargetUrl, String adminPrefix) {
+        this(defaultTargetUrl, adminPrefix, null, true);
+    }
+
+    /**
+     * @param adminUrl       {@code htcms.admin.url}: where staff go when it is set (the admin on another server)
+     * @param adminInThisApp whether this app has the admin panel; when it hasn't and no {@code adminUrl} is set, staff
+     *                       go home like visitors
+     */
+    public LoginSuccessHandler(String defaultTargetUrl, String adminPrefix, String adminUrl, boolean adminInThisApp) {
         this.defaultTargetUrl = defaultTargetUrl;
         this.adminPrefix = (adminPrefix == null || adminPrefix.isBlank()) ? "/admin" : adminPrefix;
+        this.adminUrl = adminUrl == null ? "" : adminUrl.trim();
+        this.adminInThisApp = adminInThisApp;
     }
 
     @Override
@@ -65,9 +79,15 @@ public class LoginSuccessHandler implements AuthenticationSuccessHandler {
         // to the default target, keeping the request's lang/platform prefix so they stay in the
         // same language (mirrors htcms_get_path).
         String ctx = request.getContextPath();
-        return isStaff(authentication)
-                ? ctx + adminPrefix + "/dashboard"
-                : ctx + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, defaultTargetUrl);
+        if (isStaff(authentication)) {
+            if (!adminUrl.isEmpty()) {
+                return adminUrl;
+            }
+            if (adminInThisApp) {
+                return ctx + adminPrefix + "/dashboard";
+            }
+        }
+        return ctx + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, defaultTargetUrl);
     }
 
     private boolean isStaff(Authentication authentication) {

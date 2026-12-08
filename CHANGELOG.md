@@ -114,6 +114,14 @@ yet, so these changes will ship in the first Maven Central release.
 - **The admin stays secured when the host app has its own `SecurityFilterChain`.** Before, HashtagCMS's whole
   security setup stepped aside and `/admin/dashboard` opened to anyone. The admin now has its own chain for
   `<prefix>/**`; a host replaces it with a bean named `htcmsAdminSecurityFilterChain`.
+- **Finding the site by domain, as PHP does.** A site's own domain now wins over `htcms.frontend.domains` (it was the
+  other way round), then the same domain ignoring the port and a leading `www.`, then `htcms.frontend.domains` (also
+  ignoring port and `www.`), then `htcms.frontend.site`. When the install has only one site, an unknown host gets that
+  site, with a warning in the log. With several sites and no match, the website answers 404 "No site matches this
+  domain (host)" instead of an empty 404.
+- **`htcms.admin.url`** (env `HTCMS_ADMIN_URL`): on a website without the admin module, staff who sign in go there, and
+  the website's admin links point there. Without it they go to the home page (before: to an `/admin/dashboard` that
+  server doesn't have).
 - With `REDIS_ENABLED=true`, cached rows with a composite id (site, category, page and other language rows) could not
   be read back from Redis. They now round-trip.
 

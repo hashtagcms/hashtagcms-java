@@ -13,14 +13,14 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.frontend.site-name` | string | `Hashtag CMS` | Public site name. |
 | `htcms.frontend.theme-assets-base` | string | `assets/fe` | Base folder of every theme's assets; a theme's folder is `<base>/<themes.directory>`. Themes themselves come from the themes table. |
 | `htcms.frontend.version` | string | *(blank)* | Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=`; blank adds nothing. |
-| `htcms.frontend.site` | string | *(uuid)* | Default site context when the host maps to no site. |
+| `htcms.frontend.site` | string | *(blank)* | Default site context when the host matches no site's domain and isn't in `htcms.frontend.domains` (PHP `CONTEXT`). |
 | `htcms.frontend.platform` | string | `web` | Default platform. |
 | `htcms.frontend.lang` | string | `en` | Default language iso code. |
 | `htcms.frontend.store-id` | string | `1` | Default store id. |
 | `htcms.frontend.media-path` | string | `/storage/media` | Where uploaded files are served from (env `HTCMS_MEDIA_PATH`). With S3, MinIO or GCS: the bucket's public URL plus `/media`. |
 | `htcms.frontend.records-per-page` | long | `20` | Frontend listing page size. |
 | `htcms.frontend.blog-per-page` | long | `10` | Blog listing page size. |
-| `htcms.frontend.domains` | string | *(blank)* | `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), checked before the sites' own domains, e.g. `dev.example.com=htcms,www.example.com=htcms`. In `api` mode every served host must be listed. |
+| `htcms.frontend.domains` | string | *(blank)* | `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), PHP's `hashtagcms.domains`, e.g. `dev.example.com=htcms,shop.example.com=shop`. Port and a leading `www.` don't count. In `database` mode a site's own `domain` is tried first; in `api` mode every served host must be listed. How a request finds its site (as PHP): (1) the site whose `domain` is the request's address; (2) the site whose domain is the host when the scheme, port and a leading `www.` are ignored; (3) the host in `htcms.frontend.domains` (matched the same way); (4) `htcms.frontend.site`; (5) when the install has only one site, that site, with a warning in the log. Otherwise the website answers 404 "No site matches this domain (<host>)". |
 | `htcms.frontend.maintenance-html` | string | `Site is under maintenance` | Body of the 503 page (with `Retry-After: 3600`) while a site is under maintenance. Plain text is wrapped in a minimal page. |
 | `htcms.frontend.more-categories-on-blog-listing` | string | *(blank)* | Categories whose posts the blog home lists too, e.g. `support,news` (PHP `more_categories_on_blog_listing`). |
 | `htcms.frontend.redirect-with-message-design.css-success` / `css-error` / `css-error-close-button` / `error-close-text` | string | Bootstrap alert classes | Classes of the flash message box (PHP `redirect_with_message_design`). |
@@ -64,6 +64,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.prefix` | string | `/admin` | Admin path prefix (PHP `cmsInfo.base_path`). The admin's sign-in is `<prefix>/login`, with `<prefix>/password/forgot` and `<prefix>/logout`. |
 | `htcms.admin.default-page` | string | `dashboard` | Landing controller when none is given. |
 | `htcms.admin.site_label` | string | `HashtagCMS - Admin` | Admin panel title. |
+| `htcms.admin.url` | string | *(blank)* | The admin panel's address when it runs on another server (env `HTCMS_ADMIN_URL`), e.g. `https://admin.example.com/admin`. Staff who sign in on the website go there, and the website's admin links point there. Blank: this app's admin when it has the admin module, else staff go to the home page. |
 | `htcms.admin.app-url` | string | *(blank)* | Absolute app URL; blank = context-relative links. |
 | `htcms.admin.version` | string | *(build id)* | Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets. Also what `cms:version` prints. |
 | `htcms.admin.theme-base` | string | `be` | Admin theme parent folder (the `be` in `be/modern`). |

@@ -27,11 +27,12 @@ Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
 -   `htcms.frontend.site-name`: Public site name.
 -   `htcms.frontend.theme-assets-base`: Base folder of every theme's assets (default `assets/fe`). Which theme a page uses, and so its template and asset folder, comes from the themes table (`directory`), per category.
 -   `htcms.frontend.version`: Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=` to theme assets and filled into `%{version}%`. Blank adds nothing.
--   `htcms.frontend.site`: Default site context (UUID) used when the host maps to no site.
+-   `htcms.frontend.site`: Default site context used when the host matches no site's domain and isn't in `htcms.frontend.domains` (PHP `CONTEXT`).
 -   `htcms.frontend.platform` / `htcms.frontend.lang` / `htcms.frontend.store-id`: Default platform, language, store.
 -   `htcms.frontend.media-path`: Where uploaded files are served from (env `HTCMS_MEDIA_PATH`, default `/storage/media`). With S3, MinIO or GCS set it to the bucket's public URL plus `/media`.
 -   `htcms.frontend.records-per-page` / `htcms.frontend.blog-per-page`: Listing and blog page sizes.
--   `htcms.frontend.domains`: Fixed `host=context` pairs checked before the sites' own domains (env `HTCMS_FRONTEND_DOMAINS`), so one site can answer on several hosts. Required for every host in `api` mode.
+-   `htcms.frontend.domains`: `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), PHP's `hashtagcms.domains`: one install serves many sites, and one site can answer on several hosts. Required for every host in `api` mode.
+-   How a request finds its site (as PHP): (1) the site whose `domain` is the request's address; (2) the site whose domain is the host when the scheme, port and a leading `www.` are ignored; (3) the host in `htcms.frontend.domains` (matched the same way); (4) `htcms.frontend.site`; (5) when the install has only one site, that site, with a warning in the log. Otherwise the website answers 404 "No site matches this domain (<host>)".
 -   `htcms.frontend.maintenance-html`: Body of the 503 page shown while a site's "Under maintenance" flag is on.
 -   Related keys in the same file: `htcms.frontend.data.*` (frontend data source: `database`, the default, or `api`; see [Headless Frontend](15-headless-frontend.md)), `htcms.admin.pagination.*`, `htcms.cache.enabled`, `htcms.datasources.*` ([Query Modules on Another Database](18-multiple-databases.md)).
 
