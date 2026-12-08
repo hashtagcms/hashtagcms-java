@@ -19,13 +19,13 @@ public interface SiteRepository extends JpaRepository<Site, Long> {
     Site findByDomain(String domain);
 
     @Query(value = "select s.* from sites s inner join site_langs sl on sl.site_id=s.id " +
-            "where s.context = :context and sl.lang_id=:langId", nativeQuery = true)
+            "where s.context = :context and sl.lang_id=:langId and s.deleted_at is null", nativeQuery = true)
     Site findByContextAndLang(final String context, final long langId);
 
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
     @Query(value = "select s.* from sites s inner join site_langs sl on sl.site_id=s.id " +
-            "where s.context = :context and sl.lang_id=:langId", nativeQuery = true)
+            "where s.context = :context and sl.lang_id=:langId and s.deleted_at is null", nativeQuery = true)
     Site findByContextAndLangCached(final String context, final long langId);
 
 
@@ -33,11 +33,11 @@ public interface SiteRepository extends JpaRepository<Site, Long> {
 
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
-    @Query(value = "select s.* from sites s where s.context=:context", nativeQuery = true)
+    @Query(value = "select s.* from sites s where s.context=:context and s.deleted_at is null", nativeQuery = true)
     Site findByContextCached(final String context);
 
     Optional<Site> findById(final Long id);
 
-    @Query(value = "select s.* from sites s inner join site_user su on su.site_id = s.id where su.user_id = :userId", nativeQuery = true)
+    @Query(value = "select s.* from sites s inner join site_user su on su.site_id = s.id where su.user_id = :userId and s.deleted_at is null", nativeQuery = true)
     List<Site> findSitesByUserId(@Param("userId") Long userId);
 }

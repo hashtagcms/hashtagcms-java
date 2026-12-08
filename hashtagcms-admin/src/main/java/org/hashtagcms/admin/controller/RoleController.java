@@ -32,6 +32,7 @@ public class RoleController extends BaseController<Role, Long> {
     @Autowired private PermissionRepository permissionRepository;
     @Autowired private RoleRepository roleRepository;
     @Autowired private HashtagCmsValidator validator;
+    @Autowired(required = false) private org.hashtagcms.admin.service.StaffRules staffRules;
 
     public RoleController(RoleWrapper roleWrapper) {
         super(roleWrapper);
@@ -59,7 +60,10 @@ public class RoleController extends BaseController<Role, Long> {
         try {
             Long id = toLong(request.get("id"));
             boolean edit = "edit".equals(request.get("actionPerformed")) && id != null && id > 0;
-            Role role = edit ? roleRepository.findById(id).orElseGet(Role::new) : new Role();
+            Role existing = edit ? roleRepository.findById(id).orElse(null) : null;
+            String denied = roleSaveDenied(existing, (String) request.get("name"));
+            if (denied != null) return renderSaveInfo(request, model, denied);
+            Role role = existing != null ? existing : new Role();
             role.setName((String) request.get("name"));
             role.setLabel((String) request.get("label"));
             role.setDescription((String) request.get("description"));
@@ -72,6 +76,18 @@ public class RoleController extends BaseController<Role, Long> {
         } catch (Exception e) {
             return formWithErrors(request, model, e.getMessage());
         }
+    }
+
+    /** Why the signed-in user may not save this role, or null when allowed: see {@link StaffRules}. */
+    String roleSaveDenied(Role existing, String newName) {
+        return staffRules == null ? null : staffRules.roleSaveDenied(existing, newName);
+    }
+
+    /** {@link StaffRules}: the super admin roles are never deleted; anyone but a super admin deletes only roles below them. */
+    @Override
+    protected String deleteDenied(Long id) {
+        if (staffRules == null || id == null) return null;
+        return roleRepository.findById(id).map(staffRules::roleDeleteDenied).orElse(null);
     }
 
     private static Long toLong(Object v) {

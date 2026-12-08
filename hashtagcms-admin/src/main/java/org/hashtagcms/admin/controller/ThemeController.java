@@ -50,7 +50,7 @@ public class ThemeController extends BaseController<Theme, Long> {
 
     /** PHP {@code ThemeController::store} rules. */
     static final Map<String, String> RULES = Map.of(
-            "site_id", "required|numeric",
+            "site_id", "required|integer",
             "name", "required|max:60",
             "alias", "required|max:60",
             "directory", "required|max:60",
@@ -76,7 +76,12 @@ public class ThemeController extends BaseController<Theme, Long> {
         var validation = validator.validate(request, RULES);
         if (validation.fails()) return validationError(validation, request, model);
 
-        Long siteId = Long.valueOf(request.get("site_id").toString().trim());
+        Long siteId;
+        try {
+            siteId = Long.valueOf(request.get("site_id").toString().trim());
+        } catch (NumberFormatException e) {
+            return formWithErrors(request, model, "The site id field must be an integer.");
+        }
         Long ownId = isEdit(request) ? parseId(request) : null;
         String alias = request.get("alias").toString().toUpperCase(Locale.ROOT);
         if (aliasTaken(siteId, alias, ownId)) {

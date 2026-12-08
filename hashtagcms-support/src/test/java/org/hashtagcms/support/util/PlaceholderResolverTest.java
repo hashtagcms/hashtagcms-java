@@ -73,4 +73,31 @@ class PlaceholderResolverTest {
         assertNull(r.resolve(null));
         assertEquals("", r.resolve(""));
     }
+
+    @Test
+    void neverResolvesSecretsOrConnectionSettings() {
+        PlaceholderResolver r = resolverWith(
+                "spring.datasource.password", "db-secret",
+                "spring.datasource.url", "jdbc:mysql://u:p@db/x",
+                "htcms.api.internal-key", "k",
+                "SPRING_DATASOURCE_PASSWORD", "db-secret",
+                "payment.api-key", "k2",
+                "services.catalog.url", "https://catalog");
+        assertEquals("{{env.spring.datasource.password}}", r.resolve("{{env.spring.datasource.password}}"));
+        assertEquals("{{env.spring.datasource.url}}", r.resolve("{{env.spring.datasource.url}}"));
+        assertEquals("{{env.htcms.api.internal-key}}", r.resolve("{{env.htcms.api.internal-key}}"));
+        assertEquals("{{env.SPRING_DATASOURCE_PASSWORD}}", r.resolve("{{env.SPRING_DATASOURCE_PASSWORD}}"));
+        assertEquals("fb", r.resolve("{{env.payment.api-key|fb}}"));
+        assertEquals("https://catalog", r.resolve("{{env.services.catalog.url}}"));
+    }
+
+    @Test
+    void allowedPrefixesLimitWhichKeysResolve() {
+        PlaceholderResolver r = resolverWith(
+                PlaceholderResolver.ALLOWED_PREFIXES_PROPERTY, "services.",
+                "services.catalog.url", "https://catalog",
+                "server.port", "8080");
+        assertEquals("https://catalog", r.resolve("{{env.services.catalog.url}}"));
+        assertEquals("{{env.server.port}}", r.resolve("{{env.server.port}}"));
+    }
 }

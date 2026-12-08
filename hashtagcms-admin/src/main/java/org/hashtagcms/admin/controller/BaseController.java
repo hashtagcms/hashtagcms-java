@@ -402,7 +402,17 @@ public abstract class BaseController<T, ID> {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
                     .body(Map.of("id", String.valueOf(targetId), "success", false, "message", "This module does not delete records."));
         }
+        String denied = deleteDenied(targetId);
+        if (denied != null) {
+            return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                    .body(Map.of("id", String.valueOf(targetId), "success", false, "message", denied));
+        }
         return deleteOperations.delete(listingInfo, targetId, userOperations.getUserId());
+    }
+
+    /** Why this record may not be deleted by the signed-in user, or null when it may (a module's own rule). */
+    protected String deleteDenied(ID id) {
+        return null;
     }
 
     /**

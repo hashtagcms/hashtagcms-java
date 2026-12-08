@@ -17,8 +17,9 @@ import java.util.Comparator;
 @Component
 public class CmsInfoCommands {
 
+    /** The admin assets' cache-busting version (BE_RESOURCE_VERSION), not the product version. */
     @Value("${htcms.admin.version:dev}")
-    private String version;
+    private String assetVersion;
 
     private final ObjectProvider<CommandRegistry> registryProvider;
 
@@ -46,7 +47,8 @@ public class CmsInfoCommands {
 
     @Command(name = "cms:version", group = "HashtagCMS", description = "[#CMS]: Display the version of Hashtag CMS")
     public String version() {
-        return "Hashtag CMS (Java) — version " + version;
+        String version = org.hashtagcms.app.install.UpgradeSupport.currentVersion();
+        return "Hashtag CMS (Java) — version " + (version == null ? "dev" : version) + " (admin assets " + assetVersion + ")";
     }
 
     @Command(name = "cms:showInstructions", group = "HashtagCMS", description = "[#CMS]: Show installation instructions to the user")
@@ -57,7 +59,7 @@ public class CmsInfoCommands {
                 1. Configure the database in application.properties (and the
                    config/hashtagcms*.properties files). Redis is optional: REDIS_ENABLED=true.
                 2. Ensure the schema/seed data is present (Flyway or an imported dump).
-                3. Start the web app:      java -jar hashtagcms-app.jar
+                3. Start the web app:      ./cms run   (or java -jar hashtagcms-app-<version>.jar)
                 4. Admin panel:            <context-path><admin-prefix>, default /hashtag-cms/admin
                 5. CLI (this tool):        ./htcms cms:help   (lists all cms:* commands)
 

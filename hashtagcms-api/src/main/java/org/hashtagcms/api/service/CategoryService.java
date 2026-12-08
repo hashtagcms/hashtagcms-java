@@ -119,8 +119,9 @@ public class CategoryService {
 
     /**
      * PHP {@code RouteResolver::validateDynamicPattern}: more URL segments than the pattern has parameters is a 404
-     * (a pattern with only optional parameters takes any number), and the segments after the
-     * category go to the pattern's parameter. The category alone ("/blog") sets no parameter.
+     * (a pattern with only optional parameters takes any number), and each segment after the
+     * category goes to its own parameter. The category alone ("/blog") sets no parameter and is the category's
+     * own page (the blog listing), so fewer segments than required parameters is not a 404, as in PHP.
      */
     static void applyDynamicPattern(String pattern, String categoryUrl, Map<String, Object> queryParameters) {
         int total = count(pattern, "}");
@@ -136,8 +137,18 @@ public class CategoryService {
         if (subPage.isEmpty() || queryParameters == null) {
             return;
         }
-        String key = pattern.replace("{", "").replace("}", "").replace("?", "");
-        queryParameters.put(key, subPage);
+        // Each segment goes to its own parameter ({year}/{slug?} with 2026/my-post: year=2026, slug=my-post). Only
+        // when there are more segments than parameters (a pattern of optional parameters takes any number) is the
+        // rest kept together under the whole pattern's name, as before.
+        String[] names = pattern.split("/");
+        String[] segments = subPage.split("/");
+        if (segments.length <= names.length) {
+            for (int i = 0; i < segments.length; i++) {
+                queryParameters.put(names[i].replace("{", "").replace("}", "").replace("?", ""), segments[i]);
+            }
+        } else {
+            queryParameters.put(pattern.replace("{", "").replace("}", "").replace("?", ""), subPage);
+        }
         queryParameters.put(Constants.SUBPAGE, subPage);
     }
 

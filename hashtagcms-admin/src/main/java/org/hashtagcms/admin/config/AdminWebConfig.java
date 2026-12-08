@@ -35,10 +35,15 @@ public class AdminWebConfig implements WebMvcConfigurer {
     /** Granted sites for the interceptor's site check (PHP BeMiddleware); optional so slim test contexts still start. */
     private final org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.SiteRepository> siteRepository;
 
+    /** Clears the frontend caches after an admin change (optional so slim test contexts still start). */
+    private final org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.cache.SiteConfigCacheEvictor> cacheEvictor;
+
     public AdminWebConfig(PermissionService permissionService,
-                          org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.SiteRepository> siteRepository) {
+                          org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.SiteRepository> siteRepository,
+                          org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.cache.SiteConfigCacheEvictor> cacheEvictor) {
         this.permissionService = permissionService;
         this.siteRepository = siteRepository;
+        this.cacheEvictor = cacheEvictor;
     }
 
     @Override
@@ -69,6 +74,8 @@ public class AdminWebConfig implements WebMvcConfigurer {
                                 .map(org.hashtagcms.core.model.Site::getId)
                                 .filter(java.util.Objects::nonNull)
                                 .toList()))
+                .addPathPatterns(adminPrefix + "/**");
+        registry.addInterceptor(new AdminCacheEvictionInterceptor(cacheEvictor))
                 .addPathPatterns(adminPrefix + "/**");
     }
 

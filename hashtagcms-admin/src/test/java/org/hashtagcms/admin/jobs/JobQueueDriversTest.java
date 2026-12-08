@@ -110,9 +110,24 @@ class JobQueueDriversTest {
             up = false;
         }
         Assumptions.assumeTrue(up, "no Redis on 127.0.0.1:6379");
+        // Something listens on 6379, but it may not be a Redis this test can use (another service, auth, protected
+        // mode): a real PING decides, and anything but PONG skips the test instead of failing the build.
         redisFactory = new LettuceConnectionFactory(new RedisStandaloneConfiguration("127.0.0.1", 6379));
         redisFactory.afterPropertiesSet();
-        redisFactory.start();
+        String pong;
+        try {
+            redisFactory.start();
+            try (var connection = redisFactory.getConnection()) {
+                pong = connection.ping();
+            }
+        } catch (Exception e) {
+            pong = null;
+        }
+        if (!"PONG".equalsIgnoreCase(pong)) {
+            redisFactory.destroy();
+            redisFactory = null;
+        }
+        Assumptions.assumeTrue("PONG".equalsIgnoreCase(pong), "Redis on 127.0.0.1:6379 does not answer PING");
         return new StringRedisTemplate(redisFactory);
     }
 

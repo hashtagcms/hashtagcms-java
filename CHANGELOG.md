@@ -95,6 +95,13 @@ yet, so these changes will ship in the first Maven Central release.
   from downloading. A read-only grant still allows it (`htcms.admin.permissions.read-only-actions`, default
   `read,download`).
 
+### Audit v7 (2026-12-08)
+
+- **Who manages whom**: one rule for people and roles, in the new `StaffRules` (same as PHP): you can only manage people and roles ranked below you (super admin, then admin, then staff, then visitors). An admin can no longer give an admin role, edit or delete an admin or super admin, delete or edit an admin role, or change their own roles, sites, user type or module permissions; nobody can delete their own account; the super admin roles cannot be deleted or renamed. Modules can refuse a delete through `BaseController.deleteDenied(id)`. See docs/17 "Who can manage whom".
+- **Security**: Page Manager "remove modules" no longer builds SQL from request keys (column allowlist, numbers only, site checked); Page Manager and Gallery check site access; `{{env.*}}` placeholders never print secret-looking variables (`htcms.placeholders.allowed-prefixes`); service modules cannot call cloud metadata or link-local addresses, redirects included (`htcms.security.service-urls.*`); form errors are escaped.
+- **Comments API**: a non-numeric `page_id` or `parent_id` answers 400 with the field error, as PHP does (was 422).
+- **Fixes**: soft-deleted sites, hooks, currencies, modules, categories and languages no longer show up in lookups and the site cloner; admin saves clear the site caches; HTTP pool 50 total, 20 per route; cache keys no longer collide; countries list works on SQLite; `UniqueRule` binds typed values and takes Laravel's extra where pairs; bad ids answer 400 instead of 500; Site Settings "Remove selected" runs in one transaction; a `{year}/{slug}` pattern keeps each value in its own parameter; `cms:install` without `--admin-email` creates no admin and says to finish in the browser; `cms:version` shows the real version; the release attaches a `.sha256` for the jar; Redis tests skip when no Redis answers.
+
 ### QA pass (2026-12-07)
 - **SQLite**: new categories, pages, blogs, static modules and module props could not be edited, because their `*_langs` dates were saved as `java.util.Date` text. Dates are saved as timestamps.
 - **Languages**: deleting a language removes its rows from every `*_langs` table and `lang_site` (hard delete, in one transaction). A site's default language cannot be deleted.

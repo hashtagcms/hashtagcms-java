@@ -51,6 +51,10 @@ public class ModuleLoaderHelper {
     @Autowired
     private org.hashtagcms.support.util.PlaceholderResolver placeholderResolver;
 
+    /** Refuses service URLs that point at cloud metadata, link-local or (if configured) private addresses. */
+    @Autowired(required = false)
+    private org.hashtagcms.support.httpclient.ServiceUrlGuard serviceUrlGuard;
+
     /**
      * Extracts and resolves arguments for a module based on its data key map.
      * The data key map should be a comma-separated list of keys that will be used
@@ -156,6 +160,10 @@ public class ModuleLoaderHelper {
             for (String key : keys) {
                 modifiedUrl = substituteUrlParam(modifiedUrl, key, resolveArgumentValue(key, context));
             }
+        }
+
+        if (serviceUrlGuard != null) {
+            serviceUrlGuard.check(modifiedUrl);
         }
 
         final List<Header> headerList = resolveHeaders(loadedModule, context);

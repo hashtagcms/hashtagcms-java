@@ -77,8 +77,14 @@ public class CmsmoduleController extends BaseController<CMSModules, Long> {
                     Object idObj = m.get("id");
                     Object posObj = m.get("position");
                     if (idObj != null && posObj != null) {
-                        Long id = Long.valueOf(idObj.toString());
-                        Integer pos = Integer.valueOf(posObj.toString());
+                        long id;
+                        int pos;
+                        try {
+                            id = Long.parseLong(idObj.toString().trim());
+                            pos = Integer.parseInt(posObj.toString().trim());
+                        } catch (NumberFormatException e) {
+                            continue; // not a row this list can hold: skipped, as PHP's (int) cast would not fail
+                        }
                         count += jdbcTemplate.update("UPDATE cms_modules SET position = ? WHERE id = ?", pos, id);
                     }
                 }

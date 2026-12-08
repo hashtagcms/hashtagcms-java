@@ -121,7 +121,7 @@ public class BlogLatestService {
             + "AND cm.deleted_at IS NULL) AS comments_count "
             + "FROM pages p "
             + "JOIN page_langs pl ON pl.page_id = p.id "
-            + "JOIN categories c ON c.id = p.category_id "
+            + "JOIN categories c ON c.id = p.category_id AND c.deleted_at IS NULL "
             + "LEFT JOIN users u ON u.id = p.insert_by "
             + "WHERE p.site_id = ? AND pl.lang_id = ? AND p.publish_status = 1 AND p.deleted_at IS NULL "
             + "AND (p.publish_at IS NULL OR p.publish_at <= CURRENT_TIMESTAMP) "
@@ -133,7 +133,7 @@ public class BlogLatestService {
             throw new BlogLatestException(400, "Site context is missing");
         }
         List<Map<String, Object>> siteRows = jdbcTemplate.queryForList(
-                "SELECT id, lang_id FROM sites WHERE context = ? LIMIT 1", context);
+                "SELECT id, lang_id FROM sites WHERE context = ? AND deleted_at IS NULL LIMIT 1", context);
         if (siteRows.isEmpty()) {
             throw new BlogLatestException(404, "Site not found");
         }
@@ -141,7 +141,7 @@ public class BlogLatestService {
         long langId = ((Number) siteRows.get(0).get("lang_id")).longValue();
         if (lang != null && !lang.isBlank()) {
             List<Long> langRows = jdbcTemplate.query(
-                    "SELECT id FROM langs WHERE iso_code = ? LIMIT 1", (rs, n) -> rs.getLong(1), lang);
+                    "SELECT id FROM langs WHERE iso_code = ? AND deleted_at IS NULL LIMIT 1", (rs, n) -> rs.getLong(1), lang);
             if (!langRows.isEmpty()) langId = langRows.get(0);
         }
         return new long[]{siteId, langId};

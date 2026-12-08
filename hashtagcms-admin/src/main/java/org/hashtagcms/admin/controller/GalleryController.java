@@ -35,6 +35,16 @@ public class GalleryController extends BaseController<Gallery, Long> {
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     @Autowired(required = false) private org.hashtagcms.core.cache.SiteConfigCacheEvictor siteConfigCacheEvictor;
+    @Autowired(required = false) private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
+
+    private Long activeSiteId() {
+        return viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L;
+    }
+
+    /** A site id from the request when this user manages it, else null (PHP {@code siteAccessDenied}). */
+    private boolean managesSite(Object siteId) {
+        return siteAccessGuard == null || (siteId != null && siteAccessGuard.canAccessSite(siteId));
+    }
 
     @Override
     protected void configure() {
@@ -80,6 +90,10 @@ public class GalleryController extends BaseController<Gallery, Long> {
             galleries = galleryRepository.findByMediaTypeAndGroupNameAndDeletedAtIsNullOrderByPositionAsc(selectedType, selectedGroup);
         }
 
+        // PHP Gallery has a site scope: only the admin's current site's media.
+        Long site = activeSiteId();
+        galleries = galleries.stream().filter(g -> site == null || site.equals(g.getSiteId())).toList();
+
         Map<String, Object> viewData = new java.util.HashMap<>();
         viewData.put("backURL", basePath2);
         viewData.put("typeGroups", types);
@@ -116,10 +130,11 @@ public class GalleryController extends BaseController<Gallery, Long> {
                 Object posObj = m.get("position");
                 long id = Long.parseLong(idObj.toString());
                 int pos = posObj != null ? Integer.parseInt(posObj.toString()) : 0;
-                count += jdbcTemplate.update("UPDATE galleries SET position = ? WHERE id = ?", pos, id);
+                // Only rows of the admin's current site; ids of another site are ignored.
+                count += jdbcTemplate.update("UPDATE galleries SET position = ? WHERE id = ? AND site_id = ?", pos, id, activeSiteId());
             }
             if (siteConfigCacheEvictor != null) {
-                siteConfigCacheEvictor.clearConfigCache(viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null);
+                siteConfigCacheEvictor.clearConfigCache(activeSiteId());
             }
         } catch (Exception e) {
             return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", false, "error", true,
@@ -136,7 +151,8 @@ public class GalleryController extends BaseController<Gallery, Long> {
     @org.springframework.web.bind.annotation.ResponseBody
     public java.util.List<Map<String, Object>> getGalleryGroup(@RequestParam(value = "q", required = false) String q,
                                                                @RequestParam(value = "site_id", required = false) Long siteId) {
-        Long site = (siteId != null) ? siteId : (viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L);
+        Long site = (siteId != null) ? siteId : activeSiteId();
+        if (!managesSite(site)) return java.util.List.of();
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
                 "SELECT DISTINCT group_name FROM galleries WHERE site_id = ? " +
@@ -152,7 +168,8 @@ public class GalleryController extends BaseController<Gallery, Long> {
     @org.springframework.web.bind.annotation.ResponseBody
     public java.util.List<Map<String, Object>> getGalleryType(@RequestParam(value = "q", required = false) String q,
                                                               @RequestParam(value = "site_id", required = false) Long siteId) {
-        Long site = (siteId != null) ? siteId : (viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L);
+        Long site = (siteId != null) ? siteId : activeSiteId();
+        if (!managesSite(site)) return java.util.List.of();
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
                 "SELECT DISTINCT media_type FROM galleries WHERE site_id = ? " +
@@ -168,7 +185,8 @@ public class GalleryController extends BaseController<Gallery, Long> {
     @org.springframework.web.bind.annotation.ResponseBody
     public java.util.List<Map<String, Object>> getAllImages() {
         return jdbcTemplate.queryForList(
-                "SELECT * FROM galleries WHERE media_type = 'image' AND deleted_at IS NULL ORDER BY id DESC");
+                "SELECT * FROM galleries WHERE media_type = 'image' AND deleted_at IS NULL AND site_id = ? ORDER BY id DESC",
+                activeSiteId());
     }
 
     /**
@@ -182,8 +200,8 @@ public class GalleryController extends BaseController<Gallery, Long> {
                 "SELECT g.* FROM galleries g " +
                 "JOIN gallery_tag gt ON gt.gallery_id = g.id " +
                 "JOIN tags t ON t.id = gt.tag_id " +
-                "WHERE g.deleted_at IS NULL AND t.name LIKE ? GROUP BY g.id ORDER BY g.id DESC",
-                "%" + (tag == null ? "" : tag) + "%");
+                "WHERE g.deleted_at IS NULL AND g.site_id = ? AND t.name LIKE ? GROUP BY g.id ORDER BY g.id DESC",
+                activeSiteId(), "%" + (tag == null ? "" : tag) + "%");
     }
 
     /**
@@ -343,7 +361,10 @@ public class GalleryController extends BaseController<Gallery, Long> {
             } catch (NumberFormatException ignored) {}
         }
         if (siteId == null) {
-            siteId = (viewRenderer != null) ? viewRenderer.getActiveAdminSiteId() : 1L;
+            siteId = activeSiteId();
+        }
+        if (!managesSite(siteId)) {
+            return renderSaveInfo(request, model, "You do not have access to this site.");
         }
 
         String mediaType = request.get("media_type") != null ? request.get("media_type").toString().trim().toLowerCase() : "image";
@@ -362,6 +383,9 @@ public class GalleryController extends BaseController<Gallery, Long> {
             Gallery gallery = galleryRepository.findById(id).orElse(null);
             if (gallery == null) {
                 return renderSaveInfo(request, model, "Gallery item not found with ID: " + id);
+            }
+            if (!managesSite(gallery.getSiteId())) {
+                return renderSaveInfo(request, model, "You do not have access to this site.");
             }
             if (!files.isEmpty()) {
                 String path = upload("gallery", files.get(0));

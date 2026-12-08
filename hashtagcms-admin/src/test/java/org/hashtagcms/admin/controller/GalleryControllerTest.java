@@ -181,14 +181,15 @@ class GalleryControllerTest {
         org.hashtagcms.core.cache.SiteConfigCacheEvictor evictor = mock(org.hashtagcms.core.cache.SiteConfigCacheEvictor.class);
         ReflectionTestUtils.setField(galleryController, "siteConfigCacheEvictor", evictor);
         when(viewRenderer.getActiveAdminSiteId()).thenReturn(3L);
-        when(jdbcTemplate.update(eq("UPDATE galleries SET position = ? WHERE id = ?"), anyInt(), anyLong())).thenReturn(1);
+        // only rows of the admin's current site (audit v7)
+        when(jdbcTemplate.update(eq("UPDATE galleries SET position = ? WHERE id = ? AND site_id = ?"), anyInt(), anyLong(), eq(3L))).thenReturn(1);
 
         ResponseEntity<?> r = galleryController.updateIndex(List.of(
                 Map.of("id", 5, "position", 1),
                 Map.of("where", Map.of("id", 6), "position", 2)));
 
-        verify(jdbcTemplate).update("UPDATE galleries SET position = ? WHERE id = ?", 1, 5L);
-        verify(jdbcTemplate).update("UPDATE galleries SET position = ? WHERE id = ?", 2, 6L);
+        verify(jdbcTemplate).update("UPDATE galleries SET position = ? WHERE id = ? AND site_id = ?", 1, 5L, 3L);
+        verify(jdbcTemplate).update("UPDATE galleries SET position = ? WHERE id = ? AND site_id = ?", 2, 6L, 3L);
         verify(evictor).clearConfigCache(3L);
         assertThat((Map<Object, Object>) r.getBody()).containsEntry("isSaved", true).containsEntry("indexUpdated", 2);
     }

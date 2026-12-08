@@ -87,6 +87,18 @@ class ApiCommentControllerTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aNonNumericPageOrParentIs400LikePhp() {
+        Map<String, Object> body = comment("htcms");
+        body.put("page_id", "abc");
+        body.put("parent_id", "x1");
+        ResponseEntity<?> r = controller.save(body, new MockHttpServletRequest());
+        assertThat(r.getStatusCode().value()).isEqualTo(400);
+        assertThat(((Map<String, Object>) body(r).get("message")).keySet()).contains("page_id", "parent_id");
+        verify(commentRepository, never()).save(any());
+    }
+
+    @Test
     void onlyATrustedCallerMayNameTheUser() {
         Map<String, Object> body = comment("htcms");
         body.put("user_id", 12);

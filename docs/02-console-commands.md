@@ -67,7 +67,8 @@ Install HashtagCMS: create the schema and seed data.
 - Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
   (foreign-key checks are disabled during the load)
 - With `--admin-email`, finishes the install as the browser installer would (PHP: the same): names the
-  site and sets its domain and a new context, once, then creates the Staff admin
+  site and sets its domain and a new context, once, then creates the Staff admin. Without it no admin is
+  created and `/install` stays open, so you finish the setup in the browser (PHP: the same)
 - Publishes `HashtagCmsInstalledEvent` (source `console`) once the seed has loaded cleanly, so
   add-ons can add their admin modules and permissions (see [cms:packages-register](#cmspackages-register)).
   A listener that throws makes the command report the failure instead of "Install complete."

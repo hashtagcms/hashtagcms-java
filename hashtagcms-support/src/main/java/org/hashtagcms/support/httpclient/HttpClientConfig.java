@@ -18,7 +18,9 @@ import java.util.List;
 public class HttpClientConfig {
 
     @Bean(Constants.HTTP_CLIENT_BEAN)
-    public CloseableHttpClient httpClient(final HttpClientVariables httpClientVariables) {
+    public CloseableHttpClient httpClient(final HttpClientVariables httpClientVariables,
+                                          final org.springframework.beans.factory.ObjectProvider<ServiceUrlGuard> guardProvider) {
+        final ServiceUrlGuard guard = guardProvider.getIfAvailable();
         final RequestConfig requestConfig = RequestConfig.custom()
                 .setConnectTimeout(httpClientVariables.getConnectTimeout())
                 .setConnectionRequestTimeout(httpClientVariables.getRequestTimeOut())
@@ -35,7 +37,30 @@ public class HttpClientConfig {
                 .setMaxConnPerRoute(httpClientVariables.getMaxConnPerRoute())
                 .setDefaultRequestConfig(requestConfig)
                 .setDefaultHeaders(defaultHeaders)
+                .setRedirectStrategy(new GuardedRedirectStrategy(guard))
                 .build();
     }
 
+
+    /** Follows redirects as usual, but checks each target with {@link ServiceUrlGuard} first. */
+    static final class GuardedRedirectStrategy extends org.apache.http.impl.client.DefaultRedirectStrategy {
+        private final ServiceUrlGuard guard;
+
+        GuardedRedirectStrategy(ServiceUrlGuard guard) {
+            this.guard = guard;
+        }
+
+        @Override
+        public java.net.URI getLocationURI(org.apache.http.HttpRequest request, org.apache.http.HttpResponse response,
+                                           org.apache.http.protocol.HttpContext context) throws org.apache.http.ProtocolException {
+            java.net.URI uri = super.getLocationURI(request, response, context);
+            if (guard != null) {
+                String reason = guard.refusal(uri.toString());
+                if (reason != null) {
+                    throw new org.apache.http.ProtocolException("Redirect refused: " + reason);
+                }
+            }
+            return uri;
+        }
+    }
 }

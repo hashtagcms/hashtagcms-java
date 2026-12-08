@@ -2,6 +2,9 @@ package org.hashtagcms.admin.controller;
 
 import org.hashtagcms.admin.baseoperations.UserOperations;
 import org.hashtagcms.admin.cmsmodel.UserWrapper;
+import org.hashtagcms.admin.service.StaffRules;
+import org.hashtagcms.core.model.Role;
+import org.hashtagcms.core.repo.jparepos.RoleRepository;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,44 +17,32 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-/** Only a super admin may grant admin roles or change admin accounts and their own roles. */
+/** The Author module asks StaffRules before saving, deleting or changing module grants (rules: StaffRulesTest). */
 class AuthorControllerRoleTest {
 
     private final UserOperations userOps = mock(UserOperations.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final RoleRepository roleRepository = mock(RoleRepository.class);
     private AuthorController controller;
+
+    private final StaffRules rules = mock(StaffRules.class);
 
     @BeforeEach
     void setUp() {
         controller = new AuthorController(mock(UserWrapper.class));
         ReflectionTestUtils.setField(controller, "userOps", userOps);
         ReflectionTestUtils.setField(controller, "userRepository", userRepository);
-        when(userOps.getUserId()).thenReturn(10L);
-        when(userRepository.findRoleIdsByUserId(anyLong())).thenReturn(List.of(3L));
+        ReflectionTestUtils.setField(controller, "roleRepository", roleRepository);
+        ReflectionTestUtils.setField(controller, "staffRules", rules);
     }
 
     @Test
-    void nonSuperAdminCannotGrantAdminRoles() {
-        assertThat(controller.roleChangeDenied(20L, List.of(1L), null)).contains("grant admin roles");
-        assertThat(controller.roleChangeDenied(null, List.of(2L), null)).contains("grant admin roles");
-        assertThat(controller.roleChangeDenied(20L, List.of(3L), null)).isNull();
-    }
-
-    @Test
-    void nonSuperAdminCannotChangeOwnRolesOrAnAdminAccount() {
-        assertThat(controller.roleChangeDenied(10L, List.of(3L), null)).contains("your own");
-        when(userRepository.findRoleIdsByUserId(30L)).thenReturn(List.of(1L));
-        assertThat(controller.roleChangeDenied(30L, null, null)).contains("admin account");
-    }
-
-    @Test
-    void superAdminMayDoAll() {
-        when(userOps.isSuperAdmin()).thenReturn(true);
-        assertThat(controller.roleChangeDenied(10L, List.of(1L, 2L), List.of(1L))).isNull();
-    }
-
-    @Test
-    void nonSuperAdminCannotGrantModulePermissionsToSelf() {
+    void savesDeletesAndGrantsGoThroughStaffRules() {
+        when(rules.userSaveDenied(20L, List.of(2L), null, "Staff")).thenReturn("Only a super admin can give admin roles.");
+        assertThat(controller.roleChangeDenied(20L, List.of(2L), null, "Staff")).isEqualTo("Only a super admin can give admin roles.");
+        when(rules.userDeleteDenied(10L)).thenReturn("You cannot delete your own account.");
+        assertThat(controller.deleteDenied(10L)).isEqualTo("You cannot delete your own account.");
+        when(rules.modulePermissionsDenied(10L)).thenReturn("You cannot change your own permissions.");
         var response = controller.saveModulePermissions(Map.of("userId", 10, "cmsModuleData", List.of()));
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }

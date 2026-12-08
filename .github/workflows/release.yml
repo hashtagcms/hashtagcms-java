@@ -106,6 +106,14 @@ jobs:
           fi
           mvn -B clean deploy -Prelease
 
+      - name: Checksum the app jar
+        if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
+        # cms:upgrade refuses a release without <jar>.sha256 next to the jar.
+        run: |
+          cd hashtagcms-app/target
+          for f in hashtagcms-app-*[0-9].jar; do sha256sum "$f" > "$f.sha256"; done
+          ls -l hashtagcms-app-*.jar*
+
       - name: Create GitHub Release
         if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
         uses: softprops/action-gh-release@v2
@@ -116,3 +124,4 @@ jobs:
           prerelease: false
           files: |
             hashtagcms-app/target/hashtagcms-app-*[0-9].jar
+            hashtagcms-app/target/hashtagcms-app-*[0-9].jar.sha256

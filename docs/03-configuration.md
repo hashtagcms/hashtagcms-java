@@ -157,6 +157,15 @@ module-param substitution and is applied separately.)
 - a module's `data_handler` when it is used as a **service URL** (the URL, url-service,
   query-service loaders, and the api-url handed to the frontend for later loading).
 
+**Secrets are never resolved.** These values end up in public responses, so a key that
+names a secret or a connection setting is refused and treated as unset (its fallback is
+used, or the token stays as it is): any key with a part such as `password`, `secret`,
+`token`, `key`, `credential`, `private`, `user` or `username`, and everything under
+`spring.datasource`, `htcms.datasources`, `spring.mail`, `spring.data.redis`,
+`htcms.security`, `htcms.api.internal*` and similar. To narrow it further, set
+`htcms.placeholders.allowed-prefixes` (comma separated, for example `services.,cdn.`):
+then only keys under those prefixes resolve.
+
 Resolution is powered by `PlaceholderResolver` (in `core`); it is a plain
 `@Component`, so custom controllers/loaders can inject it to resolve their own values.
 It is **not** applied to a module's `data_handler` when that field holds a SQL query

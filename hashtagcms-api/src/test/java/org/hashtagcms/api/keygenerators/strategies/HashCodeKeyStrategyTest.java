@@ -16,6 +16,7 @@ class HashCodeKeyStrategyTest {
 
     interface ZoneRepoStub { java.util.List<?> findAllBySiteIdCached(long siteId); java.util.List<?> findAll(); }
     interface PlatformRepoStub { java.util.List<?> findAllBySiteIdCached(long siteId); java.util.List<?> findAll(); }
+    interface SiteRepoStub { Object findByContextCached(String context); Object findByContextAndLangCached(String context, long langId); }
 
     private final DefaultHashCodeKeyStrategy strategy = new DefaultHashCodeKeyStrategy();
 
@@ -49,5 +50,17 @@ class HashCodeKeyStrategyTest {
         String s1 = key(ZoneRepoStub.class, "findAllBySiteIdCached", new Class[]{long.class}, 1L);
         String s2 = key(ZoneRepoStub.class, "findAllBySiteIdCached", new Class[]{long.class}, 2L);
         assertThat(s1).isNotEqualTo(s2);
+    }
+
+    @Test
+    void argumentsWithTheSameHashCodeDoNotCollide() throws Exception {
+        // "Aa" and "BB" have the same String.hashCode(): a hashed key served one site's row for the other.
+        String a = key(SiteRepoStub.class, "findByContextCached", new Class[]{String.class}, "Aa");
+        String b = key(SiteRepoStub.class, "findByContextCached", new Class[]{String.class}, "BB");
+        assertThat(a).isNotEqualTo(b);
+        // nor can two argument lists run together into the same text
+        String c = key(SiteRepoStub.class, "findByContextAndLangCached", new Class[]{String.class, long.class}, "a|1", 2L);
+        String d = key(SiteRepoStub.class, "findByContextAndLangCached", new Class[]{String.class, long.class}, "a", 12L);
+        assertThat(c).isNotEqualTo(d);
     }
 }

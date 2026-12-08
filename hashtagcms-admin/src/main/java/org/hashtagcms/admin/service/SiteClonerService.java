@@ -153,21 +153,21 @@ public class SiteClonerService {
     public boolean attachAllItems(String item, Long targetSiteId) {
         return switch (item.toLowerCase()) {
             case "platform", "platforms" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM platforms", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM platforms WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO platform_site (platform_id, site_id) VALUES (?, ?)"), id, targetSiteId);
                 }
                 yield true;
             }
             case "hook", "hooks" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM hooks", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM hooks WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO hook_site (hook_id, site_id) VALUES (?, ?)"), id, targetSiteId);
                 }
                 yield true;
             }
             case "language", "languages", "lang", "langs" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM langs", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM langs WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO lang_site (lang_id, site_id, position, created_at, updated_at) VALUES (?, ?, 1, NOW(), NOW())"), id, targetSiteId);
                 }
@@ -175,21 +175,21 @@ public class SiteClonerService {
                 yield true;
             }
             case "zone", "zones" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM zones", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM zones WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO site_zone (zone_id, site_id, created_at, updated_at) VALUES (?, ?, NOW(), NOW())"), id, targetSiteId);
                 }
                 yield true;
             }
             case "country", "countries" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM countries", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM countries WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO country_site (country_id, site_id) VALUES (?, ?)"), id, targetSiteId);
                 }
                 yield true;
             }
             case "currency", "currencies" -> {
-                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM currencies", Long.class);
+                List<Long> ids = jdbcTemplate.queryForList("SELECT id FROM currencies WHERE deleted_at IS NULL", Long.class);
                 for (Long id : ids) {
                     jdbcTemplate.update(org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).insertIgnore("INSERT INTO currency_site (currency_id, site_id, conversion_rate, markup, markup_type) VALUES (?, ?, 1.0, 0, 'Fixed')"), id, targetSiteId);
                 }
@@ -255,11 +255,11 @@ public class SiteClonerService {
         switch (item.toLowerCase()) {
             case "modules" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT * FROM modules WHERE site_id = ?", sourceSiteId);
+                        "SELECT * FROM modules WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String alias = (String) row.get("alias");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM modules WHERE site_id = ? AND alias = ?", Integer.class, targetSiteId, alias);
+                            "SELECT COUNT(*) FROM modules WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Integer.class, targetSiteId, alias);
                     if (count != null && count > 0) {
                         ignored++;
                     } else {
@@ -270,11 +270,11 @@ public class SiteClonerService {
             }
             case "themes" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT * FROM themes WHERE site_id = ?", sourceSiteId);
+                        "SELECT * FROM themes WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String alias = (String) row.get("alias");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM themes WHERE site_id = ? AND alias = ?", Integer.class, targetSiteId, alias);
+                            "SELECT COUNT(*) FROM themes WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Integer.class, targetSiteId, alias);
                     if (count != null && count > 0) {
                         ignored++;
                     } else {
@@ -285,12 +285,12 @@ public class SiteClonerService {
             }
             case "siteproperties" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT * FROM site_props WHERE site_id = ?", sourceSiteId);
+                        "SELECT * FROM site_props WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String name = (String) row.get("name");
                     Object platformId = row.get("platform_id");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM site_props WHERE site_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
+                            "SELECT COUNT(*) FROM site_props WHERE deleted_at IS NULL AND site_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
                             Integer.class, targetSiteId, name, platformId);
                     if (count != null && count > 0) {
                         ignored++;
@@ -307,11 +307,11 @@ public class SiteClonerService {
             }
             case "categories" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT * FROM categories WHERE site_id = ?", sourceSiteId);
+                        "SELECT * FROM categories WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String linkRewrite = (String) row.get("link_rewrite");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM categories WHERE site_id = ? AND link_rewrite = ?",
+                            "SELECT COUNT(*) FROM categories WHERE deleted_at IS NULL AND site_id = ? AND link_rewrite = ?",
                             Integer.class, targetSiteId, linkRewrite);
                     if (count != null && count > 0) {
                         ignored++;
@@ -322,7 +322,7 @@ public class SiteClonerService {
 
                         // Copy category_langs
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
-                                "SELECT * FROM category_langs WHERE category_id = ?", oldId);
+                                "SELECT * FROM category_langs WHERE deleted_at IS NULL AND category_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
                             copyRow("category_langs", lRow,
                                     Map.of("category_id", newCatId, "created_at", now, "updated_at", now));
@@ -330,16 +330,17 @@ public class SiteClonerService {
 
                         // Copy category_site
                         List<Map<String, Object>> csRows = jdbcTemplate.queryForList(
-                                "SELECT * FROM category_site WHERE category_id = ?", oldId);
+                                "SELECT * FROM category_site WHERE deleted_at IS NULL AND category_id = ?", oldId);
                         for (Map<String, Object> csRow : csRows) {
                             Long oldThemeId = csRow.get("theme_id") != null ? ((Number) csRow.get("theme_id")).longValue() : null;
                             Long targetThemeId = oldThemeId;
                             if (oldThemeId != null) {
-                                String themeAlias = jdbcTemplate.queryForObject(
-                                        "SELECT alias FROM themes WHERE id = ?", String.class, oldThemeId);
+                                List<String> themeAliases = jdbcTemplate.queryForList(
+                                        "SELECT alias FROM themes WHERE deleted_at IS NULL AND id = ?", String.class, oldThemeId);
+                                String themeAlias = themeAliases.isEmpty() ? null : themeAliases.get(0);
                                 if (themeAlias != null) {
                                     List<Long> matched = jdbcTemplate.queryForList(
-                                            "SELECT id FROM themes WHERE site_id = ? AND alias = ?", Long.class, targetSiteId, themeAlias);
+                                            "SELECT id FROM themes WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Long.class, targetSiteId, themeAlias);
                                     if (!matched.isEmpty()) {
                                         targetThemeId = matched.get(0);
                                     }
@@ -360,11 +361,11 @@ public class SiteClonerService {
             }
             case "staticmodules" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT * FROM static_module_contents WHERE site_id = ?", sourceSiteId);
+                        "SELECT * FROM static_module_contents WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String alias = (String) row.get("alias");
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM static_module_contents WHERE site_id = ? AND alias = ?",
+                            "SELECT COUNT(*) FROM static_module_contents WHERE deleted_at IS NULL AND site_id = ? AND alias = ?",
                             Integer.class, targetSiteId, alias);
                     if (count != null && count > 0) {
                         ignored++;
@@ -374,7 +375,7 @@ public class SiteClonerService {
                                 Map.of("site_id", targetSiteId, "created_at", now, "updated_at", now));
 
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
-                                "SELECT * FROM static_module_content_langs WHERE static_module_content_id = ?", oldId);
+                                "SELECT * FROM static_module_content_langs WHERE deleted_at IS NULL AND static_module_content_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
                             copyRow("static_module_content_langs", lRow,
                                     Map.of("static_module_content_id", newId, "created_at", now, "updated_at", now));
@@ -385,11 +386,11 @@ public class SiteClonerService {
             }
             case "moduleproperties" -> {
                 List<Map<String, Object>> sourceRows = jdbcTemplate.queryForList(
-                        "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ?", sourceSiteId);
+                        "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.deleted_at IS NULL AND m.deleted_at IS NULL AND mp.site_id = ?", sourceSiteId);
                 for (Map<String, Object> row : sourceRows) {
                     String moduleAlias = (String) row.get("module_alias");
                     List<Long> targetModuleIds = jdbcTemplate.queryForList(
-                            "SELECT id FROM modules WHERE site_id = ? AND alias = ?", Long.class, targetSiteId, moduleAlias);
+                            "SELECT id FROM modules WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Long.class, targetSiteId, moduleAlias);
                     if (targetModuleIds.isEmpty()) {
                         ignored++;
                         continue;
@@ -399,7 +400,7 @@ public class SiteClonerService {
                     Object platformId = row.get("platform_id");
 
                     Integer count = jdbcTemplate.queryForObject(
-                            "SELECT COUNT(*) FROM module_props WHERE site_id = ? AND module_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
+                            "SELECT COUNT(*) FROM module_props WHERE deleted_at IS NULL AND site_id = ? AND module_id = ? AND name = ? AND " + dialect().nullSafeEquals("platform_id"),
                             Integer.class, targetSiteId, targetModuleId, name, platformId);
                     if (count != null && count > 0) {
                         ignored++;
@@ -411,7 +412,7 @@ public class SiteClonerService {
                                 Map.of("site_id", targetSiteId, "module_id", targetModuleId, "created_at", now, "updated_at", now));
 
                         List<Map<String, Object>> langRows = jdbcTemplate.queryForList(
-                                "SELECT * FROM module_prop_langs WHERE module_prop_id = ?", oldId);
+                                "SELECT * FROM module_prop_langs WHERE deleted_at IS NULL AND module_prop_id = ?", oldId);
                         for (Map<String, Object> lRow : langRows) {
                             copyRow("module_prop_langs", lRow,
                                     Map.of("module_prop_id", newId, "created_at", now, "updated_at", now));
@@ -461,10 +462,10 @@ public class SiteClonerService {
             Long targetCatId = targetSite.getCategoryId();
             if (sourceSite.getCategoryId() != null && sourceSite.getCategoryId() > 0) {
                 List<String> srcRewrites = jdbcTemplate.queryForList(
-                        "SELECT link_rewrite FROM categories WHERE id = ?", String.class, sourceSite.getCategoryId());
+                        "SELECT link_rewrite FROM categories WHERE deleted_at IS NULL AND id = ?", String.class, sourceSite.getCategoryId());
                 if (!srcRewrites.isEmpty()) {
                     List<Long> matched = jdbcTemplate.queryForList(
-                            "SELECT id FROM categories WHERE site_id = ? AND link_rewrite = ?", Long.class, targetSite.getId(), srcRewrites.get(0));
+                            "SELECT id FROM categories WHERE deleted_at IS NULL AND site_id = ? AND link_rewrite = ?", Long.class, targetSite.getId(), srcRewrites.get(0));
                     if (!matched.isEmpty()) {
                         targetCatId = matched.get(0);
                     }
@@ -474,10 +475,10 @@ public class SiteClonerService {
             Long targetThemeId = targetSite.getThemeId();
             if (sourceSite.getThemeId() != null && sourceSite.getThemeId() > 0) {
                 List<String> srcAliases = jdbcTemplate.queryForList(
-                        "SELECT alias FROM themes WHERE id = ?", String.class, sourceSite.getThemeId());
+                        "SELECT alias FROM themes WHERE deleted_at IS NULL AND id = ?", String.class, sourceSite.getThemeId());
                 if (!srcAliases.isEmpty()) {
                     List<Long> matched = jdbcTemplate.queryForList(
-                            "SELECT id FROM themes WHERE site_id = ? AND alias = ?", Long.class, targetSite.getId(), srcAliases.get(0));
+                            "SELECT id FROM themes WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Long.class, targetSite.getId(), srcAliases.get(0));
                     if (!matched.isEmpty()) {
                         targetThemeId = matched.get(0);
                     }
@@ -511,7 +512,7 @@ public class SiteClonerService {
             List<Long> platforms = jdbcTemplate.queryForList(
                     "SELECT platform_id FROM platform_site WHERE site_id = ?", Long.class, sourceSiteId);
             List<Map<String, Object>> categories = jdbcTemplate.queryForList(
-                    "SELECT id, link_rewrite FROM categories WHERE site_id = ?", sourceSiteId);
+                    "SELECT id, link_rewrite FROM categories WHERE deleted_at IS NULL AND site_id = ?", sourceSiteId);
 
             Timestamp now = Timestamp.from(Instant.now());
 
@@ -520,7 +521,7 @@ public class SiteClonerService {
                 String linkRewrite = (String) cat.get("link_rewrite");
 
                 List<Long> targetCats = jdbcTemplate.queryForList(
-                        "SELECT id FROM categories WHERE site_id = ? AND link_rewrite = ?", Long.class, targetSiteId, linkRewrite);
+                        "SELECT id FROM categories WHERE deleted_at IS NULL AND site_id = ? AND link_rewrite = ?", Long.class, targetSiteId, linkRewrite);
                 if (targetCats.isEmpty()) {
                     results.add(Map.of(
                             "component", "module_site_copy",
@@ -533,18 +534,18 @@ public class SiteClonerService {
 
                 for (Long platformId : platforms) {
                     List<Map<String, Object>> moduleSites = jdbcTemplate.queryForList(
-                            "SELECT * FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ?",
+                            "SELECT * FROM module_site WHERE deleted_at IS NULL AND site_id = ? AND platform_id = ? AND category_id = ?",
                             sourceSiteId, platformId, sourceCatId);
 
                     for (Map<String, Object> ms : moduleSites) {
                         Long sourceModuleId = ((Number) ms.get("module_id")).longValue();
                         List<String> modAliases = jdbcTemplate.queryForList(
-                            "SELECT alias FROM modules WHERE id = ?", String.class, sourceModuleId);
+                            "SELECT alias FROM modules WHERE deleted_at IS NULL AND id = ?", String.class, sourceModuleId);
                         if (modAliases.isEmpty()) continue;
                         String modAlias = modAliases.get(0);
 
                         List<Long> targetModIds = jdbcTemplate.queryForList(
-                                "SELECT id FROM modules WHERE site_id = ? AND alias = ?", Long.class, targetSiteId, modAlias);
+                                "SELECT id FROM modules WHERE deleted_at IS NULL AND site_id = ? AND alias = ?", Long.class, targetSiteId, modAlias);
                         if (targetModIds.isEmpty()) continue;
                         Long targetModId = targetModIds.get(0);
 

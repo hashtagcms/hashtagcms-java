@@ -36,10 +36,57 @@ public class HomepageController {
     private final UserOperations userOperations;
 
     private PermissionService permissionService;
+    private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
 
     @Autowired(required = false)
     public void setPermissionService(PermissionService permissionService) {
         this.permissionService = permissionService;
+    }
+
+    @Autowired(required = false)
+    public void setSiteAccessGuard(org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard) {
+        this.siteAccessGuard = siteAccessGuard;
+    }
+
+    /** False when the current user does not manage one of these sites (PHP {@code siteAccessDenied}). */
+    private boolean canManageSites(Object... siteIds) {
+        if (siteAccessGuard == null) return true;
+        for (Object siteId : siteIds) {
+            if (siteId == null || !siteAccessGuard.canAccessSite(siteId)) return false;
+        }
+        return true;
+    }
+
+    private static ResponseEntity<?> siteDenied(String flag) {
+        return ResponseEntity.status(403).body(Map.of(flag, false, "message", "You do not have access to this site."));
+    }
+
+    /** The module_site columns a Page Manager request may filter on; anything else is dropped. */
+    static final List<String> MODULE_SITE_FILTERS =
+            List.of("site_id", "microsite_id", "platform_id", "category_id", "hook_id", "module_id");
+
+    /**
+     * The request's filter reduced to {@link #MODULE_SITE_FILTERS} with numeric values, or null when
+     * site_id, category_id or (unless all platforms) platform_id is missing, so a delete never reaches
+     * beyond one category of one site.
+     */
+    static LinkedHashMap<String, Object> moduleSiteWhere(Map<String, Object> where, boolean allPlatforms) {
+        if (where == null) return null;
+        LinkedHashMap<String, Object> clean = new LinkedHashMap<>();
+        for (String column : MODULE_SITE_FILTERS) {
+            if (allPlatforms && "platform_id".equals(column)) continue;
+            Object v = where.get(column);
+            if (v == null) continue;
+            try {
+                clean.put(column, Long.parseLong(v.toString().trim()));
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        for (String column : allPlatforms ? List.of("site_id", "category_id") : List.of("site_id", "platform_id", "category_id")) {
+            if (!clean.containsKey(column)) return null;
+        }
+        return clean;
     }
 
     public HomepageController(SiteRepository siteRepository,
@@ -97,6 +144,10 @@ public class HomepageController {
     private String renderUi(Long siteIdParam, Long categoryIdParam, Long platformIdParam, Long micrositeIdParam, Model model) {
         Long activeSiteId = viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L;
         Long siteId = (siteIdParam != null && siteIdParam > 0) ? siteIdParam : activeSiteId;
+        if (siteId != null && !canManageSites(siteId)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "You do not have access to this site.");
+        }
         Site site = (siteRepository != null && siteId != null) ? siteRepository.findById(siteId).orElse(null) : null;
 
         Long platformId = (platformIdParam != null && platformIdParam > 0)
@@ -215,6 +266,7 @@ public class HomepageController {
             Map<String, Object> where = (Map<String, Object>) payload.get("where");
             List<Map<String, Object>> data = (List<Map<String, Object>>) payload.get("data");
 
+            if (where == null || !canManageSites(where.get("site_id"))) return siteDenied("isSaved");
             long siteId = Long.parseLong(where.get("site_id").toString());
             long platformId = Long.parseLong(where.get("platform_id").toString());
             long categoryId = Long.parseLong(where.get("category_id").toString());
@@ -259,25 +311,33 @@ public class HomepageController {
 
     @PostMapping("/removeModules")
     @ResponseBody
+    @org.hashtagcms.common.web.AdminAction("delete")
+    @SuppressWarnings("unchecked")
     public ResponseEntity<?> removeModules(@RequestBody Map<String, Object> payload) {
         if (jdbcTemplate == null) return ResponseEntity.ok(Map.of("isSaved", true));
         try {
-            Map<String, Object> where = (Map<String, Object>) payload.get("where");
-            boolean applicableForAllPlatforms = Boolean.TRUE.equals(payload.get("applicableForAllPlatforms"));
-            if (where != null) {
-                StringBuilder sql = new StringBuilder("DELETE FROM module_site WHERE 1=1");
-                List<Object> params = new ArrayList<>();
-                for (Map.Entry<String, Object> entry : where.entrySet()) {
-                    String key = entry.getKey();
-                    if (applicableForAllPlatforms && "platform_id".equals(key)) continue;
-                    sql.append(" AND ").append(key).append(" = ?");
-                    params.add(entry.getValue());
-                }
-                jdbcTemplate.update(sql.toString(), params.toArray());
+            Map<String, Object> raw = (Map<String, Object>) payload.get("where");
+            if (raw == null) return ResponseEntity.ok(Map.of("isSaved", true));
+            if (!canManageSites(raw.get("site_id"))) return siteDenied("isSaved");
+            boolean applicableForAllPlatforms = Boolean.TRUE.equals(payload.get("applicableForAllPlatforms"))
+                    || "true".equals(String.valueOf(payload.get("applicableForAllPlatforms")))
+                    || "1".equals(String.valueOf(payload.get("applicableForAllPlatforms")));
+            Map<String, Object> where = moduleSiteWhere(raw, applicableForAllPlatforms);
+            if (where == null) {
+                return ResponseEntity.unprocessableEntity().body(Map.of("isSaved", false,
+                        "error", "site_id, platform_id and category_id are required."));
             }
+            // Column names come only from MODULE_SITE_FILTERS, never from the request.
+            StringBuilder sql = new StringBuilder("DELETE FROM module_site WHERE 1=1");
+            List<Object> params = new ArrayList<>();
+            for (Map.Entry<String, Object> entry : where.entrySet()) {
+                sql.append(" AND ").append(entry.getKey()).append(" = ?");
+                params.add(entry.getValue());
+            }
+            jdbcTemplate.update(sql.toString(), params.toArray());
             return ResponseEntity.ok(Map.of("isSaved", true));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("isSaved", false, "error", e.getMessage()));
+            return ResponseEntity.badRequest().body(Map.of("isSaved", false, "error", String.valueOf(e.getMessage())));
         }
     }
 
@@ -298,6 +358,9 @@ public class HomepageController {
         try {
             Map<String, Object> fromData = (Map<String, Object>) payload.get("fromData");
             Map<String, Object> toData = (Map<String, Object>) payload.get("toData");
+            if (fromData == null || toData == null || !canManageSites(fromData.get("site_id"), toData.get("site_id"))) {
+                return siteDenied("success");
+            }
 
             long fromSiteId = Long.parseLong(fromData.get("site_id").toString());
             long fromPlatformId = Long.parseLong(fromData.get("platform_id").toString());

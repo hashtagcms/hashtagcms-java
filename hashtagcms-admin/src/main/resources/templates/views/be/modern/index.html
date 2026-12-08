@@ -77,7 +77,7 @@
                      class="mb-6 bg-red-50 text-red-700 px-6 py-4 rounded-xl border border-red-100 text-sm font-medium">
                     <p class="font-bold mb-1">Please fix the following and save again:</p>
                     <ul style="list-style: disc; padding-left: 1.25rem">
-                        <li th:each="err : ${formErrors}" th:utext="${err}">Error</li>
+                        <li th:each="err : ${formErrors}" th:text="${err}">Error</li>
                     </ul>
                 </div>
                 <div layout:fragment="content">Content Placeholder</div>

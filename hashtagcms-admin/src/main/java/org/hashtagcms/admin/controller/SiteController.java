@@ -33,6 +33,7 @@ public class SiteController extends BaseController<Site, Long> {
 
 
     @Autowired private HashtagCmsValidator validator;
+    @Autowired(required = false) private org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired private ObjectMapper mapper;
     @Autowired private SiteRepository siteRepository;
     @Autowired private LangRepository langRepository;
@@ -94,7 +95,7 @@ public class SiteController extends BaseController<Site, Long> {
         minResults(1L);
         bindData("languages", () -> langRepository.findAll());
         bindData("countries", () -> jdbcTemplate.queryForList(
-                "SELECT c.id, COALESCE(cl.name, CONCAT('Country ', c.id)) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) ORDER BY name ASC"));
+                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC"));
         bindData("themes", () -> themeRepository.findAll());
         bindData("categories", () -> categoryRepository.findAll());
         bindData("platforms", () -> platformRepository.findAll());
@@ -247,9 +248,9 @@ public class SiteController extends BaseController<Site, Long> {
             case "countries" -> {
                 allData.put("label", "Countries");
                 allData.put("data", jdbcTemplate.queryForList(
-                        "SELECT c.id, COALESCE(cl.name, CONCAT('Country ', c.id)) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) ORDER BY name ASC", defaultLangId));
+                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC", defaultLangId));
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT c.id, COALESCE(cl.name, CONCAT('Country ', c.id)) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? ORDER BY name ASC", defaultLangId, id);
+                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? ORDER BY name ASC", defaultLangId, id);
             }
             case "currencies" -> {
                 allData.put("label", "Currency");
@@ -490,6 +491,33 @@ public class SiteController extends BaseController<Site, Long> {
 
         List<Map<String, Object>> deleted = new java.util.ArrayList<>();
         List<Map<String, Object>> skipped = new java.util.ArrayList<>();
+        final Long siteDefaultCategory = defaultCategory;
+        final Long siteDefaultTheme = defaultTheme;
+        // One transaction: a failure part way leaves nothing half removed (PHP removeSettings does the same).
+        Runnable work = () -> removeRows(table, ids, siteId, siteDefaultCategory, siteDefaultTheme, deleted, skipped);
+        try {
+            if (transactionManager != null) {
+                new org.springframework.transaction.support.TransactionTemplate(transactionManager).executeWithoutResult(t -> work.run());
+            } else {
+                work.run();
+            }
+        } catch (RuntimeException e) {
+            org.slf4j.LoggerFactory.getLogger(SiteController.class).warn("removeSettings failed for site {} ({}): {}", siteId, table, e.getMessage());
+            return ResponseEntity.status(500).body(Map.of("status", 500, "message", "Nothing was removed: " + e.getMessage()));
+        }
+
+        clearSiteConfigCache(siteId);
+        Object freshData = getBySiteData(siteId, removeWhat);
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("deleted", deleted);
+        result.put("skipped", skipped);
+        result.put("siteData", freshData);
+        return ResponseEntity.ok(result);
+    }
+
+    /** removeSettings' deletes, with the rows that hang off each one (SQLite runs without FK cascades). */
+    private void removeRows(String table, List<Long> ids, Long siteId, Long defaultCategory, Long defaultTheme,
+                            List<Map<String, Object>> deleted, List<Map<String, Object>> skipped) {
         for (Long id : ids) {
             Integer own = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE id = ? AND site_id = ?",
                     Integer.class, id, siteId);
@@ -515,20 +543,19 @@ public class SiteController extends BaseController<Site, Long> {
                 case "categories" -> {
                     jdbcTemplate.update("DELETE FROM category_langs WHERE category_id = ?", id);
                     jdbcTemplate.update("DELETE FROM category_site WHERE category_id = ?", id);
+                    jdbcTemplate.update("DELETE FROM category_gallery WHERE category_id = ?", id);
+                    jdbcTemplate.update("DELETE FROM module_site WHERE category_id = ?", id);
+                }
+                case "modules" -> {
+                    jdbcTemplate.update("DELETE FROM module_prop_langs WHERE module_prop_id IN (SELECT id FROM module_props WHERE module_id = ?)", id);
+                    jdbcTemplate.update("DELETE FROM module_props WHERE module_id = ?", id);
+                    jdbcTemplate.update("DELETE FROM module_site WHERE module_id = ?", id);
                 }
                 default -> { }
             }
             jdbcTemplate.update("DELETE FROM " + table + " WHERE id = ? AND site_id = ?", id, siteId);
             deleted.add(Map.of("id", id));
         }
-
-        clearSiteConfigCache(siteId);
-        Object freshData = getBySiteData(siteId, removeWhat);
-        Map<String, Object> result = new java.util.LinkedHashMap<>();
-        result.put("deleted", deleted);
-        result.put("skipped", skipped);
-        result.put("siteData", freshData);
-        return ResponseEntity.ok(result);
     }
 
     // ── Copy settings ────────────────────────────────────────────────────────────
@@ -550,8 +577,14 @@ public class SiteController extends BaseController<Site, Long> {
         if (fId == null || tId == null) {
             return ResponseEntity.badRequest().body(Map.of("status", 400, "message", "source and target site IDs are required"));
         }
-        Long fromSiteId = Long.valueOf(fId.toString());
-        Long toSiteId   = Long.valueOf(tId.toString());
+        Long fromSiteId;
+        Long toSiteId;
+        try {
+            fromSiteId = Long.valueOf(fId.toString().trim());
+            toSiteId   = Long.valueOf(tId.toString().trim());
+        } catch (NumberFormatException e) {
+            return ResponseEntity.badRequest().body(Map.of("status", 400, "message", "source and target site IDs must be numbers"));
+        }
         if (!canManageSites(fromSiteId, toSiteId)) {
             return siteAccessDenied();
         }

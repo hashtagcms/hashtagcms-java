@@ -12,7 +12,7 @@ public interface CurrencyRepository extends JpaRepository<Currency, Long> {
 
     List<Currency> findAll();
 
-    @Query(value = "select c.* from currencies c inner join currency_site cs on cs.currency_id = c.id where cs.site_id = :siteId",
+    @Query(value = "select c.* from currencies c inner join currency_site cs on cs.currency_id = c.id where cs.site_id = :siteId and c.deleted_at is null",
             nativeQuery = true)
     List<Currency> findAllBySiteId(final Long siteId);
 

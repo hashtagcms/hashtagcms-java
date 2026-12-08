@@ -155,7 +155,10 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.cache.warmup.enabled` / `parallel-tasks` | boolean / int | `false` / `4` | Warm the site config and home pages at startup, in the background (env `HTCMS_CACHE_WARMUP_ENABLED`, `HTCMS_CACHE_WARMUP_PARALLEL_TASKS`). |
 | `htcms.mail.async` | boolean | `true` | Password reset mail goes out after the response (env `HTCMS_MAIL_ASYNC`). |
 | `htcms.http-client.connect-timeout` / `request-time-out` / `socket-timeout` | int (ms) | `2000` | Outgoing HTTP calls (Service modules, `api` mode). |
-| `htcms.http-client.max-conn-total` / `max-conn-per-route` | int | `1` | Outgoing connection pool. |
+| `htcms.http-client.max-conn-total` / `max-conn-per-route` | int | `50` / `20` | Outgoing connection pool. |
+| `htcms.security.service-urls.allowed-hosts` | list | empty (any host) | When set, Service modules may call only these hosts (`*.example.com` allows subdomains). Cloud metadata and link-local addresses are always refused, redirects included. |
+| `htcms.security.service-urls.block-private` | boolean | `false` | Also refuse loopback and private networks for Service module calls. |
+| `htcms.placeholders.allowed-prefixes` | list | empty | When set, `{{env.KEY}}` resolves only keys under these prefixes. Secret and connection keys never resolve. |
 | `htcms.resilience.*` | int | see `Resilience4jVariables` | Circuit breaker and retry for Service modules: `failure-rate-threshold` (50), `slow-call-rate-threshold` (50), `wait-duration-in-open-state` (2), `permitted-number-of-calls-in-half-open-state` (10), `sliding-window-size` (100), `minimum-number-of-calls` (10), `slow-call-duration-threshold` (50), `custom-retry` (1). |
 | `htcms.upgrade.repository` | string | `hashtagcms/hashtagcms-java` | GitHub repository `cms:upgrade` reads releases from. |
 | `htcms.db.postgres-untyped-strings` | boolean | `true` | On PostgreSQL, add `stringtype=unspecified` to the URL so values bound as strings convert as on MySQL. |

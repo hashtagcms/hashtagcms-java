@@ -87,12 +87,37 @@ cmd_status() {
         echo -e "  App Server:    ${RED}○ STOPPED${NC} (Port ${APP_PORT} is free)"
     fi
 
-    # Check MySQL DB
-    if nc -z localhost 3306 >/dev/null 2>&1; then
-        echo -e "  MySQL Service: ${GREEN}● REACHABLE${NC} (localhost:3306)"
-    else
-        echo -e "  MySQL Service: ${YELLOW}▲ NOT REACHABLE${NC} (localhost:3306)"
-    fi
+    # Check the database named by SPRING_DATASOURCE_URL (from .env), not a fixed MySQL port
+    local db_url="${SPRING_DATASOURCE_URL:-jdbc:mysql://localhost:3306/hashtagcms}"
+    case "$db_url" in
+        jdbc:sqlite:*)
+            local db_file="${db_url#jdbc:sqlite:}"
+            if [ -f "$db_file" ]; then
+                echo -e "  Database:      ${GREEN}● SQLite file present${NC} ($db_file)"
+            else
+                echo -e "  Database:      ${YELLOW}▲ SQLite file not created yet${NC} ($db_file)"
+            fi
+            ;;
+        *)
+            local db_type db_hostport db_host db_port
+            db_type=$(echo "$db_url" | sed -E 's#^jdbc:([a-z]+):.*#\1#')
+            db_hostport=$(echo "$db_url" | sed -E 's#^jdbc:[a-z]+://([^/?;]+).*#\1#')
+            db_hostport="${db_hostport##*@}"
+            db_host="${db_hostport%%:*}"
+            if [ "$db_hostport" != "$db_host" ]; then
+                db_port="${db_hostport##*:}"
+            elif [ "$db_type" = "postgresql" ]; then
+                db_port=5432
+            else
+                db_port=3306
+            fi
+            if nc -z "$db_host" "$db_port" >/dev/null 2>&1; then
+                echo -e "  Database:      ${GREEN}● REACHABLE${NC} ($db_type at $db_host:$db_port)"
+            else
+                echo -e "  Database:      ${YELLOW}▲ NOT REACHABLE${NC} ($db_type at $db_host:$db_port)"
+            fi
+            ;;
+    esac
     echo "--------------------------------------------------"
 }
 

@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +35,15 @@ import java.util.regex.Pattern;
  * (and a warning logged once per key) so the problem is visible rather than
  * silently producing a broken/empty URL. Values without {@code {{env.}} are
  * returned unchanged with negligible cost.</p>
+ *
+ * <h2>Secrets are never resolved</h2>
+ * <p>Resolved values reach public responses ({@code site_props} in site configs, module props in load-data),
+ * and anyone who can edit those values could otherwise read any property. So a key that names a secret
+ * (password, secret, token, credential, private, key, ...) or a connection setting
+ * ({@code spring.datasource.*}, {@code htcms.datasources.*}, {@code spring.mail.*}, ...) is refused and
+ * treated as unset: its fallback is used, or the token is left as it is. Setting
+ * {@code htcms.placeholders.allowed-prefixes} (comma separated, for example {@code services.,cdn.})
+ * limits placeholders further to keys that start with one of those prefixes.</p>
  */
 @Slf4j
 @Component
@@ -49,6 +59,21 @@ public class PlaceholderResolver {
      */
     private static final Pattern PATTERN =
             Pattern.compile("\\{\\{env\\.([A-Za-z0-9_.\\-]+)(?:\\|([^}]*))?\\}\\}");
+
+    /** Words that mark a key as secret, matched against the key's lower-case parts (split on . _ -). */
+    private static final java.util.Set<String> SECRET_WORDS = java.util.Set.of(
+            "password", "passwd", "pwd", "pass", "secret", "secrets", "token", "credential", "credentials",
+            "private", "key", "keys", "apikey", "privatekey", "accesskey", "secretkey", "signature", "salt", "jwt",
+            "username", "user", "auth", "authorization", "cookie", "session", "dsn");
+
+    /** Key prefixes that hold connection settings (URLs with credentials, hosts, users). */
+    private static final java.util.List<String> SECRET_PREFIXES = java.util.List.of(
+            "spring.datasource", "htcms.datasources", "spring.r2dbc", "spring.flyway", "spring.liquibase",
+            "spring.mail", "spring.data.redis", "spring.redis", "spring.security", "spring.cloud", "htcms.security",
+            "htcms.api.internal", "htcms.installer", "htcms.log", "htcms.jobs", "htcms.mail", "htcms.storage");
+
+    /** Optional property: comma-separated key prefixes; when set, only keys under one of them resolve. */
+    public static final String ALLOWED_PREFIXES_PROPERTY = "htcms.placeholders.allowed-prefixes";
 
     private final Environment environment;
 
@@ -71,10 +96,17 @@ public class PlaceholderResolver {
         while (matcher.find()) {
             String key = matcher.group(1);
             String fallback = matcher.group(2);
-            String resolved = environment.getProperty(key);
+            boolean allowed = isAllowedKey(key);
+            if (!allowed) {
+                log.warn("Placeholder {{env.{}}} refused: the key names a secret or connection setting, or is "
+                        + "outside {}.", key, ALLOWED_PREFIXES_PROPERTY);
+            }
+            String resolved = allowed ? environment.getProperty(key) : null;
             if (resolved == null) {
                 if (fallback != null) {
                     resolved = fallback;
+                } else if (!allowed) {
+                    resolved = matcher.group(0);
                 } else {
                     // Leave the placeholder intact so the misconfiguration is diagnosable.
                     log.warn("Unresolved placeholder {{env.{}}} — no property '{}' in the current environment "
@@ -86,5 +118,36 @@ public class PlaceholderResolver {
         }
         matcher.appendTail(out);
         return out.toString();
+    }
+
+    /** False for a key that names a secret or connection setting, or that is outside the allowed prefixes. */
+    public boolean isAllowedKey(final String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        String normalized = key.toLowerCase(Locale.ROOT).replace('_', '.').replace('-', '.');
+        for (String prefix : SECRET_PREFIXES) {
+            if (normalized.equals(prefix) || normalized.startsWith(prefix + ".")) {
+                return false;
+            }
+        }
+        for (String part : normalized.split("\\.")) {
+            if (SECRET_WORDS.contains(part) || part.endsWith("password") || part.endsWith("secret")
+                    || part.endsWith("token") || part.endsWith("key")) {
+                return false;
+            }
+        }
+        String allowed = environment.getProperty(ALLOWED_PREFIXES_PROPERTY);
+        if (allowed == null || allowed.isBlank()) {
+            return true;
+        }
+        String lower = key.toLowerCase(Locale.ROOT);
+        for (String prefix : allowed.split(",")) {
+            String p = prefix.trim().toLowerCase(Locale.ROOT);
+            if (!p.isEmpty() && lower.startsWith(p)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

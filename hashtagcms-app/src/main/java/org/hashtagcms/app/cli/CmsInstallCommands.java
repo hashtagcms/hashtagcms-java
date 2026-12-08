@@ -201,16 +201,10 @@ public class CmsInstallCommands {
                 : "The installer was not locked.";
     }
 
-    /** Email used for the first admin when {@code cms:install} is run without {@code --admin-email}. */
-    static final String DEFAULT_ADMIN_EMAIL = "admin@example.com";
+    /** Printed by {@code cms:install} without {@code --admin-email} when there is no admin yet (PHP parity). */
+    static final String FINISH_IN_BROWSER = "No admin account was created. Open /install in a browser to create it "
+            + "and finish the setup, or run cms:install again with --admin-email.\n";
 
-    /**
-     * Creates or resets the admin after seeding. The seed carries no user accounts, so:
-     * with {@code --admin-email} that account is created or reset (a random password is
-     * generated when {@code --admin-password} is missing); without it, and when no Staff user
-     * exists yet, {@value #DEFAULT_ADMIN_EMAIL} is created with a random password. A generated
-     * password is printed once and never stored in plain text.
-     */
     /** APP_URL's counterpart: the default site domain for {@code cms:install --admin-email}. */
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.app-url:${APP_URL:}}")
     private String appUrl = "";
@@ -270,13 +264,19 @@ public class CmsInstallCommands {
         resetAdmin(out, email, password, null);
     }
 
+    /**
+     * Creates or resets the admin after seeding. With {@code --admin-email} that account is created or reset (a random
+     * password is generated when {@code --admin-password} is missing, printed once, never stored in plain text).
+     * Without it no account is made, as in PHP: an admin would mark the site installed and lock /install, so the
+     * browser installer finishes the setup instead.
+     */
     private void resetAdmin(StringBuilder out, String email, String password, String name) {
         try {
             if (email == null || email.isBlank()) {
-                if (staffUserExists()) {
-                    return;
+                if (!staffUserExists()) {
+                    out.append(FINISH_IN_BROWSER);
                 }
-                email = DEFAULT_ADMIN_EMAIL;
+                return;
             }
             AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
                     userRepository, new JdbcTemplate(dataSource), passwordEncoder(), name, email, password);

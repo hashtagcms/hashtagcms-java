@@ -23,7 +23,7 @@ public interface HookRepository extends JpaRepository<Hook, Long> {
             nativeQuery = true)
     List<Hook> findAllByAliasesCached(@Param("aliases") List<String> aliases);
 
-    @Query(value = "select h.* from hooks h left join hook_site hs on h.id = hs.hook_id where hs.site_id = :siteId",
+    @Query(value = "select h.* from hooks h inner join hook_site hs on h.id = hs.hook_id where hs.site_id = :siteId and h.deleted_at is null",
             nativeQuery = true)
     List<Hook> findAllBySiteId(@Param("siteId") Long siteId);
 }

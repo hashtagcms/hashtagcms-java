@@ -96,6 +96,13 @@ public class ApiCommentController {
         } else if (!rawCategory.matches("-?\\d+")) {
             errors.put("category_id", List.of("category_id must be a number."));
         }
+        // PHP parity: page_id and parent_id are "nullable|integer" rules there, so a bad one is a 400 like the rest.
+        for (String field : List.of("page_id", "parent_id")) {
+            String raw = param(field, body, request);
+            if (raw != null && !raw.isBlank() && !raw.matches("-?\\d+")) {
+                errors.put(field, List.of(field + " must be a number."));
+            }
+        }
         if (!errors.isEmpty()) {
             return ResponseEntity.status(400).body(Map.of("success", false, "message", errors));
         }

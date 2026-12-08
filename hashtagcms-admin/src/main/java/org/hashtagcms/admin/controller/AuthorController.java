@@ -1,5 +1,6 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.service.StaffRules;
 import org.hashtagcms.admin.cmsmodel.UserWrapper;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
@@ -38,6 +39,7 @@ public class AuthorController extends BaseController<User, Long> {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired(required = false) private org.hashtagcms.admin.baseoperations.UserOperations userOps;
     @Autowired(required = false) private org.hashtagcms.admin.service.SiteAccessGuard siteAccessGuard;
+    @Autowired(required = false) private StaffRules staffRules;
     @Autowired(required = false) private javax.sql.DataSource dataSource;
 
     /** PHP AuthorController: these role names grant everything on every site (RoleManager::isSuperAdmin). */
@@ -100,7 +102,12 @@ public class AuthorController extends BaseController<User, Long> {
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        String denied = roleChangeDenied(isEdit(request) ? parseId(request) : null, roles, sites);
+        // The form always posts the selected roles and sites: when they are the account's current ones nothing is
+        // being changed there, so a user may still edit their own name, e-mail and password (PHP: updateRoles=0).
+        Long targetId = isEdit(request) ? parseId(request) : null;
+        String denied = roleChangeDenied(targetId, unchangedRoles(targetId, roles) ? null : roles,
+                unchangedSites(targetId, sites) ? null : sites,
+                request.get("user_type") == null ? null : String.valueOf(request.get("user_type")));
         if (denied != null) return renderSaveInfo(request, model, denied);
 
         Map<String, Object> saveData = pick(request, "id", "name", "email", "user_type");
@@ -167,10 +174,11 @@ public class AuthorController extends BaseController<User, Long> {
     @SuppressWarnings("unchecked")
     public ResponseEntity<?> saveModulePermissions(@RequestBody Map<String, Object> payload) {
         Long userId = Long.valueOf(String.valueOf(payload.get("userId")));
-        if (!currentUserIsSuperAdmin()
-                && (userId.equals(currentUserId()) || isPrivileged(userId))) {
+        // Nobody changes their own grants; anyone but a super admin only those of people ranked below them.
+        String denied = staffRules == null ? null : staffRules.modulePermissionsDenied(userId);
+        if (denied != null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("isSaved", false, "status", 403,
-                    "message", "Only a super admin can change these permissions."));
+                    "message", denied));
         }
         List<Map<String, Object>> tree = (List<Map<String, Object>>) payload.getOrDefault("cmsModuleData", List.of());
 
@@ -185,47 +193,33 @@ public class AuthorController extends BaseController<User, Long> {
                 "message", "Permissions updated successfully!"));
     }
 
-    /** Roles 1 (super admin) and 2 (admin) can manage users and permissions. */
-    static final Set<Long> PRIVILEGED_ROLE_IDS = Set.of(1L, 2L);
+    private boolean unchangedRoles(Long userId, List<Long> roles) {
+        if (userId == null || roles == null) return roles == null;
+        List<Long> current = userRepository.findRoleIdsByUserId(userId);
+        return current != null && new HashSet<>(current).equals(new HashSet<>(roles));
+    }
+
+    private boolean unchangedSites(Long userId, List<Long> sites) {
+        if (userId == null || sites == null) return sites == null;
+        return userRepository.findById(userId.intValue())
+                .map(u -> u.getSites() == null ? Set.<Long>of()
+                        : u.getSites().stream().map(org.hashtagcms.core.model.Site::getId).collect(java.util.stream.Collectors.toSet()))
+                .map(current -> current.equals(new HashSet<>(sites)))
+                .orElse(false);
+    }
 
     /**
-     * Why the current user may not make this role/site change, or null when allowed. Only a
-     * super admin may grant the admin roles, change an admin's account, or change their own
-     * roles and sites; others may assign only the sites they manage themselves.
+     * Why the signed-in user may not save this person, or null when allowed: see {@link StaffRules}. Null roles,
+     * sites or user type mean "not being changed".
      */
-    String roleChangeDenied(Long targetUserId, List<Long> roles, List<Long> sites) {
-        if (currentUserIsSuperAdmin()) {
-            return null;
-        }
-        if (roles != null && roles.stream().anyMatch(PRIVILEGED_ROLE_IDS::contains)) {
-            return "Only a super admin can grant admin roles.";
-        }
-        if (targetUserId != null) {
-            if (targetUserId.equals(currentUserId()) && (roles != null || sites != null)) {
-                return "You cannot change your own roles or sites.";
-            }
-            if (isPrivileged(targetUserId)) {
-                return "Only a super admin can edit an admin account.";
-            }
-        }
-        if (sites != null && siteAccessGuard != null
-                && !sites.stream().allMatch(siteAccessGuard::canAccessSite)) {
-            return "You can only assign sites you manage.";
-        }
-        return null;
+    String roleChangeDenied(Long targetUserId, List<Long> roles, List<Long> sites, String userType) {
+        return staffRules == null ? null : staffRules.userSaveDenied(targetUserId, roles, sites, userType);
     }
 
-    private boolean isPrivileged(Long userId) {
-        List<Long> roleIds = userRepository.findRoleIdsByUserId(userId);
-        return roleIds != null && roleIds.stream().anyMatch(PRIVILEGED_ROLE_IDS::contains);
-    }
-
-    private boolean currentUserIsSuperAdmin() {
-        return userOps != null && userOps.isSuperAdmin();
-    }
-
-    private Long currentUserId() {
-        return userOps != null ? userOps.getUserId() : null;
+    /** {@link StaffRules}: nobody deletes their own account; anyone but a super admin only people ranked below them. */
+    @Override
+    protected String deleteDenied(Long id) {
+        return staffRules == null || id == null ? null : staffRules.userDeleteDenied(id);
     }
 
     @SuppressWarnings("unchecked")
