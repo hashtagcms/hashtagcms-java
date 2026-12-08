@@ -44,7 +44,7 @@ class ApiPasswordControllerTest {
         ResponseEntity<?> r = controller.forgot(Map.of("email", "u@test.com"), wrongKey);
         assertThat(r.getStatusCode().value()).isEqualTo(200);
         assertThat(body(r)).doesNotContainKey("token");
-        verify(mailer).send("u@test.com", "tok", null);
+        verify(mailer).sendLater("u@test.com", "tok", null);
     }
 
     @Test

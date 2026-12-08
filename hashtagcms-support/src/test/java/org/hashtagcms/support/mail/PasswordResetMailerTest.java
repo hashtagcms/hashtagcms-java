@@ -81,4 +81,34 @@ class PasswordResetMailerTest {
         assertThat(m.resolveBase("https://localhost.evil.example")).isNull();
         assertThat(m.resolveBase(null)).isNull();
     }
+
+    @Test
+    void sendLaterAnswersAtOnceAndSendsOnAnotherThread() throws Exception {
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch sent = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Thread> on = new java.util.concurrent.atomic.AtomicReference<>();
+        doAnswer(inv -> {
+            on.set(Thread.currentThread());
+            release.await(); // a slow SMTP server
+            sent.countDown();
+            return null;
+        }).when(sender).send(any(SimpleMailMessage.class));
+        PasswordResetMailer m = mailer("https://www.site.test");
+
+        long started = System.nanoTime();
+        m.sendLater("u@test.com", "tok", null);
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - started)).isLessThan(java.time.Duration.ofSeconds(2));
+        release.countDown();
+        assertThat(sent.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(on.get()).isNotSameAs(Thread.currentThread());
+        assertThat(on.get().isVirtual()).isTrue();
+    }
+
+    @Test
+    void sendLaterSendsInlineWhenAsyncIsOff() {
+        PasswordResetMailer m = mailer("https://www.site.test");
+        m.setAsync(false);
+        m.sendLater("u@test.com", "tok", null);
+        verify(sender).send(any(SimpleMailMessage.class));
+    }
 }

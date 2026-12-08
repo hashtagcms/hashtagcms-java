@@ -12,13 +12,14 @@ public class LangScope<T> implements GlobalScope<T> {
 
     @Override
     public void apply(ReadQueryBuilder<T> builder) {
-        Long currentLangId = resolveCurrentLangId();
+        Long currentLangId = currentLangId();
         if (currentLangId != null) {
             builder.where("lang_id", Operator.EQUALS, currentLangId);
         }
     }
 
-    private Long resolveCurrentLangId() {
+    /** The current language id (session {@code lang_id}, else {@code admin_language_id}), or the default language. */
+    public static Long currentLangId() {
         try {
             RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
             if (attrs instanceof ServletRequestAttributes sAttrs) {

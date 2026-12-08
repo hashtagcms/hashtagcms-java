@@ -38,25 +38,26 @@ public class CmsDataCommands {
         this.objectMapper = objectMapper;
     }
 
-    @Command(name = "cms:validation", description = "[#CMS]: Output the columns of a table (to build validators)", group = "HashtagCMS")
-    public String validation(@Argument(index = 0, description = "Table name, e.g. users") String table) {
+    @Command(name = "cms:validation", description = "[#CMS]: Output validation rules from a table (and its _langs table)", group = "HashtagCMS")
+    public String validation(@Argument(index = 0, description = "Table name, e.g. countries") String table) {
         if (!isSafeIdentifier(table)) {
             return "Invalid table name.";
         }
-        StringBuilder out = new StringBuilder("Columns of '").append(table).append("':\n");
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT * FROM " + table + " WHERE 1=0");
-             ResultSet rs = ps.executeQuery()) {
-            ResultSetMetaData md = rs.getMetaData();
-            for (int i = 1; i <= md.getColumnCount(); i++) {
-                out.append(String.format("  %-30s %-15s %s%n",
-                        md.getColumnName(i),
-                        md.getColumnTypeName(i),
-                        md.isNullable(i) == ResultSetMetaData.columnNoNulls ? "NOT NULL" : "nullable"));
-            }
+        TableScaffold scaffold;
+        try {
+            scaffold = new TableScaffold(table, t -> TableSchema.read(dataSource, t), CmsGeneratorCommands::classExists);
         } catch (Exception e) {
             return "Failed to read columns: " + e.getMessage();
         }
+        if (!scaffold.exists()) {
+            return "No table " + table + " in the database.";
+        }
+        StringBuilder out = new StringBuilder("Columns of '").append(table).append("':\n");
+        for (TableSchema.Column c : scaffold.columns) {
+            out.append(String.format("  %-30s %-15s %s%n", c.name(), c.typeName(), c.nullable() ? "nullable" : "NOT NULL"));
+        }
+        // PHP prints the rules for the form (lang_* for the _langs table), ready to paste.
+        out.append("\nRules:\n").append(TableScaffold.ruleEntries(scaffold.rules(), "    ")).append('\n');
         return out.toString();
     }
 
@@ -74,6 +75,14 @@ public class CmsDataCommands {
             "category_langs", List.of("category_id", "lang_id"),
             "sites", List.of("domain"),
             "currencies", List.of("code"));
+
+    /** {@code htcms.data.parallel} (default true): export several tables at once (not on SQLite). */
+    @org.springframework.beans.factory.annotation.Value("${htcms.data.parallel:true}")
+    private boolean parallel = true;
+
+    /** {@code htcms.data.parallel-tasks} (default 4): tables exported at once. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.data.parallel-tasks:4}")
+    private int parallelTasks = 4;
 
     /** APP_URL's counterpart, for {@code cms:importdata --update-domain}. */
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.app-url:${APP_URL:}}")
@@ -116,8 +125,16 @@ public class CmsDataCommands {
             Files.createDirectories(dir);
             int rows = 0;
             Map<String, List<String>> unique = new LinkedHashMap<>();
-            for (String t : chosen) {
-                rows += exportOne(t, dir, Math.max(0, limit));
+            // One file per table, so tables can be read side by side (one after the other on SQLite).
+            boolean together = parallel && !SqlDialect.of(dataSource).isSqlite();
+            int max = Math.max(0, limit);
+            List<java.util.concurrent.Callable<Integer>> tasks = chosen.stream()
+                    .map(t -> (java.util.concurrent.Callable<Integer>) () -> exportOne(t, dir, max))
+                    .toList();
+            var exported = org.hashtagcms.support.concurrent.ParallelTasks.runAll(tasks, together, parallelTasks);
+            for (int i = 0; i < chosen.size(); i++) {
+                String t = chosen.get(i);
+                rows += exported.get(i).get();
                 unique.put(t, uniqueOption.getOrDefault(t, DEFAULT_UNIQUE_COLUMNS.getOrDefault(t, guessUniqueColumns(t))));
             }
             objectMapper.writerWithDefaultPrettyPrinter().writeValue(dir.resolve(UNIQUE_COLUMNS_FILE).toFile(), unique);

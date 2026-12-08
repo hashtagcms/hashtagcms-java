@@ -96,7 +96,7 @@ public class ApiPasswordController {
         } else {
             // The same answer when the mail could not be sent (only a real account gets this far), so a stranger
             // cannot tell which e-mails are registered. The mailer logs the failure for the site owner.
-            mailer.send(email, token.get(), null);
+            mailer.sendLater(email, token.get(), null);
             out.put("message", MAYBE_SENT);
         }
         return ResponseEntity.ok(out);

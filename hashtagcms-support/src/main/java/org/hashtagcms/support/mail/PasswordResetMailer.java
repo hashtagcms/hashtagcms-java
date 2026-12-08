@@ -53,6 +53,17 @@ public class PasswordResetMailer {
     @Value("${htcms.security.password-reset.base-url:}")
     private String baseUrl = "";
 
+    /**
+     * {@code htcms.mail.async} (default true): {@link #sendLater} hands the e-mail to a virtual
+     * thread and the request answers at once, without waiting for SMTP or sendmail. It also
+     * makes "a real account" and "no such account" take the same time to answer.
+     */
+    @Value("${htcms.mail.async:true}")
+    private boolean async = true;
+
+    private final java.util.concurrent.ExecutorService mailThreads =
+            java.util.concurrent.Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("htcms-mail-", 0).factory());
+
     public PasswordResetMailer(ObjectProvider<JavaMailSender> mailSender) {
         this.mailSender = mailSender;
     }
@@ -68,6 +79,42 @@ public class PasswordResetMailer {
      *                       may be null
      * @return false when no link could be built (no base URL configured)
      */
+    void setAsync(boolean async) {
+        this.async = async;
+    }
+
+    /**
+     * Sends the reset e-mail without making the caller wait (when {@code htcms.mail.async} is on);
+     * the outcome is logged as with {@link #send}. Only plain values go to the mail thread, never
+     * the request, so it is safe after the response has been sent.
+     */
+    public void sendLater(String email, String token, String requestBaseUrl) {
+        if (async) {
+            try {
+                mailThreads.execute(() -> {
+                    try {
+                        send(email, token, requestBaseUrl);
+                    } catch (RuntimeException e) {
+                        log.error("Password reset e-mail to {} failed: {}", email, e.getMessage());
+                    }
+                });
+                return;
+            } catch (java.util.concurrent.RejectedExecutionException shuttingDown) {
+                // fall through: send it now
+            }
+        }
+        send(email, token, requestBaseUrl);
+    }
+
+    /** Lets e-mails already handed over finish (up to 10 seconds) when the application stops. */
+    @jakarta.annotation.PreDestroy
+    void finishPendingMail() throws InterruptedException {
+        mailThreads.shutdown();
+        if (!mailThreads.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS)) {
+            log.warn("Stopping with password reset e-mails still being sent.");
+        }
+    }
+
     public boolean send(String email, String token, String requestBaseUrl) {
         String base = resolveBase(requestBaseUrl);
         if (base == null) {

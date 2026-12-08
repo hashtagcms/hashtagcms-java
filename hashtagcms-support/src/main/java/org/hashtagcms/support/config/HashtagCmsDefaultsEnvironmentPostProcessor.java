@@ -49,7 +49,10 @@ public class HashtagCmsDefaultsEnvironmentPostProcessor implements EnvironmentPo
             return;
         }
         environment.getPropertySources().addLast(new MapPropertySource(SOURCE_NAME,
-                Map.of("spring.jackson.use-jackson2-defaults", "true")));
+                Map.of("spring.jackson.use-jackson2-defaults", "true",
+                        // Virtual threads for requests, @Async and the module executor (Java 21).
+                        // Turn off with SPRING_THREADS_VIRTUAL_ENABLED=false.
+                        "spring.threads.virtual.enabled", "true")));
 
         if (!redisEnabled(environment)) {
             Map<String, Object> noRedis = new LinkedHashMap<>();

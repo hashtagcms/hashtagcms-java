@@ -38,6 +38,16 @@ public class ApiProperties {
     @NestedConfigurationProperty
     private Cache cache = new Cache();
 
+    /** ETag on API answers (PHP: Etag middleware). See {@link ApiEtagFilter}. */
+    @NestedConfigurationProperty
+    private Etag etag = new Etag();
+
+    @Data
+    public static class Etag {
+        /** GET/HEAD answers get an ETag and a matching If-None-Match gets 304 (env HTCMS_API_ETAG). */
+        private boolean enabled = true;
+    }
+
     @Data
     public static class Cache {
         /** Master switch (PHP: api_cache_enabled). */

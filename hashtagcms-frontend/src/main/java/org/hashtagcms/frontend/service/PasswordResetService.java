@@ -31,7 +31,7 @@ public class PasswordResetService {
     }
 
     public void sendResetLink(String email, String token, String requestBaseUrl) {
-        mailer.send(email, token, requestBaseUrl);
+        mailer.sendLater(email, token, requestBaseUrl);
     }
 
     /**

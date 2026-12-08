@@ -33,6 +33,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.Ordered;
+import org.springframework.core.env.Environment;
 
 /**
  * Auto-configuration for the HashtagCMS API (headless load-data) module. Wires the
@@ -94,5 +99,23 @@ public class ApiAutoConfiguration {
                                            JdbcTemplate jdbcTemplate, PasswordEncoder passwordEncoder,
                                            @Value("${htcms.security.password-reset.expire-minutes:60}") long expireMinutes) {
         return new DatabaseUserGateway(userRepository, userProfileRepository, jdbcTemplate, passwordEncoder, expireMinutes);
+    }
+
+    /**
+     * ETag / 304 Not Modified on API GET and HEAD answers (see {@link ApiEtagFilter}). Mapped only under the API
+     * prefix, so admin and frontend pages are untouched. Off with {@code htcms.api.etag.enabled=false}.
+     */
+    @Bean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnProperty(name = "htcms.api.etag.enabled", havingValue = "true", matchIfMissing = true)
+    public FilterRegistrationBean<ApiEtagFilter> apiEtagFilter(Environment environment,
+                                                               org.springframework.beans.factory.ObjectProvider<ApiProperties> properties) {
+        String prefix = ApiWebConfig.resolvePrefix(environment, properties.getIfAvailable());
+        FilterRegistrationBean<ApiEtagFilter> registration = new FilterRegistrationBean<>(new ApiEtagFilter());
+        registration.setName("htcmsApiEtagFilter");
+        registration.addUrlPatterns(prefix + "/*");
+        // Outside Spring Security, so the tag is made from the final body and a 304 still has every header.
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 50);
+        return registration;
     }
 }

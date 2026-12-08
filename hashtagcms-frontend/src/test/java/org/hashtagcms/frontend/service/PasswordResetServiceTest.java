@@ -32,6 +32,6 @@ class PasswordResetServiceTest {
     @Test
     void theLinkIsSentByTheMailer() {
         service.sendResetLink("u@test.com", "tok", "http://localhost:8082");
-        verify(mailer).send("u@test.com", "tok", "http://localhost:8082");
+        verify(mailer).sendLater("u@test.com", "tok", "http://localhost:8082");
     }
 }

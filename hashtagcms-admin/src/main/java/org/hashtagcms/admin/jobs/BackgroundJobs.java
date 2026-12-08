@@ -1,17 +1,16 @@
 package org.hashtagcms.admin.jobs;
 
-import com.github.kagkarlsson.scheduler.Scheduler;
-import com.github.kagkarlsson.scheduler.task.ExecutionComplete;
-import com.github.kagkarlsson.scheduler.task.ExecutionOperations;
-import com.github.kagkarlsson.scheduler.task.FailureHandler;
-import com.github.kagkarlsson.scheduler.task.Task;
-import com.github.kagkarlsson.scheduler.task.helper.OneTimeTask;
-import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
-import com.github.kagkarlsson.scheduler.task.helper.Tasks;
-import com.github.kagkarlsson.scheduler.task.schedule.FixedDelay;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.hashtagcms.admin.jobs.queue.DatabaseJobQueue;
+import org.hashtagcms.admin.jobs.queue.JobQueue;
+import org.hashtagcms.admin.jobs.queue.RedisJobQueue;
+import org.hashtagcms.admin.jobs.queue.SqsJobQueue;
+import org.hashtagcms.admin.jobs.queue.SyncJobQueue;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -20,26 +19,31 @@ import javax.sql.DataSource;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Durable background jobs on <a href="https://github.com/kagkarlsson/db-scheduler">db-scheduler</a>.
+ * Durable background jobs.
  *
- * <p>{@link #enqueue} writes a {@code background_jobs} row (status and progress) and a
- * {@code scheduled_tasks} row (the queue). Every server runs a scheduler that claims due
- * rows with a row lock, so a job runs on one server at a time. While it runs, the server
- * renews a heartbeat; if the heartbeats stop (restart, crash) another server takes the job
+ * <p>{@link #enqueue} writes a {@code background_jobs} row (status and progress) and puts the job
+ * on a queue. The queue is chosen with {@code htcms.jobs.driver} (PHP: {@code QUEUE_CONNECTION}):
+ * {@code database} (default, db-scheduler on the CMS database), {@code redis}, {@code sqs} or
+ * {@code sync} (see {@link JobQueue}). A job runs on one server at a time. While it runs, the
+ * server renews a heartbeat; if the heartbeats stop (restart, crash) another server takes the job
  * over within about {@code htcms.jobs.heartbeat-seconds} &times; 4. A failed attempt is
  * retried after {@code htcms.jobs.retry-delay-seconds} &times; attempt, up to
  * {@code htcms.jobs.tries} attempts in all, and the handler resumes from the last step it saved.</p>
  *
- * <p>The scheduler starts once the CMS is installed: when the web app is ready if it
- * already is, otherwise on the first {@link #enqueue}. Finished jobs are deleted after
+ * <p>The queue starts once the CMS is installed: when the web app is ready if it already is,
+ * otherwise on the first {@link #enqueue}. A server with {@code htcms.jobs.consume=false} only
+ * queues jobs and leaves running them to the others. Finished jobs are deleted after
  * {@code htcms.jobs.retention-days}.</p>
  */
 @Slf4j
@@ -50,8 +54,8 @@ public class BackgroundJobs {
 
     private final DataSource dataSource;
     private final BackgroundJobStore store;
+    private final ObjectProvider<StringRedisTemplate> redis;
     private final Map<String, BackgroundJobHandler> handlers = new LinkedHashMap<>();
-    private final Map<String, OneTimeTask<Void>> tasks = new LinkedHashMap<>();
 
     @Value("${htcms.jobs.threads:2}") private int threads = 2;
     @Value("${htcms.jobs.polling-interval-seconds:5}") private long pollingSeconds = 5;
@@ -59,17 +63,32 @@ public class BackgroundJobs {
     @Value("${htcms.jobs.tries:3}") private int tries = 3;
     @Value("${htcms.jobs.retry-delay-seconds:5}") private long retryDelaySeconds = 5;
     @Value("${htcms.jobs.retention-days:7}") private long retentionDays = 7;
+    @Value("${htcms.jobs.driver:database}") private String driver = "database";
+    @Value("${htcms.jobs.consume:true}") private boolean consume = true;
+    @Value("${htcms.jobs.redis.queue:htcms:jobs}") private String redisQueue = "htcms:jobs";
+    @Value("${htcms.jobs.sqs.queue-url:}") private String sqsQueueUrl = "";
+    @Value("${htcms.jobs.sqs.region:}") private String sqsRegion = "";
+    @Value("${htcms.jobs.sqs.access-key:}") private String sqsAccessKey = "";
+    @Value("${htcms.jobs.sqs.secret-key:}") private String sqsSecretKey = "";
+    @Value("${htcms.jobs.sqs.session-token:}") private String sqsSessionToken = "";
+    @Value("${htcms.jobs.sqs.endpoint:}") private String sqsEndpoint = "";
+    @Value("${htcms.jobs.sqs.wait-seconds:20}") private int sqsWaitSeconds = 20;
 
-    private volatile Scheduler scheduler;
+    private volatile JobQueue queue;
+    private ScheduledExecutorService cleanup;
 
     public BackgroundJobs(DataSource dataSource, BackgroundJobStore store, List<BackgroundJobHandler> handlers) {
+        this(dataSource, store, handlers, null);
+    }
+
+    @Autowired
+    public BackgroundJobs(DataSource dataSource, BackgroundJobStore store, List<BackgroundJobHandler> handlers,
+                          ObjectProvider<StringRedisTemplate> redis) {
         this.dataSource = dataSource;
         this.store = store;
+        this.redis = redis;
         for (BackgroundJobHandler handler : handlers) {
             this.handlers.put(handler.type(), handler);
-            this.tasks.put(handler.type(), Tasks.oneTime(TASK_PREFIX + handler.type())
-                    .onFailure(new RetryLater<>())
-                    .execute((instance, context) -> runJob(handler, instance.getId())));
         }
     }
 
@@ -87,11 +106,13 @@ public class BackgroundJobs {
         if (handler == null) throw new IllegalArgumentException("Unknown background job type: " + type);
         String id = jobId != null && !jobId.isBlank() ? jobId : newJobId(type.replace("-", ""));
         Map<String, Object> data = payload == null ? Map.of() : payload;
-        ensureStarted();
+        JobQueue jobQueue = ensureStarted();
         store.create(id, type, data, handler.totalSteps(data), createdBy);
         try {
-            scheduler.schedule(tasks.get(type).instance(id), Instant.now());
+            jobQueue.push(type, id, Duration.ZERO);
         } catch (RuntimeException e) {
+            // A sync job that throws has already recorded its own failure.
+            if (store.find(id).map(BackgroundJob::finished).orElse(false)) throw e;
             store.fail(id, "Could not queue the job: " + e.getMessage());
             throw e;
         }
@@ -106,8 +127,8 @@ public class BackgroundJobs {
     }
 
     /**
-     * Starts the scheduler when a web app is up and the CMS is installed. Command-line runs
-     * ({@code ./htcms ...}, no web server) never start it: their scheduler threads would keep
+     * Starts the queue when a web app is up and the CMS is installed. Command-line runs
+     * ({@code ./htcms ...}, no web server) never start it: their worker threads would keep
      * the process from exiting, and a short-lived process should not claim jobs.
      */
     @EventListener(ApplicationReadyEvent.class)
@@ -118,46 +139,99 @@ public class BackgroundJobs {
         try {
             if (BackgroundJobSchema.cmsInstalled(dataSource)) ensureStarted();
         } catch (Exception e) {
-            log.warn("Background jobs: scheduler not started: {}", e.getMessage());
+            log.error("Background jobs: queue not started: {}", e.getMessage());
         }
     }
 
-    /** Creates the job tables if needed and starts this server's scheduler (once). */
-    synchronized void ensureStarted() {
-        if (scheduler != null) return;
+    /** Creates the job tables if needed and starts this server's queue (once). */
+    synchronized JobQueue ensureStarted() {
+        if (queue != null) return queue;
         BackgroundJobSchema.ensure(dataSource);
-        RecurringTask<Void> cleanup = Tasks.recurring(TASK_PREFIX + "job-cleanup", FixedDelay.ofHours(6))
-                .execute((instance, context) -> {
-                    int removed = store.deleteFinishedBefore(Instant.now().minus(Math.max(1, retentionDays), ChronoUnit.DAYS));
-                    if (removed > 0) log.info("Background jobs: removed {} finished job(s)", removed);
-                });
+        JobQueue built = createQueue();
+        built.start(this::attempt, consume);
+        if (consume && !(built instanceof DatabaseJobQueue)) {
+            // The database driver cleans up with its own recurring task.
+            cleanup = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "htcms-jobs-cleanup");
+                t.setDaemon(true);
+                return t;
+            });
+            cleanup.scheduleWithFixedDelay(this::deleteOldJobs, 1, 6 * 60, TimeUnit.MINUTES);
+        }
+        queue = built;
+        if (!consume) log.info("Background jobs: {} queue ready; this server only queues jobs (htcms.jobs.consume=false)", built.driver());
+        return built;
+    }
+
+    /** The queue named by {@code htcms.jobs.driver}. */
+    JobQueue createQueue() {
         Duration heartbeat = Duration.ofSeconds(Math.max(5, heartbeatSeconds));
-        Scheduler built = Scheduler.create(dataSource, new ArrayList<Task<?>>(tasks.values()))
-                .startTasks(cleanup)
-                .threads(Math.max(1, threads))
-                .pollingInterval(Duration.ofSeconds(Math.max(1, pollingSeconds)))
-                .heartbeatInterval(heartbeat)
-                .missedHeartbeatsLimit(4)
-                .shutdownMaxWait(Duration.ofSeconds(10))
-                .enableImmediateExecution()
-                .build();
-        built.start();
-        scheduler = built;
-        log.info("Background jobs: scheduler started ({} thread(s), tasks {})", Math.max(1, threads), tasks.keySet());
+        Duration polling = Duration.ofSeconds(Math.max(1, pollingSeconds));
+        int workers = Math.max(1, threads);
+        String name = driver == null || driver.isBlank() ? "database" : driver.trim().toLowerCase(Locale.ROOT);
+        return switch (name) {
+            case "database", "db", "jdbc" -> new DatabaseJobQueue(dataSource, handlers.keySet(), workers, polling, heartbeat,
+                    this::deleteOldJobs);
+            case "redis" -> {
+                StringRedisTemplate template = redis == null ? null : redis.getIfAvailable();
+                if (template == null) {
+                    throw new IllegalStateException("htcms.jobs.driver=redis needs Redis: set htcms.redis.enabled=true "
+                            + "(env REDIS_ENABLED) and spring.data.redis.host/port");
+                }
+                yield new RedisJobQueue(template, redisQueue, workers, polling, heartbeat);
+            }
+            case "sqs" -> new SqsJobQueue(sqsQueueUrl, sqsRegion, sqsAccessKey, sqsSecretKey, sqsSessionToken, sqsEndpoint,
+                    sqsWaitSeconds, workers, polling, heartbeat, null);
+            case "sync" -> new SyncJobQueue();
+            default -> throw new IllegalStateException("Unknown htcms.jobs.driver '" + driver
+                    + "': use database, redis, sqs or sync");
+        };
+    }
+
+    private void deleteOldJobs() {
+        try {
+            int removed = store.deleteFinishedBefore(Instant.now().minus(Math.max(1, retentionDays), ChronoUnit.DAYS));
+            if (removed > 0) log.info("Background jobs: removed {} finished job(s)", removed);
+        } catch (Exception e) {
+            log.warn("Background jobs: cleanup failed: {}", e.getMessage());
+        }
     }
 
     @PreDestroy
     public synchronized void stop() {
-        if (scheduler != null) {
-            // A job still running after shutdownMaxWait keeps its row; its heartbeat stops
-            // and another server (or this one after the restart) picks it up.
-            scheduler.stop();
-            scheduler = null;
-        }
+        if (queue != null) queue.stop();
+        queue = null;
+        if (cleanup != null) cleanup.shutdownNow();
+        cleanup = null;
     }
 
     boolean isStarted() {
-        return scheduler != null;
+        return queue != null;
+    }
+
+    /** The running queue's driver name, or {@code null} before it starts. */
+    public String driver() {
+        JobQueue current = queue;
+        return current == null ? null : current.driver();
+    }
+
+    /**
+     * One attempt for a {@link JobQueue}: {@code null} when the job is finished, else the delay
+     * before the next attempt ({@code retry-delay-seconds × attempts so far}).
+     */
+    Duration attempt(String type, String jobId) {
+        BackgroundJobHandler handler = handlers.get(type);
+        if (handler == null) {
+            log.warn("Background job {} has unknown type {}; dropping it", jobId, type);
+            return null;
+        }
+        try {
+            runJob(handler, jobId);
+            return null;
+        } catch (RuntimeException e) {
+            int attempts = store.find(jobId).map(BackgroundJob::attempts).orElse(1);
+            return Duration.ofSeconds(Math.max(0, retryDelaySeconds)).multipliedBy(Math.max(1, attempts));
+        }
     }
 
     /**
@@ -204,16 +278,6 @@ public class BackgroundJobs {
             handler.onFailed(context, message);
         } catch (Exception e) {
             log.warn("Background job {}: failure callback threw: {}", context.jobId(), e.getMessage());
-        }
-    }
-
-    /** Retries after {@code retry-delay-seconds × attempt}; {@link #runJob} decides when to stop. */
-    private final class RetryLater<T> implements FailureHandler<T> {
-        @Override
-        public void onFailure(ExecutionComplete complete, ExecutionOperations<T> operations) {
-            int attempt = complete.getExecution().consecutiveFailures + 1;
-            Duration delay = Duration.ofSeconds(Math.max(0, retryDelaySeconds)).multipliedBy(attempt);
-            operations.reschedule(complete, Instant.now().plus(delay));
         }
     }
 }

@@ -69,6 +69,13 @@ public class HomeController {
     @org.springframework.beans.factory.annotation.Value("${htcms.frontend.maintenance-html:Site is under maintenance}")
     private String maintenanceHtml = "Site is under maintenance";
 
+    /**
+     * Shared task executor (virtual threads, caller's request context carried over): the site
+     * config is fetched on it while load-data runs. Without one both run one after the other.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private java.util.concurrent.ExecutorService executorService;
+
     /** The application's page controllers by bean name (PHP per-category controllers). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private Map<String, CmsPageController> pageControllers;
@@ -188,6 +195,7 @@ public class HomeController {
                 .category(category)
                 .storeId(storeId)
                 .build();
+        java.util.concurrent.Future<org.hashtagcms.api.dto.ConfigData> siteConfig = null;
         try {
             List<Header> headers = new java.util.ArrayList<>();
             Map<String, Object> queryParams = new java.util.HashMap<>();
@@ -195,6 +203,8 @@ public class HomeController {
             // refreshes the frontend's copy. Only for a signed-in staff user, as in PHP: anyone else's is ignored,
             // or every visitor could make each page skip the cache.
             boolean cacheDown = wantsCacheDown(httpRequest) && CurrentVisitor.isStaff();
+            // The site config (festivals, configData) does not depend on load-data: fetch it alongside.
+            siteConfig = siteConfigAsync(request, cacheDown);
             ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, cacheDown);
 
             // Maintenance mode (PHP SiteConfigResolver): a site flagged under_maintenance answers
@@ -266,7 +276,7 @@ public class HomeController {
             });
             // Festivals showing today come with the site config, as in PHP (Site::festival via the config resource).
             try {
-                var config = loadDataProvider.getSiteConfig(request, cacheDown);
+                var config = siteConfig.get();
                 if (config != null) {
                     extras.put(PageRenderer.CONFIG_DATA, config); // h.configData(...)
                 }
@@ -274,7 +284,12 @@ public class HomeController {
                     extras.put(PageRenderer.FESTIVALS, config.getFestivals());
                 }
             } catch (Exception festivalError) {
-                log.debug("[frontend] festivals not loaded for '{}': {}", category, festivalError.getMessage());
+                if (festivalError instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
+                Throwable cause = festivalError instanceof java.util.concurrent.ExecutionException && festivalError.getCause() != null
+                        ? festivalError.getCause() : festivalError;
+                log.debug("[frontend] festivals not loaded for '{}': {}", category, cause.getMessage());
             }
             if (blogPosts != null) {
                 extras.put(PageRenderer.VIEW_OVERRIDES, Map.of("story",
@@ -304,7 +319,27 @@ public class HomeController {
                     .body("<!doctype html><html><body style='font-family:sans-serif;padding:2rem'>"
                             + "<h1>Page temporarily unavailable</h1><p>Could not load content for <code>"
                             + escapeHtml(category) + "</code>.</p></body></html>");
+        } finally {
+            // Not needed (an early return or an error): stop it, it must not outlive the request.
+            if (siteConfig != null && !siteConfig.isDone()) {
+                siteConfig.cancel(true);
+            }
         }
+    }
+
+    /** The site config, fetched on the task executor while the caller loads the page data. */
+    private java.util.concurrent.Future<org.hashtagcms.api.dto.ConfigData> siteConfigAsync(LoadDataRequest request, boolean cacheDown) {
+        java.util.concurrent.Callable<org.hashtagcms.api.dto.ConfigData> fetch = () -> loadDataProvider.getSiteConfig(request, cacheDown);
+        if (executorService != null) {
+            try {
+                return executorService.submit(fetch);
+            } catch (java.util.concurrent.RejectedExecutionException shuttingDown) {
+                // fall through: fetch it here
+            }
+        }
+        java.util.concurrent.FutureTask<org.hashtagcms.api.dto.ConfigData> inline = new java.util.concurrent.FutureTask<>(fetch);
+        inline.run();
+        return inline;
     }
 
     /**

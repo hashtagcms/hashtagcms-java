@@ -40,6 +40,27 @@ public class SiteClonerService {
     /** Number of steps a clone reports (pivots, settings, site defaults, modules by category). */
     public static final int TOTAL_STEPS = 4;
 
+    /**
+     * {@code htcms.data.parallel} (default true): copy independent tables of a clone at the same
+     * time. Never on SQLite, which takes one writer at a time.
+     */
+    @org.springframework.beans.factory.annotation.Value("${htcms.data.parallel:true}")
+    private boolean parallel = true;
+
+    /** {@code htcms.data.parallel-tasks} (default 4): tables copied at once. */
+    @org.springframework.beans.factory.annotation.Value("${htcms.data.parallel-tasks:4}")
+    private int parallelTasks = 4;
+
+    void setParallel(boolean parallel, int parallelTasks) {
+        this.parallel = parallel;
+        this.parallelTasks = parallelTasks;
+    }
+
+    /** Whether this clone copies tables in parallel: on, and not SQLite. */
+    boolean runsInParallel() {
+        return parallel && !dialect().isSqlite();
+    }
+
     public List<Map<String, Object>> cloneSite(Long sourceSiteId, Long targetSiteId, Long userId) {
         return cloneSite(sourceSiteId, targetSiteId, userId, 0, new ArrayList<>(), (step, index, message, results) -> { });
     }
@@ -101,15 +122,24 @@ public class SiteClonerService {
      */
     private void attachPivotRelations(Long targetSiteId, List<Map<String, Object>> results) {
         List<String> items = List.of("platform", "hook", "language", "zone", "country", "currency");
-        for (String item : items) {
-            try {
-                boolean success = attachAllItems(item, targetSiteId);
+        // Six independent pivot tables: copied side by side (one after the other on SQLite).
+        List<java.util.concurrent.Callable<Boolean>> tasks = items.stream()
+                .map(item -> (java.util.concurrent.Callable<Boolean>) () -> attachAllItems(item, targetSiteId))
+                .toList();
+        List<org.hashtagcms.support.concurrent.ParallelTasks.Result<Boolean>> outcomes =
+                org.hashtagcms.support.concurrent.ParallelTasks.runAll(tasks, runsInParallel(), parallelTasks);
+        for (int i = 0; i < items.size(); i++) {
+            String item = items.get(i);
+            var outcome = outcomes.get(i);
+            if (outcome.ok()) {
+                boolean success = Boolean.TRUE.equals(outcome.value());
                 results.add(Map.of(
                         "component", item,
                         "success", success,
                         "message", success ? capitalize(item) + " copied" : "Unable to copy " + item
                 ));
-            } catch (Exception e) {
+            } else {
+                Exception e = outcome.error();
                 log.error("Failed to attach {}: {}", item, e.getMessage());
                 results.add(Map.of(
                         "component", item,
@@ -174,9 +204,25 @@ public class SiteClonerService {
      */
     private void copySettings(Long sourceSiteId, Long targetSiteId, List<Map<String, Object>> results) {
         List<String> items = List.of("modules", "staticmodules", "themes", "categories", "siteproperties", "moduleproperties");
+        // Categories look up the target's themes and module properties its modules, so those two
+        // wait for the first round; the other four have no links between them.
+        List<List<String>> rounds = List.of(
+                List.of("modules", "staticmodules", "themes", "siteproperties"),
+                List.of("categories", "moduleproperties"));
+        Map<String, org.hashtagcms.support.concurrent.ParallelTasks.Result<Map<String, Integer>>> outcomes = new HashMap<>();
+        for (List<String> round : rounds) {
+            List<java.util.concurrent.Callable<Map<String, Integer>>> tasks = round.stream()
+                    .map(item -> (java.util.concurrent.Callable<Map<String, Integer>>) () -> copySettingsItem(item, sourceSiteId, targetSiteId))
+                    .toList();
+            var roundOutcomes = org.hashtagcms.support.concurrent.ParallelTasks.runAll(tasks, runsInParallel(), parallelTasks);
+            for (int i = 0; i < round.size(); i++) {
+                outcomes.put(round.get(i), roundOutcomes.get(i));
+            }
+        }
         for (String item : items) {
-            try {
-                Map<String, Integer> counts = copySettingsItem(item, sourceSiteId, targetSiteId);
+            var outcome = outcomes.get(item);
+            if (outcome.ok()) {
+                Map<String, Integer> counts = outcome.value();
                 int copied = counts.getOrDefault("copied", 0);
                 int ignored = counts.getOrDefault("ignored", 0);
                 results.add(Map.of(
@@ -186,7 +232,8 @@ public class SiteClonerService {
                         "ignored", ignored,
                         "message", copied + " " + item + " copied and " + ignored + " " + item + " ignored"
                 ));
-            } catch (Exception e) {
+            } else {
+                Exception e = outcome.error();
                 log.error("Failed to copy {}: {}", item, e.getMessage());
                 results.add(Map.of(
                         "component", item,
