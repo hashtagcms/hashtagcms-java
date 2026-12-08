@@ -206,10 +206,6 @@ public class CmsInstaller {
         return value == null || value.isBlank() ? fallback : value.trim();
     }
 
-    private void resetAdmin(StringBuilder out, String email, String password) {
-        resetAdmin(out, email, password, null);
-    }
-
     /**
      * Creates or resets the admin after seeding. With {@code --admin-email} that account is created or reset (a random
      * password is generated when {@code --admin-password} is missing, printed once, never stored in plain text).

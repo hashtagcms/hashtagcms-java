@@ -83,6 +83,9 @@ class HomeControllerRoutingTest {
     @Test
     void theDomainMapFixesTheSiteForAHost() throws Exception {
         ReflectionTestUtils.setField(siteResolver, "domainsSpec", "dev.example.com=htcms, other.test = shop");
+        // The mapped context is used only when a site has it (database mode, as in PHP).
+        when(content.siteByContext("shop")).thenReturn(java.util.Optional.of(
+                new org.hashtagcms.api.gateway.SiteRef(2L, "shop", "basic")));
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/example");
         req.setServerName("other.test");
         controller.path("example", null, null, req);

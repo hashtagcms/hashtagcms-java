@@ -12,6 +12,8 @@ public final class RememberMeKey {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RememberMeKey.class);
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private static volatile String generated;
 
     private RememberMeKey() {
@@ -30,7 +32,7 @@ public final class RememberMeKey {
                             + "Set htcms.security.remember-me-key (or REMEMBER_ME_KEY) in production so remember-me "
                             + "cookies survive restarts and aren't forgeable from the default source.");
                     byte[] bytes = new byte[32];
-                    new SecureRandom().nextBytes(bytes);
+                    RANDOM.nextBytes(bytes);
                     key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
                     generated = key;
                 }
