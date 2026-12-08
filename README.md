@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/img/hashtagcms-java-logo.png" alt="HashtagCMS Java Edition" width="440">
+</p>
+
 # HashtagCMS — Java Edition
 
 A headless, multi-site CMS for **Spring Boot 4 / Java 21**, with the same data model and API as the PHP/Laravel
