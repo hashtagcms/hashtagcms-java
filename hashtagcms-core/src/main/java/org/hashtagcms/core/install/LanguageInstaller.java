@@ -1,6 +1,5 @@
-package org.hashtagcms.app.install;
+package org.hashtagcms.core.install;
 
-import org.hashtagcms.admin.service.LangDataCopier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;

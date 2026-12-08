@@ -1,4 +1,4 @@
-package org.hashtagcms.app.install;
+package org.hashtagcms.core.install;
 
 import org.hashtagcms.admin.service.LangDataCopier;
 import org.junit.jupiter.api.Test;

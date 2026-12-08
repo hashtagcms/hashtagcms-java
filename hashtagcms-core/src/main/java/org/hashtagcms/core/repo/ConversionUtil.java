@@ -1,14 +1,16 @@
 package org.hashtagcms.core.repo;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ConversionUtil {
 
-    @Autowired
-    private ConversionService conversionService;
+    /** The web app's conversion service; a command run without the web server (cms:install) has none. */
+    @Autowired(required = false)
+    private ConversionService conversionService = ApplicationConversionService.getSharedInstance();
 
     public  <T> T convertValue(Class<T> targetType, Object value, String name) {
         if (value == null) return null;

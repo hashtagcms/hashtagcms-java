@@ -89,11 +89,19 @@ public class PasswordResetMailer {
      * the request, so it is safe after the response has been sent.
      */
     public void sendLater(String email, String token, String requestBaseUrl) {
+        sendLater(email, token, requestBaseUrl, DEFAULT_RESET_PATH);
+    }
+
+    /**
+     * As {@link #sendLater(String, String, String)}, with the link's path before the token: {@code /password/reset/}
+     * for the website, {@code <admin prefix>/password/reset/} for the admin panel.
+     */
+    public void sendLater(String email, String token, String requestBaseUrl, String resetPath) {
         if (async) {
             try {
                 mailThreads.execute(() -> {
                     try {
-                        send(email, token, requestBaseUrl);
+                        send(email, token, requestBaseUrl, resetPath);
                     } catch (RuntimeException e) {
                         log.error("Password reset e-mail to {} failed: {}", email, e.getMessage());
                     }
@@ -103,7 +111,7 @@ public class PasswordResetMailer {
                 // fall through: send it now
             }
         }
-        send(email, token, requestBaseUrl);
+        send(email, token, requestBaseUrl, resetPath);
     }
 
     /** Lets e-mails already handed over finish (up to 10 seconds) when the application stops. */
@@ -116,6 +124,13 @@ public class PasswordResetMailer {
     }
 
     public boolean send(String email, String token, String requestBaseUrl) {
+        return send(email, token, requestBaseUrl, DEFAULT_RESET_PATH);
+    }
+
+    /** The website's reset page; the admin panel passes its own. */
+    public static final String DEFAULT_RESET_PATH = "/password/reset/";
+
+    public boolean send(String email, String token, String requestBaseUrl, String resetPath) {
         String base = resolveBase(requestBaseUrl);
         if (base == null) {
             log.error("Password reset link for {} NOT sent: set htcms.security.password-reset.base-url "
@@ -123,7 +138,7 @@ public class PasswordResetMailer {
                     + "only trusted for localhost.", email);
             return false;
         }
-        String link = base + "/password/reset/" + token + "?email="
+        String link = base + resetPath + token + "?email="
                 + java.net.URLEncoder.encode(email, java.nio.charset.StandardCharsets.UTF_8);
         SimpleMailMessage msg = new SimpleMailMessage();
         msg.setFrom(fromAddress);

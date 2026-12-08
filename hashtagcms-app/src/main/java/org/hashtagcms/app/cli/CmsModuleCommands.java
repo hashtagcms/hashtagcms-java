@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  *       {@code /save} handler;</li>
  *   <li>the {@code addedit.html} form template;</li>
  *   <li>a Flyway migration for MySQL, one for PostgreSQL and one for SQLite
- *       ({@code db/migration/{mysql,postgresql,sqlite}/V&lt;n&gt;__create_&lt;table&gt;.sql});</li>
+ *       ({@code db/hashtagcms/{mysql,postgresql,sqlite}/V&lt;n&gt;__create_&lt;table&gt;.sql}, applied by {@code cms:upgrade --migrate} or {@code htcms.db.migrate=true});</li>
  *   <li>the {@code cms_modules} row that drives the left-nav and routing.</li>
  * </ol>
  *
@@ -220,7 +220,7 @@ public class CmsModuleCommands {
         out.append("\n\nNext steps:\n")
            .append("  1. Review the generated files").append(layout.monorepo ? "" : " under " + output + "/ and move them into your source tree").append(".\n")
            .append("  2. Rebuild:  ./cms build   (or  mvn -DskipTests package)\n")
-           .append("  3. Apply the migration: enable Flyway, or add the table via  ./htcms cms:install  on a fresh DB.\n")
+           .append("  3. Apply the migration: ./htcms cms:upgrade --migrate (or start with HTCMS_DB_MIGRATE=true).\n")
            .append("  4. Restart the app — the new module appears in the left-nav.\n");
         if (!withLang) {
             out.append("\nTip: pass --with-lang to make the name translatable, and --fields \"col:type,…\" to add columns.");
@@ -756,7 +756,7 @@ public class CmsModuleCommands {
                     coreJava.resolve(pkgPath("org.hashtagcms.core.model")),
                     adminJava.resolve(pkgPath("org.hashtagcms.admin.cmsmodel")),
                     adminJava.resolve(pkgPath("org.hashtagcms.admin.controller")),
-                    coreRes.resolve(Path.of("db", "migration")),
+                    coreRes.resolve(Path.of("db", "hashtagcms")),
                     adminRes,
                     "org.hashtagcms.core.model",
                     "org.hashtagcms.admin.cmsmodel",
@@ -768,7 +768,7 @@ public class CmsModuleCommands {
                 base.resolve(pkgPath("org.hashtagcms.app.model")),
                 base.resolve(pkgPath("org.hashtagcms.app.cmsmodel")),
                 base.resolve(pkgPath("org.hashtagcms.app.controller")),
-                base.resolve(Path.of("db", "migration")),
+                base.resolve(Path.of("db", "hashtagcms")),
                 base,
                 "org.hashtagcms.app.model",
                 "org.hashtagcms.app.cmsmodel",

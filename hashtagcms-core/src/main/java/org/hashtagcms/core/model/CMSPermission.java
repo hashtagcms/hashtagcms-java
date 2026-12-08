@@ -2,6 +2,7 @@ package org.hashtagcms.core.model;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EmbeddedId;
@@ -21,6 +22,8 @@ public class CMSPermission implements Serializable {
 
 
     @EqualsAndHashCode
+    // Unwrapped into the owner's JSON, so it can never carry a @class type id (Redis cache).
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
     @Embeddable
     @Data
     public static class CMSPermissionId implements Serializable {

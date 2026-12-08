@@ -25,7 +25,7 @@ class SeedDataBaselineTest {
     private static final Pattern COLUMN = Pattern.compile("^\\s*`([A-Za-z0-9_]+)`", Pattern.MULTILINE);
 
     static Map<String, Set<String>> baselineTables() throws Exception {
-        Resource[] baseline = new PathMatchingResourcePatternResolver().getResources("classpath*:db/migration/mysql/V1__baseline.sql");
+        Resource[] baseline = new PathMatchingResourcePatternResolver().getResources("classpath*:db/hashtagcms/mysql/V1__baseline.sql");
         assertThat(baseline).as("V1__baseline.sql on the classpath").isNotEmpty();
         String sql;
         try (InputStream in = baseline[0].getInputStream()) {

@@ -24,6 +24,9 @@ public class AdminWebConfig implements WebMvcConfigurer {
     @Value("${htcms.admin.prefix:/admin}")
     private String adminPrefix;
 
+    /** The admin's sign-in pages ({@code AdminAuthController}): open to guests, no permission or cache work. */
+    static final java.util.List<String> SIGN_IN_PATHS = java.util.List.of("/login", "/password/**");
+
     private final PermissionService permissionService;
 
     @Value("${htcms.storage.local.upload-dir:uploads}")
@@ -74,9 +77,11 @@ public class AdminWebConfig implements WebMvcConfigurer {
                                 .map(org.hashtagcms.core.model.Site::getId)
                                 .filter(java.util.Objects::nonNull)
                                 .toList()))
-                .addPathPatterns(adminPrefix + "/**");
+                .addPathPatterns(adminPrefix + "/**")
+                .excludePathPatterns(SIGN_IN_PATHS.stream().map(p -> adminPrefix + p).toList());
         registry.addInterceptor(new AdminCacheEvictionInterceptor(cacheEvictor))
-                .addPathPatterns(adminPrefix + "/**");
+                .addPathPatterns(adminPrefix + "/**")
+                .excludePathPatterns(SIGN_IN_PATHS.stream().map(p -> adminPrefix + p).toList());
     }
 
     @Override

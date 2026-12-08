@@ -1,6 +1,7 @@
 package org.hashtagcms.core.model;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import org.hashtagcms.core.model.BaseEntity;
 import org.hashtagcms.core.model.CrudTimeProp;
@@ -19,6 +20,8 @@ import java.io.Serializable;
 public class CountryLang extends CrudTimeProp implements Serializable {
 
     @EqualsAndHashCode
+    // Unwrapped into the owner's JSON, so it can never carry a @class type id (Redis cache).
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NONE)
     @Embeddable
     @Data
     public static class CountryLangId implements Serializable {

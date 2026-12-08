@@ -14,8 +14,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 
-import java.security.SecureRandom;
-import java.util.Base64;
 
 /**
  * Sensible default security for the CMS. Every bean here is
@@ -73,19 +71,15 @@ public class WebSecurityConfig {
     }
 
     private String resolveRememberMeKey() {
-        if (rememberMeKey != null && !rememberMeKey.isBlank()) {
-            return rememberMeKey;
-        }
-        log.warn("htcms.security.remember-me-key is not set; using a key generated for this JVM run. " +
-                "Set htcms.security.remember-me-key (or REMEMBER_ME_KEY) in production so remember-me " +
-                "cookies survive restarts and aren't forgeable from the default source.");
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return RememberMeKey.resolve(rememberMeKey);
     }
 
+    /**
+     * The default chain: the website's login and logout, and the rest of the app. It backs off when the host app
+     * defines its own {@link SecurityFilterChain}; HashtagCMS's own path chains (the admin's) don't count.
+     */
     @Bean
-    @ConditionalOnMissingBean(SecurityFilterChain.class)
+    @ConditionalOnMissingBean(value = SecurityFilterChain.class, ignored = HashtagCmsSecurityFilterChain.class)
     public SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity) throws Exception {
         final String prefix = normalizePrefix(adminPrefix);
         httpSecurity

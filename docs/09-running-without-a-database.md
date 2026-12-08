@@ -26,7 +26,7 @@ java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 
 The web installer works too: leave out `cms:install`, start the jar and open `/install`.
 `cms:language-install`, `cms:upgrade` and the admin behave as on MySQL. The driver ships
-in `hashtagcms-core`, and the migrations in `db/migration/sqlite` are picked from the URL.
+in `hashtagcms-core`, and the migrations in `db/hashtagcms/sqlite` are picked from the URL.
 
 HashtagCMS sets SQLite up by itself (`SqliteDataSource`): dates are stored as text
 (`yyyy-MM-dd HH:mm:ss`), foreign keys are enforced, write-ahead logging lets pages be read
@@ -107,7 +107,7 @@ spring.jpa.hibernate.ddl-auto=create-drop
 spring.jpa.generate-ddl=true
 
 # No migrations, no external cache
-spring.flyway.enabled=false
+htcms.db.migrate=false
 htcms.cache.enabled=false
 spring.cache.type=none
 ```

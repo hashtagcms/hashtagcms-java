@@ -45,7 +45,7 @@ mvn clean install        # or: ./cms build
 SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
   ./htcms cms:install --admin-email admin@yourdomain.com --admin-password 'StrongPassword!'
 ```
-This runs the Flyway migrations for the connected database (`db/migration/mysql`, `postgresql` or `sqlite`),
+This runs the Flyway migrations for the connected database (`db/hashtagcms/mysql`, `postgresql` or `sqlite`),
 seeds `classpath:db/seed/*.json`, and creates the `Staff` admin account. Or skip it, start the server and
 use the web installer at `/install`.
 
@@ -85,8 +85,9 @@ Take a database backup before upgrading.
 
 A git clone is upgraded with `git pull`, `./cms build`, then `./htcms cms:upgrade --migrate`.
 
-Applications that embed the modules bump `hashtagcms.version` (or the BOM) in their `pom.xml` and let Flyway apply
-the new migrations on startup (`spring.flyway.enabled=true`) or in their own deployment step. Released migrations
+Applications that embed the modules bump `hashtagcms.version` (or the BOM) in their `pom.xml` and apply the new CMS
+migrations on startup (`htcms.db.migrate=true`) or by running `java -jar my-app.jar cms:install` again in their
+deployment step. Released migrations
 (`V1__baseline.sql` and later) are never edited: every schema change is a new `V<n>__*.sql`.
 
 ---

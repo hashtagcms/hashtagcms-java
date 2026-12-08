@@ -1,143 +1,103 @@
 # Installation Guide
 
-There are two ways to run HashtagCMS Java:
+HashtagCMS Java has three parts: the **API**, the **admin panel** and the **website** (frontend). You can run them
+together as one app, or add only the parts you need to a Spring Boot app of your own. Pick the path that fits, then
+follow only that section.
 
-- **A — Run the bundle** (`hashtagcms-app`): the turnkey application with all modules
-  wired together. Best for evaluating, local development, or running the CMS as-is.
-- **B — Add modules to your own app**: import the products (`api`, `admin`,
-  `frontend`) into your existing Spring Boot application. Best for building a product
-  on top of HashtagCMS.
+| | You want to | Add | Needs a database? |
+|---|---|---|---|
+| [A](#a-add-hashtagcms-to-your-existing-spring-boot-project) | Add the CMS to a Spring Boot app you already have | `hashtagcms-starter` (or single modules) | Yes, your app's own |
+| [B](#b-start-a-new-project-that-uses-hashtagcms-as-a-dependency) | Start a new project with HashtagCMS as a dependency | `hashtagcms-starter` | Yes |
+| [C](#c-clone-from-github-and-run) | Run the CMS as it is, from GitHub or Docker | Nothing: build the bundle | Yes (a SQLite file is enough to try it) |
+| [D](#d-api-only) | Serve only the REST API (for a mobile app or a JavaScript site) | `hashtagcms-api` | Yes |
+| [E](#e-website-only-no-database) | Serve only the website, reading content from an API | `hashtagcms-frontend` | **No** |
+| [F](#f-admin-panel-only) | Serve only the admin panel | `hashtagcms-admin` | Yes |
 
-> **Just want to try it with no database server?** Use a SQLite file
-> (`SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`): the whole CMS in one file, see
-> [Running Without a Database Server](09-running-without-a-database.md). For tests and CI the same
-> page covers in-memory H2.
+Paths D, E and F can run on separate servers that share one database: see
+[Split deployment](#split-deployment-api-admin-and-website-on-separate-servers).
 
-## Requirements
+> **Before 1.0.0 is on Maven Central** (planned for 20 December): the `org.hashtagcms` coordinates below only
+> resolve from your local Maven repository. Clone the repository and run `mvn -DskipTests install` once
+> ([C, step 1](#1-get-the-code-and-build)); in Gradle, add `mavenLocal()` to `repositories`. Remove both once the
+> release is out.
 
-| Requirement | Version / notes |
+---
+
+## Requirements (all paths)
+
+| | Version / notes |
 |---|---|
-| JDK | **21** (the build uses Lombok; run Maven under JDK 21) |
-| Maven | 3.9+ |
-| Database | MySQL 8.x, MariaDB 10.6+ or PostgreSQL 13+ (the JDBC URL picks it). SQLite works too, for a demo or a small site, see [09](09-running-without-a-database.md#sqlite--a-single-file-database) |
-| Redis | Optional, off by default (in-memory cache). Set `REDIS_ENABLED=true` to use it |
-| Node.js | Only to rebuild admin/frontend assets (bundled via the Maven build) |
+| JDK | **21** |
+| Spring Boot | **4.2.x** (for paths A, B, D, E and F, your app's own Spring Boot version) |
+| Build tool | Maven 3.9+ or Gradle 9 |
+| Database | MySQL 8, MariaDB 10.6+, PostgreSQL 13+, or SQLite (one file, no server; for a demo or a small site). Not needed for path E |
+| Redis | Optional and off by default: the cache is in memory |
+| Node.js | Only to change the admin or site assets |
 
-> Docker instead? `docker compose up -d --build` starts the bundle with its own MySQL; see [Docker](#docker).
+You never add a JDBC driver: `hashtagcms-core` brings the MySQL, MariaDB, PostgreSQL and SQLite drivers, and the JDBC
+URL picks the database. You also don't add `hashtagcms-common`, `-support`, `-contract` or `-core` yourself: each
+module brings what it needs.
+
+### What each module brings
+
+| Module | Brings | URLs it serves (defaults) |
+|---|---|---|
+| `hashtagcms-starter` | `api` + `admin` + `frontend` | all of the below |
+| `hashtagcms-api` | `core` (database) | `/api/hashtagcms/...` |
+| `hashtagcms-admin` | `core` (database) | `/admin/...` |
+| `hashtagcms-frontend` | `contract`, `support` (no database) | `/`, `/login`, `/register`, every CMS page, `/health` |
+| `hashtagcms-bom` | version alignment only | |
+
+The website reads the database only through the API module, in the same process. So "website + database" is
+`hashtagcms-frontend` + `hashtagcms-api` (the starter has both), and "website, no database" is `hashtagcms-frontend`
+alone in `api` mode (path E).
+
+### Creating the tables and the first admin
+
+The `cms:install` command creates the CMS tables, loads the CMS data (site, languages, pages, modules, roles) and
+creates your admin. Every app built on the HashtagCMS modules has it (paths A, B, D and F): build your app, then run
+its own jar once with `cms:install`. It uses your app's database settings, starts without the web server, and exits
+when it is done (exit code 0 on success).
+
+```bash
+./mvnw package -DskipTests                     # or: ./gradlew bootJar
+java -jar target/my-site-0.0.1-SNAPSHOT.jar cms:install \
+    --admin-email you@example.com --admin-password 'Choose-a-strong-one1!' \
+    --site-domain http://localhost:8080
+# Gradle: java -jar build/libs/my-site-0.0.1-SNAPSHOT.jar cms:install ...
+```
+
+- `--site-domain` is the scheme, host and port your app answers on. The website finds the site by it, so set it to
+  your app's real address (or set `htcms.frontend.site` to the site context afterwards).
+- It works on an empty database and on one that already has your own tables: the CMS tables are added beside yours.
+- Run it once per database. Running it again skips tables that already have rows.
+- With the bundle (path C) the same command is `./htcms cms:install`.
+- Every option is in [Console Commands → cms:install](02-console-commands.md#cmsinstall).
+
+**How the CMS keeps its tables apart from yours.** The CMS's migration scripts are in `classpath:db/hashtagcms/`
+(one folder per database type) and it records them in its own table, `htcms_schema_history`. Your app's Flyway
+(`db/migration`, `flyway_schema_history`) is never touched, so the two run side by side. When your app has no Flyway
+scripts of its own, HashtagCMS sets `spring.flyway.enabled=false` for it; your own setting always wins.
+
+**Keeping the tables up to date.** After you upgrade HashtagCMS, run `cms:install` again, or set
+`htcms.db.migrate=true` (env `HTCMS_DB_MIGRATE=true`) to apply new CMS migrations each time the app starts. It
+creates and updates tables only; the CMS data and the admin still come from `cms:install`.
 
 ---
 
-## A — Run the bundle
+## A. Add HashtagCMS to your existing Spring Boot project
 
-### 1. Build
+### A1. Dependencies
 
-```bash
-# builds the runnable bundle (and the modules it needs)
-mvn -DskipTests -pl hashtagcms-app -am package     # or: ./cms build (also rebuilds the assets)
-```
+Import the BOM, then add the starter (or only the modules you want, see [What each module brings](#what-each-module-brings)).
 
-The runnable jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`.
-
-Use `mvn install` only for way B, when your own app depends on these modules from your local Maven repository
-(`~/.m2`). It copies the jars there, and your app keeps using those copies until you run `mvn install` again after
-each change here.
-
-### 2. Configure the database
-
-With nothing set, the bundle connects to `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no
-password. Change it with environment variables, or copy [`.env.example`](../.env.example) to `.env` next to
-the scripts: `./cms` and `./htcms` both load it, so the server and the CLI use the same database (git
-ignores `.env`).
-
-```bash
-SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/mycms
-# PostgreSQL: SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/mycms
-# SQLite:     SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db
-SPRING_DATASOURCE_USERNAME=root
-SPRING_DATASOURCE_PASSWORD=secret
-```
-
-`DB_URL`, `DB_USERNAME` and `DB_PASSWORD` work too, as shorter names for the same three settings. The
-driver and the Hibernate dialect follow from the URL. You can also set `spring.datasource.*` in
-`config/application.properties` next to the jar.
-
-Domain configuration lives in `config/hashtagcms.properties`,
-`config/hashtagcmsadmin.properties`, and `config/hashtagcmsapi.properties` — see
-[Configuration](03-configuration.md).
-
-### 3. Create the schema and seed data
-
-Provision a fresh database with the console (creates schema + seeds, and sets a
-known admin login):
-
-```bash
-mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4;"
-
-SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
-  ./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
-```
-
-**Or use the web installer** (as in the PHP edition): skip the command, start the app
-(step 4) against the empty database and open `http://localhost:8082/hashtag-cms/install`.
-The browser that opens it first owns the install; anyone who opens it later sees
-"installation in progress" (free it with `./htcms cms:install-unlock`, or wait 30 idle
-minutes). It creates the tables, loads the CMS data, and asks for the site title, name, domain and
-context and for the admin's name, email and password. It turns itself off once an admin
-exists; `HTCMS_INSTALLER_ENABLED=false` removes it entirely. If you change the site context there, set `htcms.frontend.site` in
-`config/hashtagcms.properties` (or `HTCMS_FRONTEND_SITE`) to the same value and restart.
-
-See [`cms:install`](02-console-commands.md#cmsinstall) for options (`--schema-only`,
-`--force`, `--langs`). If you already point at a database that has the CMS data,
-skip this step.
-
-### 4. Run
-
-```bash
-./cms run          # start the daemon on port 8082
-# or:
-java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
-```
-
-Then open:
-
-- **Admin Panel** — `http://localhost:8082/hashtag-cms/admin/dashboard`
-- **Frontend** — `http://localhost:8082/hashtag-cms/`
-- **REST API** — `http://localhost:8082/hashtag-cms/api/hashtagcms/` (for example `…/api/hashtagcms/health-check`)
-- **Health** — `http://localhost:8082/hashtag-cms/health` answers `Health check OK`, also before the CMS is installed, so load balancers and container probes can use it.
-
-Log in with the admin you set in step 3.
-
-Until the CMS is installed, every page answers **503 "Site is not installed"** with a link to
-`/install` (as the PHP edition does), or a JSON body when the client asks for JSON. The installer,
-the API, `/health`, static files and uploads are not blocked. Once an admin exists the check is
-never made again.
-
-### Docker
-
-```bash
-export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'   # or put them in .env
-docker compose up -d --build   # the bundle and its own MySQL 8.4
-# http://localhost:8082/hashtag-cms/install   (then admin /admin, API /api/hashtagcms, site /)
-```
-
-- The MySQL database is `hashtagcms`, used by the account `hashtagcms` with `DB_PASSWORD`. Set
-  `DB_PASSWORD` and `DB_ROOT_PASSWORD` before the first start; the defaults (`change-me`) are only for a
-  local try-out.
-- The app runs as an ordinary user (`hashtagcms`), not root.
-- Uploaded media goes to the `hashtagcms-uploads` volume (`/app/uploads`), so it survives a rebuild. The
-  database is in the `hashtagcms-db` volume.
-- The container health check calls `/hashtag-cms/health`.
-- `.dockerignore` keeps `.env`, `target/`, `node_modules/`, uploads and SQLite files out of the image.
-
-See [Run the bundle with Docker](../README.md#run-the-bundle-with-docker) for `cms:install` inside the container.
-
----
-
-## B — Add modules to your own app
-
-Import the BOM, then add the modules you need — no per-dependency versions:
+**Maven** (`pom.xml`):
 
 ```xml
+<properties>
+  <hashtagcms.version>1.0.0</hashtagcms.version>
+</properties>
+
 <dependencyManagement>
   <dependencies>
     <dependency>
@@ -151,30 +111,638 @@ Import the BOM, then add the modules you need — no per-dependency versions:
 </dependencyManagement>
 
 <dependencies>
-  <dependency><groupId>org.hashtagcms</groupId><artifactId>hashtagcms-admin</artifactId></dependency>
-  <dependency><groupId>org.hashtagcms</groupId><artifactId>hashtagcms-api</artifactId></dependency>
+  <dependency>
+    <groupId>org.hashtagcms</groupId>
+    <artifactId>hashtagcms-starter</artifactId>
+  </dependency>
 </dependencies>
 ```
 
-Or add `hashtagcms-starter` alone to get the API, admin and frontend in one dependency.
-Artifacts are published to Maven Central, so no extra repository is needed. Your plain `@SpringBootApplication` needs
-no `@ComponentScan` / `@EntityScan`; the modules auto-configure themselves.
+**Gradle** (`build.gradle`):
 
-Configure the datasource, then provision the schema either with
-[`cms:install`](02-console-commands.md#cmsinstall) or by enabling Flyway on startup:
-
-```properties
-spring.flyway.enabled=true
-spring.flyway.baseline-on-migrate=true
+```groovy
+dependencies {
+    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+    implementation 'org.hashtagcms:hashtagcms-starter'
+}
 ```
 
-The web installer (`/install`) and the "Site is not installed" page belong to the bundle
-(`hashtagcms-app`), not to the modules: in your own app, install with `cms:install` (run with the bundle
-jar, see [Consumer Setup Guide](10-consumer-setup-guide.md#4-set-up-the-database)) or Flyway.
+Your `@SpringBootApplication` class needs nothing extra: no `@ComponentScan`, `@EntityScan` or
+`@EnableJpaRepositories`. HashtagCMS adds its own entities and repositories next to yours, and your own entities keep
+working.
+
+### A2. Things to check in an existing app
+
+**Where the CMS lives (context path and prefixes).** `server.servlet.context-path` applies to your whole app, so it
+moves your own URLs too. To move only the CMS, change its prefixes:
+
+```properties
+htcms.admin.prefix=/admin              # the admin panel
+htcms.api.route-prefix=api/hashtagcms  # the REST API
+```
+
+**Who owns `/`.** The website serves `/` (the CMS home page) and every path your app doesn't map. Your own mappings,
+such as `/shop` or `/account/orders`, still win, because a fixed path beats the website's catch-all. Only `/` itself
+can't be shared: if your app also maps `/`, requests to it fail with "Ambiguous handler methods mapped for '/'". Remove
+one of the two, or leave out the website (add `hashtagcms-api` and `hashtagcms-admin` instead of the starter).
+
+**Security.** The admin panel secures itself: every page under `/admin` needs a signed-in staff user, and guests are
+sent to its sign-in page at `/admin/login`, which also has forgot and reset password, remember-me and logout
+(`/admin/logout`). Visitor accounts can't sign in there. This stays in force when your app defines its own
+`SecurityFilterChain`, so your rules can't leave the admin open by accident. To replace the admin's security with your
+own, declare a `SecurityFilterChain` bean named `htcmsAdminSecurityFilterChain`.
+
+The website's sign-in (`/login`, `/logout`) is HashtagCMS's default security for the rest of the app. It steps aside
+as soon as your app defines its own `SecurityFilterChain`; your chain then decides about every path outside `/admin`.
+HashtagCMS signs people in against its own `users` table.
+
+**Database tables and Flyway.** The CMS tables go into your app's database (its `spring.datasource`). Run
+`cms:install` once ([above](#creating-the-tables-and-the-first-admin)). It doesn't matter whether the database already
+has your tables or whether your app uses Flyway: the CMS has its own scripts and history table, and leaves yours alone.
+
+### A3. Configure
+
+Add to your `application.properties` only what differs from the defaults:
+
+```properties
+# Recommended: no database session held open while a page is drawn (the bundle's default)
+spring.jpa.open-in-view=false
+
+# The website finds the site by the request's host. When the host isn't the site's domain
+# from cms:install, map it, or set a default site context:
+htcms.frontend.domains=www.example.com=my-site
+# htcms.frontend.site=my-site
+```
+
+Every key is in the [Configuration Reference](04-config-reference.md).
+
+### A4. Install, run, check
+
+1. Build your app and run `cms:install` with its jar ([Creating the tables and the first admin](#creating-the-tables-and-the-first-admin)).
+2. Start your app as usual (`./mvnw spring-boot:run` or `./gradlew bootRun`).
+3. Open (Spring Boot's default port 8080, no context path):
+
+| What | URL |
+|---|---|
+| Website | `http://localhost:8080/` |
+| Admin | `http://localhost:8080/admin` (sends you to `/admin/login`; sign in with the admin from `cms:install`) |
+| API | `http://localhost:8080/api/hashtagcms/health-check` answers `{"result":"okay"}` |
+| Health | `http://localhost:8080/health` answers `Health check OK` |
 
 ---
 
-## Next Steps
+## B. Start a new project that uses HashtagCMS as a dependency
 
-- [Console Commands](02-console-commands.md) — the `./htcms` console
-- [Configuration](03-configuration.md) — configure your CMS
+### B1. Create the project
+
+Use [start.spring.io](https://start.spring.io) with **Spring Boot 4.2.x**, **Java 21**, and Maven or Gradle (Groovy).
+You don't need to pick any dependencies there: the starter brings web, security, JPA and Thymeleaf. Or write the
+files below by hand.
+
+### B2. Build file
+
+**Maven** (`pom.xml`, complete):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.example</groupId>
+  <artifactId>my-site</artifactId>
+  <version>0.0.1-SNAPSHOT</version>
+
+  <properties>
+    <java.version>21</java.version>
+    <hashtagcms.version>1.0.0</hashtagcms.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.hashtagcms</groupId>
+        <artifactId>hashtagcms-bom</artifactId>
+        <version>${hashtagcms.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.hashtagcms</groupId>
+      <artifactId>hashtagcms-starter</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+
+**Gradle** (`settings.gradle` holds `rootProject.name = 'my-site'`; `build.gradle`, complete):
+
+```groovy
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.2.0'
+}
+
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+    implementation 'org.hashtagcms:hashtagcms-starter'
+}
+```
+
+### B3. Application class and settings
+
+`src/main/java/com/example/site/MySiteApplication.java`:
+
+```java
+package com.example.site;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class MySiteApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(MySiteApplication.class, args);
+    }
+}
+```
+
+`src/main/resources/application.properties`:
+
+```properties
+spring.application.name=my-site
+
+spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+# PostgreSQL: jdbc:postgresql://localhost:5432/mycms    SQLite: jdbc:sqlite:./mycms.db
+spring.datasource.username=mycms
+spring.datasource.password=change-me
+
+spring.jpa.open-in-view=false
+```
+
+### B4. Install, run, check
+
+```bash
+# 1. an empty database (MySQL; PostgreSQL: createdb mycms; SQLite needs nothing)
+mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# 2. tables, CMS data and your admin, with your app's own jar
+./mvnw package -DskipTests    # or: ./gradlew bootJar  (then build/libs/...)
+java -jar target/my-site-0.0.1-SNAPSHOT.jar cms:install \
+    --admin-email you@example.com --admin-password 'Choose-a-strong-one1!' --site-domain http://localhost:8080
+
+# 3. run
+./mvnw spring-boot:run        # or: ./gradlew bootRun
+```
+
+Check the same URLs as in [A4](#a4-install-run-check): the website at `http://localhost:8080/`, the admin at
+`/admin`, the API at `/api/hashtagcms/health-check`.
+
+---
+
+## C. Clone from GitHub and run
+
+This runs the **bundle** (`hashtagcms-app`): API, admin and website in one jar, plus the web installer, the `cms:*`
+console and the "Site is not installed" page.
+
+### 1. Get the code and build
+
+```bash
+git clone https://github.com/hashtagcms/hashtagcms-java.git
+cd hashtagcms-java
+mvn -DskipTests -pl hashtagcms-app -am package    # the bundle jar only
+# or: mvn -DskipTests install                     # also copies every module to ~/.m2, for paths A, B, D, E and F
+```
+
+The jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`. (`./cms build` does the same after rebuilding the
+assets.)
+
+### 2. Point it at a database
+
+Copy [`.env.example`](../.env.example) to `.env` and edit it. Both scripts, `./cms` (the server) and `./htcms` (the CMS
+commands), read it, and git ignores it. Or export the variables in your shell.
+
+```bash
+SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/hashtagcms
+# PostgreSQL: jdbc:postgresql://localhost:5432/hashtagcms
+# SQLite (no server, nothing to create): jdbc:sqlite:./hashtagcms.db
+SPRING_DATASOURCE_USERNAME=root
+SPRING_DATASOURCE_PASSWORD=secret
+```
+
+With nothing set, the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password. For MySQL,
+MariaDB or PostgreSQL, create the empty database first (as in [B4](#b4-install-run-check)).
+
+### 3. Install
+
+```bash
+./htcms cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
+```
+
+Or skip the command and use the **web installer**: start the server (step 4) and open
+`http://localhost:8082/hashtag-cms/install`. It creates the tables, loads the CMS data, and asks for the site and your
+admin. The first browser to open it owns the install; others see "installation in progress" (free it with
+`./htcms cms:install-unlock`, or wait 30 idle minutes). It turns itself off once an admin exists;
+`HTCMS_INSTALLER_ENABLED=false` removes it.
+
+### 4. Run and check
+
+```bash
+./cms run     # in the background (./cms status, ./cms stop); or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+```
+
+| What | URL |
+|---|---|
+| Website | `http://localhost:8082/hashtag-cms/` |
+| Admin | `http://localhost:8082/hashtag-cms/admin` |
+| API | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
+| Health | `http://localhost:8082/hashtag-cms/health` (works before install too) |
+
+The port is `SERVER_PORT` (8082) and the path is `SERVER_SERVLET_CONTEXT_PATH` (`/hashtag-cms`; set `/` to serve from
+the root). Until the CMS is installed, pages answer 503 "Site is not installed" with a link to `/install`.
+
+Day-to-day commands are in [RUNNING.md](../RUNNING.md).
+
+### Docker
+
+```bash
+export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'   # or put them in .env
+docker compose up -d --build        # the bundle and its own MySQL 8.4
+docker compose exec app java -jar app.jar cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
+# or open http://localhost:8082/hashtag-cms/install
+```
+
+Same port and path as above. Uploaded media is kept in the `hashtagcms-uploads` volume and the database in
+`hashtagcms-db`. To use a database you already run, delete the `db` service and set `SPRING_DATASOURCE_URL`.
+
+---
+
+## D. API only
+
+A server that answers only the REST API: for a mobile app, a JavaScript site, or a website on another server
+(path E).
+
+**Maven:**
+
+```xml
+<dependency>
+  <groupId>org.hashtagcms</groupId>
+  <artifactId>hashtagcms-api</artifactId>
+</dependency>
+```
+
+**Gradle:**
+
+```groovy
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation 'org.hashtagcms:hashtagcms-api'
+```
+
+The rest of the build file and the application class are as in
+[B](#b-start-a-new-project-that-uses-hashtagcms-as-a-dependency).
+
+**Settings:**
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+spring.datasource.username=mycms
+spring.datasource.password=change-me
+spring.jpa.open-in-view=false
+
+htcms.api.route-prefix=api/hashtagcms   # the default; blank serves the API from the root
+htcms.api.etag.enabled=true             # the default: GET answers carry an ETag, and If-None-Match gets 304
+# Only when a website in api mode (path E) reads this API: the same key on both sides
+htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY:}
+```
+
+**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check).
+
+**Check it works:**
+
+```bash
+curl http://localhost:8080/api/hashtagcms/health-check
+# {"result":"okay"}
+curl "http://localhost:8080/api/hashtagcms/public/configs/v1/site-configs?site=<site context>"
+```
+
+`/` answers 404 on an API-only server: there is no website.
+
+**Tokens.** `public/...` routes need no token. A visitor signs in with
+`POST /api/hashtagcms/public/user/v1/login` (JSON `{"email": "...", "password": "..."}`), which returns
+`token.access_token`. Send it as `Authorization: Bearer <token>` to the `user/...` routes, such as
+`POST /api/hashtagcms/user/v1/logout`. Without a token they answer 401.
+
+**CORS.** HashtagCMS sets no CORS rules. If a browser page on another origin calls the API, allow that origin in your
+app:
+
+```java
+@Configuration
+public class CorsConfig implements WebMvcConfigurer {
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/hashtagcms/**")
+                .allowedOrigins("https://app.example.com")
+                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedHeaders("*")
+                .exposedHeaders("ETag");
+    }
+}
+```
+
+The endpoints have the same paths and JSON as the PHP edition's API.
+
+---
+
+## E. Website only (no database)
+
+The website alone, with no database of its own: every page, setting and sign-in comes from a HashtagCMS API over HTTP
+(a Java one from path A, B, C or D, or a PHP one). There is nothing to install on this server.
+
+**Maven:**
+
+```xml
+<dependency>
+  <groupId>org.hashtagcms</groupId>
+  <artifactId>hashtagcms-frontend</artifactId>
+</dependency>
+```
+
+**Gradle:**
+
+```groovy
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation 'org.hashtagcms:hashtagcms-frontend'
+```
+
+No `spring.datasource` settings: the jar has no JDBC driver, JPA or Flyway in it.
+
+**Settings:**
+
+```properties
+htcms.frontend.data.mode=api
+# The API's base URL, including its prefix (for the bundle: .../hashtag-cms/api/hashtagcms)
+htcms.frontend.data.api-base-url=https://api.example.com/api/hashtagcms
+# Every host this website answers on, mapped to its site context (required in api mode)
+htcms.frontend.domains=www.example.com=my-site,localhost=my-site
+# The same key as the API's htcms.api.internal-key (recommended)
+htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY:}
+```
+
+Without `htcms.frontend.data.mode=api` the app refuses to start and says why, since it has no database to read.
+Without the internal key it starts with a warning, and the API then hides login-required content from this website
+and rate-limits all its visitors as one.
+
+**Check it works:** `http://localhost:8080/` shows the home page, and `http://localhost:8080/health` answers
+`Health check OK`.
+
+The website keeps its own copy of the API's answers (site config 60 minutes, pages 30 minutes). How to shorten that,
+or clear it after an edit, is in [Headless Frontend → Caching](15-headless-frontend.md#caching-in-api-mode).
+
+---
+
+## F. Admin panel only
+
+### F1. Dependencies and settings
+
+**Maven:**
+
+```xml
+<dependency>
+  <groupId>org.hashtagcms</groupId>
+  <artifactId>hashtagcms-admin</artifactId>
+</dependency>
+```
+
+**Gradle:**
+
+```groovy
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation 'org.hashtagcms:hashtagcms-admin'
+```
+
+**Settings:**
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+spring.datasource.username=mycms
+spring.datasource.password=change-me
+spring.jpa.open-in-view=false
+htcms.admin.prefix=/admin   # the default
+```
+
+**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check).
+
+### F2. Sign in
+
+Open `http://localhost:8080/admin`. It sends you to the admin's own sign-in page, `/admin/login`; sign in with the
+admin from `cms:install`, and the dashboard opens. Forgot password, remember-me and logout are there too, so an
+admin-only server needs nothing else.
+
+---
+
+## Split deployment: API, admin and website on separate servers
+
+Each part runs as its own small Spring Boot app (paths D, F and E), and the API and admin share one database:
+
+```
+   admin server (F)  hashtagcms-admin ──────┐
+                                            ├── database
+   api server (D)    hashtagcms-api ────────┘
+          ▲
+          │ HTTP: htcms.frontend.data.api-base-url + the internal key
+          │
+   web server (E)    hashtagcms-frontend, no database
+```
+
+The web server can read the database directly instead: give it `hashtagcms-frontend` **and** `hashtagcms-api`, the
+database settings, and leave `htcms.frontend.data.mode` at its default (`database`).
+
+Sample settings (environment variables work as well, for example `HTCMS_FRONTEND_DATA_MODE=api`):
+
+**api server**
+
+```properties
+server.port=8080
+spring.datasource.url=jdbc:mysql://db:3306/hashtagcms
+spring.datasource.username=hashtagcms
+spring.datasource.password=${DB_PASSWORD}
+htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY}
+```
+
+**admin server**
+
+```properties
+server.port=8080
+spring.datasource.url=jdbc:mysql://db:3306/hashtagcms
+spring.datasource.username=hashtagcms
+spring.datasource.password=${DB_PASSWORD}
+```
+
+**web server**
+
+```properties
+server.port=8080
+htcms.frontend.data.mode=api
+htcms.frontend.data.api-base-url=http://api:8080/api/hashtagcms
+htcms.frontend.domains=www.example.com=my-site
+htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY}
+```
+
+Things to plan for:
+
+- **Uploaded media.** The admin saves uploads on its own disk by default. When the website runs elsewhere, use shared
+  storage: `htcms.storage.driver=s3`, `minio` or `gcs` (see
+  [Configuration → Media & File Storage](03-configuration.md#media--file-storage-pluggable-drivers)).
+- **Caches.** Each server caches in its own memory. An edit in the admin reaches the website when its copy expires;
+  see [Headless Frontend → Caching](15-headless-frontend.md#caching-in-api-mode) for shorter lifetimes and clearing.
+- **Background jobs** (site clone, language copy) belong to the admin module and run on the admin server, with the
+  default `htcms.jobs.driver=database`; see [Configuration → Background jobs](03-configuration.md#background-jobs).
+
+### docker-compose example
+
+The folders `api-server`, `admin-server` and `web-server` are the three apps (each built with `mvn package` first).
+The admin app's image also runs `cms:install` once. Each app folder has this `Dockerfile`:
+
+```dockerfile
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+COPY target/*.jar app.jar
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+`docker-compose.yml`:
+
+```yaml
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: hashtagcms
+      MYSQL_USER: hashtagcms
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-root}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u hashtagcms -p\"$$MYSQL_PASSWORD\""]
+      interval: 5s
+      retries: 20
+
+  # Run once: docker compose --profile install run --rm install
+  install:
+    profiles: ["install"]
+    build: ./admin-server
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/hashtagcms
+      SPRING_DATASOURCE_USERNAME: hashtagcms
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-change-me}
+    command: ["cms:install", "--admin-email", "you@example.com", "--admin-password", "${ADMIN_PASSWORD:-Change-me-now1!}",
+              "--site-context", "my-site", "--site-domain", "http://localhost:8080"]
+
+  api:
+    build: ./api-server
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8081:8080"]
+    environment: &db
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/hashtagcms
+      SPRING_DATASOURCE_USERNAME: hashtagcms
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-change-me}
+      HTCMS_API_INTERNAL_KEY: ${HTCMS_API_INTERNAL_KEY:-change-me-too}
+
+  admin:
+    build: ./admin-server
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["8082:8080"]
+    environment: *db
+
+  web:
+    build: ./web-server
+    depends_on: [api]
+    ports: ["8080:8080"]
+    environment:
+      SERVER_PORT: 8080
+      HTCMS_FRONTEND_DATA_MODE: api
+      HTCMS_FRONTEND_DATA_API_BASE_URL: http://api:8080/api/hashtagcms
+      HTCMS_FRONTEND_DOMAINS: localhost=my-site
+      HTCMS_API_INTERNAL_KEY: ${HTCMS_API_INTERNAL_KEY:-change-me-too}
+
+volumes:
+  db-data:
+```
+
+```bash
+docker compose --profile install run --rm install   # once
+docker compose up -d --build
+# website http://localhost:8080/   admin http://localhost:8082/admin   API http://localhost:8081/api/hashtagcms/health-check
+```
+
+---
+
+## Before going to production (all paths)
+
+- Set `htcms.security.remember-me-key` (`REMEMBER_ME_KEY`, for example from `openssl rand -base64 32`), or remember-me
+  logins don't survive a restart.
+- Set `htcms.security.password-reset.base-url` to your public URL and configure `spring.mail.*`, so reset emails go out.
+- Set `htcms.security.registration-enabled=false` if only staff should create accounts.
+- Bundle only: set `HTCMS_INSTALLER_ENABLED=false` if you install with `cms:install`.
+- Keep uploads on lasting storage: a persistent `uploads/` folder, or `htcms.storage.driver=s3`, `minio` or `gcs`.
+- Give the admin a strong password (`cms:user-password <email> <password>`).
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Could not find artifact org.hashtagcms:...` | Before the Maven Central release, or a mirror blocks it | `mvn -DskipTests install` in a clone, and `mavenLocal()` in Gradle |
+| The website's `/` answers 404 "No page exists" | The request's host isn't the site's domain | Set `htcms.frontend.domains=<host>=<context>` or `htcms.frontend.site=<context>`, or install with the right `--site-domain` |
+| `Ambiguous handler methods mapped for '/'` | Your app and the website both map `/` | See [Who owns `/`](#a2-things-to-check-in-an-existing-app) |
+| `no such table` for a CMS table | Tables not created | Run `cms:install` with your app's jar, or set `htcms.db.migrate=true` |
+| Admin opens but has no sites or modules | Tables created by `htcms.db.migrate`, CMS data not loaded | Run `cms:install` once |
+| A website-only app stops at startup asking for `api` mode | `htcms.frontend.data.mode` not set | Set it to `api`, with `api-base-url` and `domains` (path E) |
+| Can't sign in | No admin yet | `cms:install --admin-email ... --admin-password ...`, or `cms:user-password <email> <password>` |
+
+## Next steps
+
+- [Configuration](03-configuration.md) and the [Configuration Reference](04-config-reference.md)
+- [Console Commands](02-console-commands.md): `cms:install` and the other `cms:*` commands
+- [Extending HashtagCMS](07-extending-hashtagcms.md): your own admin modules, overriding shipped controllers
+- [Headless Frontend](15-headless-frontend.md): how `api` mode works
+- [Running Without a Database Server](09-running-without-a-database.md): SQLite and in-memory H2

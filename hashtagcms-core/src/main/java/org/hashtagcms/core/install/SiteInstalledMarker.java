@@ -1,4 +1,4 @@
-package org.hashtagcms.app.install;
+package org.hashtagcms.core.install;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 

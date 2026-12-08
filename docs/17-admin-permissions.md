@@ -68,7 +68,7 @@ the usual checks: you still need the Authors or Roles module, and its edit or de
 
 In **Admin > Permissions**, add a row with the name you will use in code, such as `export`, and tick it for the
 roles that should have it in **Admin > Roles rights**. A module or package can insert the row in a Flyway migration
-instead; ship it in all three folders (`db/migration/mysql`, `postgresql`, `sqlite`).
+instead; ship it in all three folders (`db/hashtagcms/mysql`, `postgresql`, `sqlite`).
 
 Rights are read from the database on each check, so a new permission works at once.
 

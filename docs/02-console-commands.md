@@ -53,6 +53,11 @@ Options are `--kebab-case`; quote values that contain spaces.
 
 Install HashtagCMS: create the schema and seed data.
 
+For a first install step by step, see the [Installation Guide](01-installation.md#creating-the-tables-and-the-first-admin).
+Apps that use HashtagCMS as a dependency run it with their own jar, with the same options:
+`java -jar my-app.jar cms:install --admin-email you@co.com --admin-password 'Secret1!'` (it starts without the web
+server and exits when done). The other `cms:*` commands are in the bundle only.
+
 **Usage**:
 ```bash
 ./htcms cms:install
@@ -63,7 +68,7 @@ Install HashtagCMS: create the schema and seed data.
 **What it does**:
 - Verifies the database connection
 - Creates the schema by running the bundled Flyway migrations for the connected database
-  (`db/migration/mysql` for MySQL and MariaDB, `postgresql`, or `sqlite`, picked from the JDBC URL)
+  (`db/hashtagcms/mysql` for MySQL and MariaDB, `postgresql`, or `sqlite`, picked from the JDBC URL)
 - Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
   (foreign-key checks are disabled during the load)
 - With `--admin-email`, finishes the install as the browser installer would (PHP: the same): names the
@@ -311,7 +316,7 @@ everything as options.
 | `…/admin/cmsmodel/BrandLangWrapper.java` | lang wrapper (only with `--with-lang`) |
 | `…/admin/controller/BrandController.java` | controller with a working `/save` |
 | `…/templates/views/be/modern/brand/addedit.html` | add/edit form |
-| `…/core/resources/db/migration/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
+| `…/core/resources/db/hashtagcms/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
 | `cms_modules` row | left-nav entry |
 
 **Where files land** — when run inside the HashtagCMS monorepo, files are written

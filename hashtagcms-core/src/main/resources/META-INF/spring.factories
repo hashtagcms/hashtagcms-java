@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+org.hashtagcms.core.install.CmsCommandEnvironmentPostProcessor,\
+org.hashtagcms.core.db.FlywayDefaultsEnvironmentPostProcessor

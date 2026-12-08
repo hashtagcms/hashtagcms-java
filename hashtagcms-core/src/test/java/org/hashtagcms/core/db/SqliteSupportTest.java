@@ -30,7 +30,7 @@ class SqliteSupportTest {
     void dialectStrings() {
         assertEquals(DatabaseVendor.SQLITE, DatabaseVendor.fromProductName("SQLite"));
         assertFalse(sqlite.isMySqlFamily());
-        assertEquals("classpath:db/migration/sqlite", sqlite.migrationLocation());
+        assertEquals("classpath:db/hashtagcms/sqlite", sqlite.migrationLocation());
         assertEquals("\"group\"", sqlite.quote("`group`"));
         assertEquals("platform_id IS ?", sqlite.nullSafeEquals("platform_id"));
         assertEquals(" LIMIT -1", sqlite.noLimit());
@@ -49,7 +49,7 @@ class SqliteSupportTest {
 
         List<String> tables = jdbc.queryForList(sqlite.listTablesSql(false), String.class);
         assertTrue(tables.contains("sites") && tables.contains("users"));
-        assertFalse(tables.contains("flyway_schema_history") || tables.contains("scheduled_tasks"));
+        assertFalse(tables.contains("htcms_schema_history") || tables.contains("scheduled_tasks"));
         assertEquals(List.of("hooks"), jdbc.queryForList(sqlite.listTablesSql(true), String.class, "hook%")
                 .stream().filter(t -> t.equals("hooks")).toList());
         assertEquals("id", jdbc.queryForList(sqlite.listColumnsSql(), String.class, "sites").get(0));

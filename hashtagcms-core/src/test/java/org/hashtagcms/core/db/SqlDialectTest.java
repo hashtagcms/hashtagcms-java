@@ -25,9 +25,9 @@ class SqlDialectTest {
 
     @Test
     void mariadbAndH2UseTheMysqlMigrations() {
-        assertEquals("classpath:db/migration/mysql", SqlDialect.of(DatabaseVendor.MARIADB).migrationLocation());
-        assertEquals("classpath:db/migration/mysql", SqlDialect.of(DatabaseVendor.H2).migrationLocation());
-        assertEquals("classpath:db/migration/postgresql", postgres.migrationLocation());
+        assertEquals("classpath:db/hashtagcms/mysql", SqlDialect.of(DatabaseVendor.MARIADB).migrationLocation());
+        assertEquals("classpath:db/hashtagcms/mysql", SqlDialect.of(DatabaseVendor.H2).migrationLocation());
+        assertEquals("classpath:db/hashtagcms/postgresql", postgres.migrationLocation());
     }
 
     @Test

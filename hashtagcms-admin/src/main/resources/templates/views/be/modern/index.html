@@ -89,7 +89,7 @@
     <div th:replace="~{views/be/modern/common/components :: components}">Components</div>
 </div>
 
-<form id="logout-form" th:action="@{/logout}" method="POST" class="hidden">
+<form id="logout-form" th:action="@{${adminPrefix != null ? adminPrefix : '/admin'} + '/logout'}" method="POST" class="hidden">
     <input type="hidden" th:name="${_csrf != null ? _csrf.parameterName : '_csrf'}" th:value="${_csrf != null ? _csrf.token : ''}"/>
 </form>
 

@@ -20,7 +20,7 @@ public enum DatabaseVendor {
         this.migrationFolder = migrationFolder;
     }
 
-    /** Folder under {@code db/migration} holding this vendor's Flyway scripts. */
+    /** Folder under {@code db/hashtagcms} holding this vendor's Flyway scripts. */
     public String migrationFolder() {
         return migrationFolder;
     }

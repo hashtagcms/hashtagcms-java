@@ -2,9 +2,9 @@ package org.hashtagcms.app.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.flywaydb.core.Flyway;
-import org.hashtagcms.app.install.AdminAccountProvisioner;
+import org.hashtagcms.core.install.AdminAccountProvisioner;
 import org.hashtagcms.app.install.InstallClaim;
-import org.hashtagcms.app.install.SeedLoader;
+import org.hashtagcms.core.install.SeedLoader;
 import org.hashtagcms.core.db.CmsMigrations;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -350,7 +350,7 @@ public class InstallController {
                 jdbc.update("UPDATE sites SET name = ?, domain = ?, context = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
                         siteName, siteDomain, siteContext);
                 jdbc.update("UPDATE site_langs SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE site_id = 1", siteTitle);
-                org.hashtagcms.app.install.SiteInstalledMarker.mark(jdbc);
+                org.hashtagcms.core.install.SiteInstalledMarker.mark(jdbc);
             }
             AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
                     userRepository, jdbc, passwordEncoder(), name, email, password);

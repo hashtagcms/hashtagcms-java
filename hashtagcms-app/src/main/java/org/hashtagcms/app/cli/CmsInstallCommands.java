@@ -2,26 +2,18 @@ package org.hashtagcms.app.cli;
 
 import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.core.repo.jparepos.UserRepository;
-import org.flywaydb.core.Flyway;
-import org.hashtagcms.core.db.CmsMigrations;
 import org.hashtagcms.core.event.HashtagCmsInstalledEvent;
-import org.springframework.core.io.Resource;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.hashtagcms.app.install.AdminAccountProvisioner;
 import org.hashtagcms.app.install.InstallClaim;
-import org.hashtagcms.app.install.LanguageInstaller;
-import org.hashtagcms.app.install.SeedLoader;
+import org.hashtagcms.core.install.CmsInstaller;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.shell.core.command.annotation.Argument;
 import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.Option;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
-import java.sql.Connection;
-import java.util.List;
-import java.util.Map;
 
 /**
  * {@code cms:install} — the Java counterpart of the PHP install command: it
@@ -74,76 +66,13 @@ public class CmsInstallCommands {
             @Option(longName = "site-domain", description = "Site domain, scheme://host[:port] (default: htcms.admin.app-url / APP_URL, else http://localhost:<server.port>)") String siteDomain,
             @Option(longName = "site-context", description = "Site context (default: a new UUID)") String siteContext) {
 
-        StringBuilder out = new StringBuilder();
+        return installer().install(new CmsInstaller.Options(langs, schemaOnly, force, adminEmail, adminPassword,
+                adminName, siteName, siteTitle, siteDomain, siteContext));
+    }
 
-        // 1) Connection check
-        String db;
-        try (Connection c = dataSource.getConnection()) {
-            db = c.getCatalog();
-            out.append("Connected to database: ").append(db).append('\n');
-        } catch (Exception e) {
-            return "Cannot connect to the database: " + e.getMessage();
-        }
-
-        // 2) Schema (Flyway baseline)
-        try {
-            Flyway flyway = CmsMigrations.flyway(dataSource);
-            var result = flyway.migrate();
-            out.append("Schema: applied ").append(result.migrationsExecuted)
-               .append(" migration(s); schema is up to date.\n");
-        } catch (Exception e) {
-            return out + "Schema creation failed: " + e.getMessage();
-        }
-
-        if (schemaOnly) {
-            resetAdmin(out, adminEmail, adminPassword, adminName);
-            return out + "Done (schema only; seeding skipped).";
-        }
-
-        // 3) Seed from classpath:db/seed/*.json
-        Resource[] seeds;
-        try {
-            seeds = SeedLoader.bundledSeeds();
-        } catch (Exception e) {
-            return out + "Could not locate seed resources: " + e.getMessage();
-        }
-        if (seeds.length == 0) {
-            return out + "No seed files bundled (classpath:db/seed/*.json). Schema is ready; nothing seeded.";
-        }
-        List<SeedLoader.TableResult> results;
-        try {
-            results = new SeedLoader(dataSource, objectMapper).load(seeds, force);
-        } catch (Exception e) {
-            return out + "Seeding failed: " + e.getMessage();
-        }
-        for (SeedLoader.TableResult r : results) {
-            if (r.error() != null) {
-                out.append("  WARNING seeding ").append(r.table()).append(": ").append(r.error()).append('\n');
-            } else if (!r.skipped() && r.rows() > 0) {
-                out.append("  seeded ").append(r.table()).append(" (").append(r.rows()).append(" rows)\n");
-            }
-        }
-        Map<String, Integer> t = SeedLoader.totals(results);
-        out.append("Seed: ").append(t.get("seededTables")).append(" table(s) populated (")
-           .append(t.get("totalRows")).append(" rows), ").append(t.get("skippedTables"))
-           .append(" already-populated table(s) skipped.\n");
-        if (adminEmail != null && !adminEmail.isBlank()) {
-            // As PHP's cms:install --admin-email: finish the install here, site details included.
-            configureSite(out, siteName, siteTitle, siteDomain, siteContext);
-        }
-        resetAdmin(out, adminEmail, adminPassword, adminName);
-        installLanguages(out, langs);
-        if (results.stream().anyMatch(r -> r.error() != null)) {
-            // As in PHP, add-ons are told only after a clean seed; fix the warnings above and run it again.
-            return out + "Install finished with seed warnings; add-ons were not told to register. Fix them and run "
-                    + "cms:install again, or run cms:packages-register.";
-        }
-        String failed = announce(out, HashtagCmsInstalledEvent.CONSOLE);
-        if (failed != null) {
-            return out + failed;
-        }
-        out.append("Install complete.");
-        return out.toString();
+    /** The install steps, shared with module apps (core). */
+    CmsInstaller installer() {
+        return new CmsInstaller(dataSource, objectMapper, userRepository, events, passwordEncoder(), appUrl, serverPort);
     }
 
     /**
@@ -169,15 +98,7 @@ public class CmsInstallCommands {
 
     /** Publishes the installed event; returns a failure line when a listener threw, else null. */
     String announce(StringBuilder out, String source) {
-        if (events == null) {
-            return null;
-        }
-        try {
-            events.publishEvent(new HashtagCmsInstalledEvent(source));
-            return null;
-        } catch (RuntimeException e) {
-            return "An add-on failed to register its modules: " + e.getMessage();
-        }
+        return installer().announce(out, source);
     }
 
     @org.springframework.beans.factory.annotation.Value("${spring.datasource.url:}")
@@ -202,8 +123,7 @@ public class CmsInstallCommands {
     }
 
     /** Printed by {@code cms:install} without {@code --admin-email} when there is no admin yet (PHP parity). */
-    static final String FINISH_IN_BROWSER = "No admin account was created. Open /install in a browser to create it "
-            + "and finish the setup, or run cms:install again with --admin-email.\n";
+    static final String FINISH_IN_BROWSER = CmsInstaller.FINISH_IN_BROWSER;
 
     /** APP_URL's counterpart: the default site domain for {@code cms:install --admin-email}. */
     @org.springframework.beans.factory.annotation.Value("${htcms.admin.app-url:${APP_URL:}}")
@@ -212,114 +132,18 @@ public class CmsInstallCommands {
     @org.springframework.beans.factory.annotation.Value("${server.port:8080}")
     private int serverPort = 8080;
 
-    /**
-     * PHP: {@code InstallSteps::configureSite}. Names the seeded site and sets its domain and context, once: when
-     * {@code site_installed} is already 1 (the browser installer or an earlier run did it) the site is left alone.
-     */
+    /** See {@link CmsInstaller#configureSite}. */
     void configureSite(StringBuilder out, String siteName, String siteTitle, String siteDomain, String siteContext) {
-        try {
-            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-            List<String> installed = jdbc.queryForList(
-                    "SELECT value FROM site_props WHERE site_id = 1 AND name = 'site_installed'", String.class);
-            if (!installed.isEmpty() && "1".equals(installed.get(0))) {
-                out.append("The site was already configured, so its details were left as they are.\n");
-                return;
-            }
-            String name = blankTo(siteName, "HashtagCMS");
-            String title = blankTo(siteTitle, name);
-            String domain = blankTo(siteDomain, defaultDomain());
-            String context = blankTo(siteContext, java.util.UUID.randomUUID().toString());
-            jdbc.update("UPDATE sites SET name = ?, domain = ?, context = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
-                    name, domain, context);
-            jdbc.update("UPDATE site_langs SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE site_id = 1", title);
-            org.hashtagcms.app.install.SiteInstalledMarker.mark(jdbc);
-            out.append("Site: ").append(name).append(" at ").append(domain).append(" (context ").append(context).append(").\n");
-        } catch (Exception e) {
-            out.append("WARNING: site details not set: ").append(e.getMessage()).append('\n');
-        }
+        installer().configureSite(out, siteName, siteTitle, siteDomain, siteContext);
     }
 
-    /** Scheme, host and port of APP_URL, as the browser installer stores it; else this server on localhost. */
+    /** See {@link CmsInstaller#defaultDomain}. */
     String defaultDomain() {
-        String url = appUrl == null ? "" : appUrl.trim();
-        if (!url.isEmpty()) {
-            try {
-                java.net.URI u = java.net.URI.create(url);
-                if (u.getHost() != null) {
-                    String scheme = u.getScheme() == null ? "http" : u.getScheme();
-                    return scheme + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
-                }
-            } catch (IllegalArgumentException ignored) {
-                // fall through to localhost
-            }
-        }
-        return "http://localhost:" + serverPort;
+        return installer().defaultDomain();
     }
 
-    private static String blankTo(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value.trim();
-    }
-
-    private void resetAdmin(StringBuilder out, String email, String password) {
-        resetAdmin(out, email, password, null);
-    }
-
-    /**
-     * Creates or resets the admin after seeding. With {@code --admin-email} that account is created or reset (a random
-     * password is generated when {@code --admin-password} is missing, printed once, never stored in plain text).
-     * Without it no account is made, as in PHP: an admin would mark the site installed and lock /install, so the
-     * browser installer finishes the setup instead.
-     */
-    private void resetAdmin(StringBuilder out, String email, String password, String name) {
-        try {
-            if (email == null || email.isBlank()) {
-                if (!staffUserExists()) {
-                    out.append(FINISH_IN_BROWSER);
-                }
-                return;
-            }
-            AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
-                    userRepository, new JdbcTemplate(dataSource), passwordEncoder(), name, email, password);
-            out.append("Admin ").append(r.created() ? "account created" : "password reset")
-               .append(" for ").append(r.email()).append(".\n");
-            if (r.generatedPassword() != null) {
-                out.append("Generated admin password (shown once, change it after signing in): ")
-                   .append(r.generatedPassword()).append('\n');
-            }
-        } catch (Exception e) {
-            out.append("WARNING: admin reset failed: ").append(e.getMessage()).append('\n');
-        }
-    }
-
-    /**
-     * PHP: {@code cms:install --langs=en,hi}. The seed carries the default language; any
-     * other requested language is added to every seeded site with its {@code *_langs}
-     * content copied from the default language (see {@link LanguageInstaller}).
-     */
+    /** See {@link CmsInstaller#installLanguages}. */
     void installLanguages(StringBuilder out, String langs) {
-        List<String> isoCodes = LanguageInstaller.parse(langs);
-        if (isoCodes.isEmpty()) {
-            isoCodes = List.of("en");
-        }
-        try {
-            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-            List<Long> siteIds = jdbc.queryForList("SELECT id FROM sites ORDER BY id", Long.class);
-            if (siteIds.isEmpty()) {
-                out.append("Languages: no site to link ").append(String.join(",", isoCodes)).append(" to.\n");
-                return;
-            }
-            LanguageInstaller installer = new LanguageInstaller(jdbc);
-            for (Long siteId : siteIds) {
-                out.append(installer.install(isoCodes, siteId)).append('\n');
-            }
-        } catch (Exception e) {
-            out.append("WARNING: language install failed: ").append(e.getMessage()).append('\n');
-        }
-    }
-
-    private boolean staffUserExists() {
-        Long n = new JdbcTemplate(dataSource).queryForObject(
-                "SELECT COUNT(*) FROM users WHERE user_type = 'Staff'", Long.class);
-        return n != null && n > 0;
+        installer().installLanguages(out, langs);
     }
 }

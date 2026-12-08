@@ -41,7 +41,7 @@ Three things connect your app to the libraries — all in **your** app, none in 
 
 ### 1. Dependencies
 In your own app, import `hashtagcms-bom` (or add `hashtagcms-starter`) and declare the modules you need
-with **no version numbers**; see the [Consumer Setup Guide](10-consumer-setup-guide.md#2-add-the-dependencies).
+with **no version numbers**; see [Installation → A1](01-installation.md#a1-dependencies).
 The example lives inside this repository, so it takes its versions from the root `pom.xml` as its Maven
 parent instead. It pulls `-admin`, `-api`, `-frontend`, `-core` (to extend the shipped entities),
 `-contract`, H2 at runtime, plus `hashtagcms-testkit` at `test` scope.

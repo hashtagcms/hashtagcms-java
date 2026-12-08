@@ -50,8 +50,8 @@ class EnabledCacheConfig {
      *   <li><b>{@code @JsonUnwrapped} composite ids</b> (e.g. {@code SiteLang.siteLangId})
      *       — default typing cannot write a type id onto an unwrapped property, which threw
      *       {@code FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS}. Disabling that feature makes Jackson
-     *       serialize the unwrapped id without a type id; it deserializes fine because the
-     *       embedded-id type is concrete.</li>
+     *       serialize the unwrapped id without a type id, and each embedded-id class carries
+     *       {@code @JsonTypeInfo(use = NONE)} so reading it back doesn't expect one either.</li>
      * </ul>
      *
      * <p>Default typing ({@code @class}) is activated to match

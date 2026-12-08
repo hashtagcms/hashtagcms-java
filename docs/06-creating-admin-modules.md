@@ -38,7 +38,7 @@ That single command generates **all** of these and inserts the sidebar menu row:
 | `…/admin/cmsmodel/BrandLangWrapper.java` | lang wrapper (with `--with-lang`) |
 | `…/admin/controller/BrandController.java` | controller with a working `/save` |
 | `…/templates/views/be/modern/brand/addedit.html` | add/edit form |
-| `…/core/resources/db/migration/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
+| `…/core/resources/db/hashtagcms/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
 | `cms_modules` row | left-nav entry |
 
 Field types for `--fields`: `string`, `text`, `int`, `long`, `bool`, `decimal`, `date`
@@ -207,7 +207,7 @@ Model it on `CountryLang.java`: a composite `@EmbeddedId` of `(brandId, langId)`
 ### 3. Table(s) — Flyway migration
 
 Add `V<n>__create_brands.sql` creating `brands` (and `brand_langs`) in each of
-`hashtagcms-core/src/main/resources/db/migration/mysql`, `postgresql` and `sqlite`, with the same
+`hashtagcms-core/src/main/resources/db/hashtagcms/mysql`, `postgresql` and `sqlite`, with the same
 version number, so every supported database gets the table. Follow the shapes in each folder's
 `V1__baseline.sql`. Never edit a released migration; a change is always a new `V<n>`.
 
@@ -343,4 +343,4 @@ A simple lookup module (like Zone) skips steps for the `*Lang` entity/wrapper an
 
 - [Console Commands](02-console-commands.md) — full reference for the `cms:*` generators.
 - [Admin Permissions and Adding Your Own](17-admin-permissions.md) — protecting a custom action such as `export` with `@AdminAction`.
-- `hashtagcms-core/src/main/resources/db/migration/README.md` — schema migrations.
+- `hashtagcms-core/src/main/resources/db/hashtagcms/README.md` — schema migrations.

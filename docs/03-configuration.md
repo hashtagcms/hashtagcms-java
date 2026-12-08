@@ -112,7 +112,7 @@ calls give up after 2 seconds (`spring.data.redis.connect-timeout` / `spring.dat
 ## Database
 
 - **Supported:** MySQL 8, MariaDB 10.6+, PostgreSQL 13+ and SQLite. The JDBC URL picks the driver, the
-  Hibernate dialect and the migration folder (`db/migration/mysql`, `postgresql` or `sqlite`); all four
+  Hibernate dialect and the migration folder (`db/hashtagcms/mysql`, `postgresql` or `sqlite`); all four
   drivers ship in `hashtagcms-core`. SQLite is for one server (a demo, local work or a small site); see
   [Running Without a Database Server](09-running-without-a-database.md#sqlite--a-single-file-database).
 - **Defaults:** `jdbc:mysql://localhost:3306/hashtagcms`, user `root`, no password. `SPRING_DATASOURCE_*`
@@ -337,12 +337,15 @@ and the signed-in user), so it behaves as if it ran in the request itself.
 In `api` mode the frontend asks the API for the site config and the page data at the same time.
 
 ## Schema & seed
-Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall) or the bundle's
-web installer (`/install`). Flyway ships in `core`, disabled by default; to run it on web startup instead:
+Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall) (the bundle, or
+`java -jar my-app.jar cms:install` in an app built on the modules) or the bundle's web installer (`/install`).
+The CMS migrations live in `classpath:db/hashtagcms/<mysql|postgresql|sqlite>` and are recorded in their own table,
+`htcms_schema_history`, apart from your app's Flyway (`db/migration`, `flyway_schema_history`). To apply new CMS
+migrations each time the app starts:
 ```properties
-spring.flyway.enabled=true
-spring.flyway.baseline-on-migrate=true
+htcms.db.migrate=true    # env HTCMS_DB_MIGRATE
 ```
+It creates and updates tables only; the CMS data and the first admin come from `cms:install`.
 
 See the [Configuration Reference](04-config-reference.md) for every key with types
 and defaults.

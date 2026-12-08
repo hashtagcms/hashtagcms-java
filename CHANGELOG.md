@@ -95,6 +95,28 @@ yet, so these changes will ship in the first Maven Central release.
   from downloading. A read-only grant still allows it (`htcms.admin.permissions.read-only-actions`, default
   `read,download`).
 
+### Installing into your own app (2026-12-08)
+- **The CMS migrations have their own place and history.** They moved from `classpath:db/migration/<database>` to
+  `classpath:db/hashtagcms/<database>` and are recorded in `htcms_schema_history` instead of `flyway_schema_history`.
+  Before, HashtagCMS pointed Spring Boot's Flyway at its own scripts, so a host app's own `db/migration` scripts
+  silently stopped running and both shared one history table. A database installed earlier is picked up
+  automatically at the last CMS version in `flyway_schema_history`. `cms:install` now also works on a database that
+  already has the host's tables (it stopped with "no such table" before).
+- **`htcms.db.migrate=true`** (env `HTCMS_DB_MIGRATE`) applies new CMS migrations at startup. It replaces
+  `spring.flyway.enabled` for the CMS tables; `SPRING_FLYWAY_*` now only concerns your app's own migrations.
+  When an app has no Flyway scripts of its own, `spring.flyway.enabled` defaults to `false`.
+- **`cms:install` without the bundle:** any app built on the modules runs it from its own jar,
+  `java -jar my-app.jar cms:install --admin-email ... --admin-password ...`, with the same options.
+- **The admin has its own sign-in page**, `<htcms.admin.prefix>/login`, with forgot and reset password, remember-me,
+  logout (`<prefix>/logout`) and the same rate limits and neutral answers as the website. Staff only: a visitor
+  account is refused. An admin-only server needed a hand-made `/login` page before. The website's `/login` stays,
+  and in the bundle staff can still sign in there.
+- **The admin stays secured when the host app has its own `SecurityFilterChain`.** Before, HashtagCMS's whole
+  security setup stepped aside and `/admin/dashboard` opened to anyone. The admin now has its own chain for
+  `<prefix>/**`; a host replaces it with a bean named `htcmsAdminSecurityFilterChain`.
+- With `REDIS_ENABLED=true`, cached rows with a composite id (site, category, page and other language rows) could not
+  be read back from Redis. They now round-trip.
+
 ### Redis outage and CI (2026-12-08)
 - With `REDIS_ENABLED=true` and Redis down, every page answered 502. A cache that fails is now a cache miss (pages
   come from the database, one warning a minute), startup logs a clear error naming the Redis host and port, Redis

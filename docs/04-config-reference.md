@@ -61,7 +61,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.admin.prefix` | string | `/admin` | Admin path prefix (PHP `cmsInfo.base_path`). |
+| `htcms.admin.prefix` | string | `/admin` | Admin path prefix (PHP `cmsInfo.base_path`). The admin's sign-in is `<prefix>/login`, with `<prefix>/password/forgot` and `<prefix>/logout`. |
 | `htcms.admin.default-page` | string | `dashboard` | Landing controller when none is given. |
 | `htcms.admin.site_label` | string | `HashtagCMS - Admin` | Admin panel title. |
 | `htcms.admin.app-url` | string | *(blank)* | Absolute app URL; blank = context-relative links. |
@@ -144,6 +144,7 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.security.bcrypt-rounds` | int | `12` | BCrypt cost for new password hashes (env `BCRYPT_ROUNDS`). |
 | `htcms.security.password-reset.*` | | | `base-url`, `expire-minutes`, `from`, see [Configuration → Password reset mail](03-configuration.md#password-reset-mail). |
 | `htcms.mail.sendmail-path` | string | `/usr/sbin/sendmail` | sendmail used when no SMTP server is set up. |
+| `htcms.db.migrate` | boolean | `false` | Apply new HashtagCMS migrations at startup (env `HTCMS_DB_MIGRATE`), from `classpath:db/hashtagcms/<database>`, recorded in `htcms_schema_history`. Tables only; data and the admin come from `cms:install`. |
 | `htcms.installer.enabled` | boolean | `true` | The bundle's web installer (env `HTCMS_INSTALLER_ENABLED`). `false` removes `/install`. |
 | `htcms.installer.claim-minutes` | int | `30` | An idle installer claim lapses after this (env `HTCMS_INSTALLER_CLAIM_MINUTES`). |
 | `htcms.installer.claim-file` | string | *(temp folder)* | Where the claim is kept; a shared path when several instances share one database. |
@@ -167,7 +168,7 @@ Spring keys the bundle sets with an environment variable: `spring.datasource.*` 
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`; default `jdbc:mysql://localhost:3306/hashtagcms`, `root`),
 `server.port` (`PORT` or `SERVER_PORT`, `8082`), `server.servlet.context-path`
 (`SERVER_SERVLET_CONTEXT_PATH`, `/hashtag-cms`), `spring.jpa.open-in-view` (`SPRING_JPA_OPEN_IN_VIEW`,
-`false`), `spring.flyway.enabled` (`SPRING_FLYWAY_ENABLED`, `false`), `spring.thymeleaf.cache`
+`false`), `spring.flyway.enabled` (`SPRING_FLYWAY_ENABLED`, `false`: your own Flyway, never the CMS's), `spring.thymeleaf.cache`
 (`SPRING_THYMELEAF_CACHE`, `true`) and the upload limits `spring.servlet.multipart.max-file-size` /
 `max-request-size` (`50MB` / `100MB`).
 

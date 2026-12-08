@@ -9,16 +9,16 @@ pages are added here as topics are ported, so the numbers have gaps (05, 12 and 
 
 ### Getting Started
 
-Where to start depends on what you want:
+Start with the [Installation Guide](01-installation.md). It opens with a table of the six ways to run HashtagCMS
+(inside your existing Spring Boot app, a new project, the bundle from GitHub or Docker, API only, website only with no
+database, admin only) and a split setup across servers, each with Maven and Gradle steps.
 
-- **Run the CMS as it is**: the [README's Installation section](../README.md#installation), then
-  [RUNNING.md](../RUNNING.md) for day-to-day use (`./cms` runs the server, `./htcms` runs the CMS commands).
-- **Build your own app on HashtagCMS**: the [Consumer Setup Guide](10-consumer-setup-guide.md).
-- **Words like site, context, platform, hook, module and zone**: see
-  [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms) in the PHP docs. The
-  Java edition uses the same data model, so the PHP concept pages apply.
+Words like site, context, platform, hook, module and zone: see
+[Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms) in the PHP docs. The Java
+edition uses the same data model, so the PHP concept pages apply.
 
-1. [Installation Guide](01-installation.md) - Both ways (the bundle, or modules in your app) in more depth; schema and seed.
+1. [Installation Guide](01-installation.md) - Every way to install and run it, the first admin, split deployment, troubleshooting.
+10. [Consumer Setup Guide](10-consumer-setup-guide.md) - Notes for apps built on HashtagCMS: production checklist and troubleshooting.
 9. [Running Without a Database Server](09-running-without-a-database.md) - The whole CMS on SQLite (one file) or in-memory H2 (tests and CI).
 15. [Headless Frontend](15-headless-frontend.md) - A website with no database of its own that reads another install's API (`htcms.frontend.data.mode=api`).
 
@@ -45,4 +45,4 @@ Where to start depends on what you want:
   [PHP developer docs](https://github.com/hashtagcms/hashtagcms/tree/master/docs) apply, starting with its
   [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms). The Java edition
   uses the same data model and conventions.
-- **Schema migrations**: [`hashtagcms-core/src/main/resources/db/migration/README.md`](../hashtagcms-core/src/main/resources/db/migration/README.md).
+- **Schema migrations**: [`hashtagcms-core/src/main/resources/db/hashtagcms/README.md`](../hashtagcms-core/src/main/resources/db/hashtagcms/README.md).

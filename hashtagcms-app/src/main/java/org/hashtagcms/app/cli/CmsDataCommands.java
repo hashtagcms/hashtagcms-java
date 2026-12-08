@@ -1,7 +1,7 @@
 package org.hashtagcms.app.cli;
 
 import tools.jackson.databind.ObjectMapper;
-import org.hashtagcms.app.install.SeedLoader;
+import org.hashtagcms.core.install.SeedLoader;
 import org.hashtagcms.core.db.SqlDialect;
 import org.springframework.shell.core.command.annotation.Argument;
 import org.springframework.shell.core.command.annotation.Command;
@@ -25,7 +25,7 @@ import java.util.Map;
  * {@code cms:importdata} are implemented here against the live database via JDBC
  * (schema-agnostic). {@code cms:register-modules-from-view-folder} registers theme
  * templates as modules, and {@code cms:language-install} adds languages via
- * {@link org.hashtagcms.app.install.LanguageInstaller}.
+ * {@link org.hashtagcms.core.install.LanguageInstaller}.
  */
 @Component
 public class CmsDataCommands {
@@ -418,12 +418,12 @@ public class CmsDataCommands {
             @Option(longName = "langs", description = "Same as the argument (PHP: --langs=)") String langsOption,
             @Option(longName = "site-id", description = "Site id to link the languages to", defaultValue = "1") long siteId) {
         String requested = (langs != null && !langs.isBlank()) ? langs : langsOption;
-        List<String> isoCodes = org.hashtagcms.app.install.LanguageInstaller.parse(requested);
+        List<String> isoCodes = org.hashtagcms.core.install.LanguageInstaller.parse(requested);
         if (isoCodes.isEmpty()) {
             return "Please provide at least one language ISO code, e.g. ./htcms cms:language-install fr,de";
         }
         try {
-            return new org.hashtagcms.app.install.LanguageInstaller(new org.springframework.jdbc.core.JdbcTemplate(dataSource))
+            return new org.hashtagcms.core.install.LanguageInstaller(new org.springframework.jdbc.core.JdbcTemplate(dataSource))
                     .install(isoCodes, siteId);
         } catch (Exception e) {
             return "Failed: " + e.getMessage();

@@ -146,13 +146,13 @@ public final class SqlDialect {
         if (isSqlite()) {
             return "SELECT name AS table_name FROM sqlite_master WHERE type = 'table'"
                     + " AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
-                    + " AND name NOT IN ('flyway_schema_history', 'scheduled_tasks', 'background_jobs')"
+                    + " AND name NOT IN ('flyway_schema_history', 'htcms_schema_history', 'scheduled_tasks', 'background_jobs')"
                     + (withNameLike ? " AND name LIKE ? ESCAPE '\\'" : "")
                     + " ORDER BY name";
         }
         return "SELECT table_name FROM information_schema.tables WHERE table_schema = "
                 + currentSchemaExpression() + " AND table_type = 'BASE TABLE'"
-                + " AND table_name NOT IN ('flyway_schema_history', 'scheduled_tasks', 'background_jobs')"
+                + " AND table_name NOT IN ('flyway_schema_history', 'htcms_schema_history', 'scheduled_tasks', 'background_jobs')"
                 + (withNameLike ? " AND table_name LIKE ?" : "")
                 + " ORDER BY table_name";
     }
@@ -319,7 +319,7 @@ public final class SqlDialect {
 
     /** Flyway location holding this vendor's migrations. */
     public String migrationLocation() {
-        return "classpath:db/migration/" + vendor.migrationFolder();
+        return "classpath:db/hashtagcms/" + vendor.migrationFolder();
     }
 
     @Override
