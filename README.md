@@ -14,7 +14,7 @@ the same ergonomics as the PHP/Laravel HashtagCMS:
 - **Pluggable frontend data** — the frontend renders against any `LoadDataProvider`
   (in-process or remote).
 - **Open source** — free to use, modify and ship under the Apache License 2.0 (see [LICENSE](LICENSE)). The PHP
-  edition is MIT-licensed; both are free, and neither has paid features in its repository.
+  edition is MIT-licensed; both are free.
 
 ---
 
