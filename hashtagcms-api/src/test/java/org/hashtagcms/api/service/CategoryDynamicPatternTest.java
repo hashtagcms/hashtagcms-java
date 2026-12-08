@@ -37,6 +37,15 @@ class CategoryDynamicPatternTest {
     }
 
     @Test
+    void mixedPatternsTakeUpToAllTheirParameters() {
+        Map<String, Object> params = new HashMap<>();
+        CategoryService.applyDynamicPattern("{year}/{slug?}", "news/2026/my-post", params);
+        assertThat(params).containsEntry("year/slug", "2026/my-post");
+        assertThatThrownBy(() -> CategoryService.applyDynamicPattern("{year}/{slug?}", "news/2026/a/b", new HashMap<>()))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
     void optionalOnlyPatternsTakeAnyNumberOfSegments() {
         Map<String, Object> params = new HashMap<>();
         CategoryService.applyDynamicPattern("{link_rewrite?}", "blog/2026/01/post", params);

@@ -129,6 +129,14 @@ yet, so these changes will ship in the first Maven Central release.
 - **Installers** create the `site_installed` row when it is missing, as PHP does (an UPDATE alone changed nothing).
 - **Admin**: a non-numeric language in Content Copier answers 400 and a non-numeric id in Delete Category 422, instead of 500.
 - **Docs**: `docs/14` describes the real `cms:upgrade`; the consumer-app example README says it uses the repository's parent POM.
+- **Docker** (review v6): the app runs as a non-root `hashtagcms` user, a `.dockerignore` keeps `.git`, `target`, `node_modules` and `.env` out of the build, and Compose connects as a `hashtagcms` database user with `DB_PASSWORD` / `DB_ROOT_PASSWORD` (an existing `hashtagcms-db` volume from before keeps its old root-only login: recreate it). The health check uses `/health`, which also answers before install.
+- **Module headers** are read again after the browser installer changes the site's context, and until the database has sites.
+- **Rate limiting** drops finished windows once it tracks more than 10,000 clients, so many source addresses cannot grow memory without bound.
+- **Admin / upload too large**: goes back to the form only when the Referer is this site.
+- **Dynamic categories**: a pattern with required and optional parts (`{year}/{slug?}`) accepts all its parts; only more segments than the pattern has answer 404.
+- **Blog form**: the default category is the active site's `blog` category.
+- **Release workflow** runs the tests before deploying to Maven Central.
+- **`spring.jpa.open-in-view` is off** in the bundle (env `SPRING_JPA_OPEN_IN_VIEW`): a request returns its database connection as soon as the controller is done instead of holding it while the page is drawn. Every admin, frontend and API page and every admin save gave the same result with it on and off.
 
 ### Database
 - **Seed matches PHP's.** Removed test leftovers from the seed: country 245 "ZY" (Testland) and its name, zone 9

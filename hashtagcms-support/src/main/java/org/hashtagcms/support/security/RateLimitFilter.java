@@ -146,8 +146,16 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return parent.endsWith("/cache");
     }
 
+    /** Above this many tracked clients, finished windows are dropped so the map cannot grow without bound. */
+    static final int PURGE_ABOVE = 10_000;
+    /** A window older than this is finished for every limit (no limit uses a longer window). */
+    private static final long MAX_WINDOW_MILLIS = 24L * 60 * 60 * 1000;
+
     private boolean tryConsume(String key, RateLimitProperties.Limit limit) {
         long now = System.currentTimeMillis();
+        if (windows.size() > PURGE_ABOVE) {
+            purge(now, Math.max(limit.windowSeconds() * 1000L, 60_000L));
+        }
         Window window = windows.computeIfAbsent(key, k -> new Window(now));
         synchronized (window) {
             if (now - window.startMillis >= limit.windowSeconds() * 1000L) {
@@ -157,6 +165,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
             window.count++;
             return window.count <= limit.maxRequests();
         }
+    }
+
+    /**
+     * Drops windows that started more than {@code olderThanMillis} ago (they would be reset on next use anyway). If
+     * that frees too little, also drops windows older than a minute; anything older than a day always goes.
+     */
+    void purge(long now, long olderThanMillis) {
+        windows.entrySet().removeIf(e -> now - e.getValue().startMillis >= Math.min(olderThanMillis, MAX_WINDOW_MILLIS));
+        if (windows.size() > PURGE_ABOVE) {
+            windows.entrySet().removeIf(e -> now - e.getValue().startMillis >= 60_000L);
+        }
+    }
+
+    int trackedClients() {
+        return windows.size();
     }
 
     private static final class Window {

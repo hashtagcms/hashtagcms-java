@@ -36,6 +36,29 @@ public final class SafeRedirects {
     }
 
     /**
+     * The URL when it is absolute and has the request's scheme, host and port, else null. For the
+     * {@code Referer} header, which a cross-site request controls.
+     */
+    public static String sameOriginOrNull(jakarta.servlet.http.HttpServletRequest request, String url) {
+        if (url == null || url.isBlank() || request == null) {
+            return null;
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(url);
+            if (uri.getHost() == null || uri.getScheme() == null) {
+                return null;
+            }
+            int port = uri.getPort() != -1 ? uri.getPort() : ("https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80);
+            boolean same = uri.getScheme().equalsIgnoreCase(request.getScheme())
+                    && uri.getHost().equalsIgnoreCase(request.getServerName())
+                    && port == request.getServerPort();
+            return same ? url : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
      * True for the login page itself, with or without a lang/platform prefix or query
      * ({@code /login}, {@code /en/web/login?x=1}). After signing in, sending someone there is
      * pointless, and for a guest on a page that thinks it needs a login it is a loop.

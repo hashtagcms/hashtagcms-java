@@ -13,12 +13,23 @@ class AdminExceptionHandlerTest {
     @Test
     void testHandleMaxUploadSizeExceededWithReferer() {
         MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServerPort(8082);
         request.addHeader("Referer", "http://localhost:8082/hashtag-cms/admin/gallery/create");
 
         MaxUploadSizeExceededException ex = new MaxUploadSizeExceededException(50 * 1024 * 1024);
         String redirect = handler.handleMaxUploadSizeExceeded(ex, request);
 
         assertThat(redirect).startsWith("redirect:http://localhost:8082/hashtag-cms/admin/gallery/create?_upload_error=");
+    }
+
+    @Test
+    void crossSiteRefererIsNotFollowed() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Referer", "https://evil.example/phish");
+
+        String redirect = handler.handleMaxUploadSizeExceeded(new MaxUploadSizeExceededException(1), request);
+
+        assertThat(redirect).startsWith("redirect:/admin/gallery/create?_upload_error=");
     }
 
     @Test

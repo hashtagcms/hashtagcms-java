@@ -12,4 +12,8 @@ public interface HeaderRepository extends JpaRepository<HeaderContent, Integer> 
             + "from sites inner join modules on sites.id=modules.site_id "
             + "where headers IS not null and headers <> ''", nativeQuery = true)
     List<HeaderContent> getCmsHeaders();
+
+    /** Number of sites: zero on a database that is migrated but not seeded yet. */
+    @Query(value = "select count(*) from sites", nativeQuery = true)
+    long countSites();
 }

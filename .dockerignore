@@ -1,0 +1,13 @@
+# Kept out of the Docker build context (the image builds from source with Maven).
+.git
+.github
+.idea
+.vscode
+**/target
+**/node_modules
+.env
+uploads
+*.log
+.cms.pid
+*.db
+.backups

@@ -118,8 +118,8 @@ public class CategoryService {
     }
 
     /**
-     * PHP {@code RouteResolver::validateDynamicPattern}: more URL segments than the pattern's required
-     * parameters is a 404 (a pattern with only optional parameters takes any number), and the segments after the
+     * PHP {@code RouteResolver::validateDynamicPattern}: more URL segments than the pattern has parameters is a 404
+     * (a pattern with only optional parameters takes any number), and the segments after the
      * category go to the pattern's parameter. The category alone ("/blog") sets no parameter.
      */
     static void applyDynamicPattern(String pattern, String categoryUrl, Map<String, Object> queryParameters) {
@@ -129,7 +129,8 @@ public class CategoryService {
         int slash = categoryUrl.indexOf('/');
         String subPage = slash < 0 ? "" : categoryUrl.substring(slash + 1);
         int params = subPage.isEmpty() ? 0 : subPage.split("/").length;
-        if (required != 0 && required < params) {
+        // PHP compares with the required count only, which also refused "{a}/{b?}" with both parts given.
+        if (required != 0 && total < params) {
             throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND, "Dynamic url is mismatched");
         }
         if (subPage.isEmpty() || queryParameters == null) {

@@ -64,12 +64,12 @@ class NotInstalledFilterTest {
         NotInstalledFilter f = new NotInstalledFilter(notInstalled());
         FilterChain chain = mock(FilterChain.class);
         for (String path : new String[]{"/install", "/install/status", "/api/hashtagcms/site-configs",
-                "/assets/be/modern/js/app.js", "/favicon.ico", "/uploads/media/a.png"}) {
+                "/assets/be/modern/js/app.js", "/favicon.ico", "/uploads/media/a.png", "/health"}) {
             MockHttpServletResponse res = new MockHttpServletResponse();
             f.doFilter(get(path), res, chain);
             assertThat(res.getStatus()).as(path).isEqualTo(200);
         }
-        verify(chain, times(6)).doFilter(any(), any());
+        verify(chain, times(7)).doFilter(any(), any());
     }
 
     @Test

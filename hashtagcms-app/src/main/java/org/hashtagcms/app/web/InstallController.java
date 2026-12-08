@@ -86,6 +86,9 @@ public class InstallController {
     @Autowired(required = false)
     private CacheManager cacheManager;
 
+    @Autowired(required = false)
+    private org.hashtagcms.api.service.HeaderContentLoaderService headerContentLoader;
+
     @Value("${spring.datasource.url:}")
     private String datasourceUrl = "";
 
@@ -389,6 +392,10 @@ public class InstallController {
     }
 
     private void clearCaches() {
+        // The header map is keyed by site context, which /install/save can change.
+        if (headerContentLoader != null) {
+            headerContentLoader.reload();
+        }
         if (cacheManager == null) {
             return;
         }

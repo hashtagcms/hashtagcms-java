@@ -50,6 +50,8 @@ public class NotInstalledFilter extends OncePerRequestFilter {
     /** Paths that never get the "not installed" page. */
     static boolean passesThrough(String path, String apiPrefix) {
         if (path.equals("/install") || path.startsWith("/install/")) return true;
+        // Load balancer / container probes answer before install too.
+        if (path.equals("/health")) return true;
         String api = apiPrefix == null ? "" : apiPrefix.replaceAll("^/+|/+$", "");
         if (!api.isEmpty() && (path.equals("/" + api) || path.startsWith("/" + api + "/"))) return true;
         for (String p : new String[]{"/assets/", "/uploads/", "/storage/", "/media/", "/webjars/", "/error", "/actuator"}) {

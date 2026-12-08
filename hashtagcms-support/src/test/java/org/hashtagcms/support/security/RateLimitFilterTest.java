@@ -43,6 +43,21 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void finishedWindowsAreDroppedSoTheMapStaysBounded() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setLogin("5,1");
+        RateLimitFilter filter = new RateLimitFilter(props);
+        FilterChain chain = mock(FilterChain.class);
+        for (int i = 0; i < 20; i++) {
+            filter.doFilterInternal(request("POST", "/login", "10.0." + (i / 250) + "." + (i % 250)), responseWithWriter(), chain);
+        }
+        assertThat(filter.trackedClients()).isEqualTo(20);
+        // A minute later every one-minute window is finished and can go.
+        filter.purge(System.currentTimeMillis() + 61_000, 60_000);
+        assertThat(filter.trackedClients()).isZero();
+    }
+
+    @Test
     void cacheActionsAreLimitedOnGetAndPostWithOrWithoutV1() throws Exception {
         RateLimitProperties props = new RateLimitProperties();
         props.setCache("2,1");

@@ -52,7 +52,8 @@ public class BlogController extends BaseController<Page, Long> {
         bindData("relationTypes", () -> List.of("alternate", "author", "bookmark", "external", "help", "license", "next", "nofollow", "noreferrer", "noopener", "prev", "search", "tag"));
         bindData("menuPlacements", () -> List.of("header", "footer", "sidebar", "none"));
         bindData("defaultContentType", () -> "blog");
-        bindData("defaultCategory", () -> categoryRepository.findAll().stream()
+        bindData("defaultCategory", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAll(),
+                        viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null).stream()
                 .filter(c -> "blog".equalsIgnoreCase(c.getLinkRewrite()))
                 .findFirst().map(Category::getId).orElse(0L));
     }

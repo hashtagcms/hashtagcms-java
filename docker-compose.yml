@@ -2,16 +2,20 @@
 # Then open http://localhost:8082/hashtag-cms/install (or run cms:install inside the container, see the README).
 # To use a database you already run (for example Orbit's), delete the db service and point
 # SPRING_DATASOURCE_URL at it.
+# Passwords: set DB_PASSWORD and DB_ROOT_PASSWORD in your shell or in a .env file next to this file
+# (Docker Compose reads it) before the first start; the defaults are only for a local try-out.
 services:
   db:
     image: mysql:8.4
     environment:
       - MYSQL_DATABASE=hashtagcms
-      - MYSQL_ROOT_PASSWORD=change-me
+      - MYSQL_USER=hashtagcms
+      - MYSQL_PASSWORD=${DB_PASSWORD:-change-me}
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-change-me-root}
     volumes:
       - hashtagcms-db:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pchange-me"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u hashtagcms -p\"$$MYSQL_PASSWORD\""]
       interval: 5s
       retries: 20
 
@@ -24,16 +28,15 @@ services:
       - "8082:8082"
     environment:
       - SPRING_DATASOURCE_URL=jdbc:mysql://db:3306/hashtagcms
-      - SPRING_DATASOURCE_USERNAME=root
-      - SPRING_DATASOURCE_PASSWORD=change-me
+      - SPRING_DATASOURCE_USERNAME=hashtagcms
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-change-me}
       - SERVER_PORT=8082
       # Redis is off by default; to use it set REDIS_ENABLED=true and SPRING_DATA_REDIS_HOST/PORT/PASSWORD.
     volumes:
       # Uploaded media (htcms.storage.local.upload-dir, "uploads" under /app): kept when the container is recreated.
       - hashtagcms-uploads:/app/uploads
     healthcheck:
-      # /install/status answers before and after install (it is gone only with HTCMS_INSTALLER_ENABLED=false).
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8082/hashtag-cms/install/status"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8082/hashtag-cms/health"]
       interval: 10s
       start_period: 60s
       retries: 6

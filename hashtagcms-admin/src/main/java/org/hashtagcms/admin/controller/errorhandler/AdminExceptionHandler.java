@@ -17,7 +17,8 @@ public class AdminExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e, HttpServletRequest request) {
         log.warn("[admin] Max upload size exceeded: {}", e.getMessage());
-        String referer = request.getHeader("Referer");
+        // Back to the form only when the Referer is this site: the header is attacker-controlled.
+        String referer = org.hashtagcms.support.web.SafeRedirects.sameOriginOrNull(request, request.getHeader("Referer"));
         String errorMsg = "The uploaded file exceeds the maximum allowed upload size.";
         String encoded = URLEncoder.encode(errorMsg, StandardCharsets.UTF_8);
         if (referer != null && !referer.isBlank()) {

@@ -55,6 +55,19 @@ public class HeaderContentLoaderService {
         }
     }
 
+    private boolean hasSites() {
+        try {
+            return headerRepository.countSites() > 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Reads the headers again on next use, e.g. after the installer changed a site's context. */
+    public void reload() {
+        loaded = false;
+    }
+
     /** Reads the headers again once the CMS is installed from the browser in this process. */
     @EventListener(org.hashtagcms.core.event.HashtagCmsInstalledEvent.class)
     public void onInstalled() {
@@ -89,7 +102,8 @@ public class HeaderContentLoaderService {
         }
 
         headerMap.setHeaderMapFromCMS(headerMapFromCms);
-        loaded = true;
+        // Done only once the database has sites: on a migrated but unseeded database, try again on next use.
+        loaded = headerContentList.isEmpty() ? hasSites() : true;
         logger.debug("Context-Header Map created on startup: {}", headerMapFromCms);
     }
 }
