@@ -1,0 +1,8 @@
+# Paths Semgrep skips (CI: .github/scripts/semgrep.sh).
+target/
+node_modules/
+**/src/test/
+**/static/
+examples/
+uploads/
+*.min.js

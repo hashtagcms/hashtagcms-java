@@ -103,6 +103,12 @@ SPRING_DATASOURCE_PASSWORD=secret
 SPRING_DATA_REDIS_PASSWORD=secret
 ```
 
+Redis is optional and off by default (`REDIS_ENABLED=false`): the cache is then in memory and nothing connects to
+Redis. With `REDIS_ENABLED=true`, a Redis that is down or unreachable does not take the site down: startup logs an
+error naming the host and port, pages are served without the cache (a warning at most once a minute), and Redis
+calls give up after 2 seconds (`spring.data.redis.connect-timeout` / `spring.data.redis.timeout`). Jobs queued with
+`htcms.jobs.driver=redis` wait until Redis is back.
+
 ## Database
 
 - **Supported:** MySQL 8, MariaDB 10.6+, PostgreSQL 13+ and SQLite. The JDBC URL picks the driver, the

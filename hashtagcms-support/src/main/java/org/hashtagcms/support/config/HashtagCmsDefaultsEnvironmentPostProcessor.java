@@ -26,7 +26,9 @@ import java.util.Map;
  *       {@code REDIS_ENABLED=true} environment variable), the cache is the in-memory
  *       {@code simple} cache and Spring Boot's Redis auto-configuration is excluded, so the
  *       app starts and caches without a Redis server. An explicit {@code spring.cache.type}
- *       still wins.</li>
+ *       still wins. With Redis on, connecting and each command time out after 2 seconds
+ *       ({@code spring.data.redis.connect-timeout} / {@code spring.data.redis.timeout}), so a
+ *       Redis outage cannot hold requests.</li>
  * </ul>
  */
 public class HashtagCmsDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
@@ -52,7 +54,14 @@ public class HashtagCmsDefaultsEnvironmentPostProcessor implements EnvironmentPo
                 Map.of("spring.jackson.use-jackson2-defaults", "true",
                         // Virtual threads for requests, @Async and the module executor (Java 21).
                         // Turn off with SPRING_THREADS_VIRTUAL_ENABLED=false.
-                        "spring.threads.virtual.enabled", "true")));
+                        "spring.threads.virtual.enabled", "true",
+                        // A Redis that is down or unreachable must not hold a request for long
+                        // (Lettuce waits 10 s to connect and 60 s per command by default).
+                        "spring.data.redis.connect-timeout", "2s",
+                        "spring.data.redis.timeout", "2s",
+                        // HashtagCMS keeps no Spring Data repositories in Redis: skip the scan
+                        // that logs one line per JPA repository.
+                        "spring.data.redis.repositories.enabled", "false")));
 
         if (!redisEnabled(environment)) {
             Map<String, Object> noRedis = new LinkedHashMap<>();

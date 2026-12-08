@@ -44,4 +44,14 @@ class RedisOptionalDefaultsTest {
         assertThat(e.getProperty("spring.autoconfigure.exclude")).isNull();
         assertThat(env(Map.of("REDIS_ENABLED", "true")).getProperty("spring.autoconfigure.exclude")).isNull();
     }
+
+    @Test
+    void redisCallsTimeOutQuicklyUnlessTheHostSaysOtherwise() {
+        StandardEnvironment e = env(Map.of("htcms.redis.enabled", "true"));
+        assertThat(e.getProperty("spring.data.redis.connect-timeout")).isEqualTo("2s");
+        assertThat(e.getProperty("spring.data.redis.timeout")).isEqualTo("2s");
+        assertThat(e.getProperty("spring.data.redis.repositories.enabled")).isEqualTo("false");
+        assertThat(env(Map.of("spring.data.redis.timeout", "500ms")).getProperty("spring.data.redis.timeout"))
+                .isEqualTo("500ms");
+    }
 }

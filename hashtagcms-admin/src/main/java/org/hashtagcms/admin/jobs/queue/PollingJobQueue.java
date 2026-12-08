@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Worker threads for a queue that lives outside the CMS database (Redis, SQS). Each worker
@@ -28,6 +29,8 @@ public abstract class PollingJobQueue implements JobQueue {
     protected final Duration heartbeat;
 
     private final Object wakeLock = new Object();
+    /** When the queue last logged that it could not be read: an outage logs once a minute, not every poll. */
+    private final AtomicLong lastReadWarning = new AtomicLong();
     private final List<Thread> workers = new ArrayList<>();
     private ScheduledExecutorService heartbeats;
     private volatile boolean running;
@@ -115,7 +118,12 @@ public abstract class PollingJobQueue implements JobQueue {
                 job = reserve();
             } catch (Exception e) {
                 if (!running) return;
-                log.warn("Background jobs: could not read the {} queue: {}", driver(), e.getMessage());
+                long now = System.currentTimeMillis();
+                long last = lastReadWarning.get();
+                if (now - last >= 60_000 && lastReadWarning.compareAndSet(last, now)) {
+                    log.warn("Background jobs: could not read the {} queue: {} (jobs wait until it is back; "
+                            + "this warning repeats at most once a minute)", driver(), e.getMessage());
+                }
                 pause(pollInterval);
                 continue;
             }

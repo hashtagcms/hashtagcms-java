@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SpotBugs filter for CI (mvn spotbugs:check).
+
+  1. Patterns that do not fit a Spring / JPA app (beans and entities hand out and keep mutable
+     collections and injected objects on purpose; %n vs \n in CLI output). Off everywhere.
+  2. Baseline: findings that existed when CI was added (2026-12-08), by class and pattern, so CI
+     starts green. New code is checked in full. Remove a line once its class is fixed.
+-->
+<FindBugsFilter>
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2,MS_EXPOSE_REP,VA_FORMAT_STRING_USES_NEWLINE,CT_CONSTRUCTOR_THROW"/>
+    </Match>
+
+    <!-- Baseline (2026-12-08) -->
+    <Match><Class name="org.hashtagcms.admin.controller.BaseController"/><Bug pattern="NP_NULL_PARAM_DEREF"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.BaseController"/><Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.CategoryController"/><Bug pattern="DE_MIGHT_IGNORE"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.CategoryController"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.HomepageController"/><Bug pattern="DE_MIGHT_IGNORE"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.HomepageController"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.HookController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.ModuleController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.ModulepropertyController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.PlatformController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.SiteController"/><Bug pattern="SF_SWITCH_NO_DEFAULT"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.SitepropController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.StaticmoduleController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.controller.ThemeController"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.admin.jobs.queue.PollingJobQueue"/><Bug pattern="IS2_INCONSISTENT_SYNC"/></Match>
+    <Match><Class name="org.hashtagcms.admin.service.ViewRenderer"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.api.controller.ApiFallbackController"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.api.controller.errorhandler.ControllerExceptionHandler"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.api.service.LoadDataService"/><Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsDataCommands"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsGeneratorCommands"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsInstallCommands"/><Bug pattern="UPM_UNCALLED_PRIVATE_METHOD"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsModuleCommands"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsModuleCommands"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsUpgradeCommands"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsUpgradeCommands"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
+    <Match><Class name="org.hashtagcms.app.cli.CmsUpgradeCommands"/><Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.InstallClaim"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.InstallClaim"/><Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.LanguageInstaller"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.LanguageInstaller"/><Bug pattern="OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.LanguageInstaller"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.SeedLoader"/><Bug pattern="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING"/></Match>
+    <Match><Class name="org.hashtagcms.app.install.SeedLoader"/><Bug pattern="UC_USELESS_CONDITION_TYPE"/></Match>
+    <Match><Class name="org.hashtagcms.app.web.InstallController"/><Bug pattern="DE_MIGHT_IGNORE"/></Match>
+    <Match><Class name="org.hashtagcms.core.db.JdbcInserts"/><Bug pattern="OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE"/></Match>
+    <Match><Class name="org.hashtagcms.core.dto.Paginator"/><Bug pattern="SE_BAD_FIELD"/></Match>
+    <Match><Class name="org.hashtagcms.core.eloquent.RelationConfig"/><Bug pattern="URF_UNREAD_FIELD"/></Match>
+    <Match><Class name="org.hashtagcms.core.logging.LogShipper"/><Bug pattern="SC_START_IN_CTOR"/></Match>
+    <Match><Class name="org.hashtagcms.core.model.ModuleSite"/><Bug pattern="SE_BAD_FIELD"/></Match>
+    <Match><Class name="org.hashtagcms.core.repo.helper.ConfigFieldUtil"/><Bug pattern="REFLF_REFLECTION_MAY_INCREASE_ACCESSIBILITY_OF_FIELD"/></Match>
+    <Match><Class name="org.hashtagcms.frontend.controller.AuthController"/><Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/></Match>
+    <Match><Class name="org.hashtagcms.frontend.controller.PasswordController"/><Bug pattern="RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT"/></Match>
+    <Match><Class name="org.hashtagcms.support.mail.SendmailSender"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
+    <Match><Class name="org.hashtagcms.support.security.WebSecurityConfig"/><Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/></Match>
+    <Match><Class name="org.hashtagcms.support.util.ContextHelper"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
+</FindBugsFilter>

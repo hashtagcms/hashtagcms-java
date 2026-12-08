@@ -1,7 +1,11 @@
 package org.hashtagcms.support.config;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.cache.annotation.CachingConfigurer;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.CacheErrorHandler;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 
@@ -18,4 +22,21 @@ import org.springframework.context.annotation.FilterType;
                 classes = SupportAutoConfiguration.class))
 @EnableCaching
 public class SupportAutoConfiguration {
+
+    /**
+     * A cache that fails (Redis down or unreachable) counts as a miss: the page is built from the
+     * database instead of failing. See {@link ForgivingCacheErrorHandler}. An app that declares its
+     * own {@link CachingConfigurer} keeps it.
+     */
+    @Bean
+    @ConditionalOnMissingBean(CachingConfigurer.class)
+    CachingConfigurer hashtagCmsCachingConfigurer() {
+        CacheErrorHandler handler = new ForgivingCacheErrorHandler();
+        return new CachingConfigurer() {
+            @Override
+            public CacheErrorHandler errorHandler() {
+                return handler;
+            }
+        };
+    }
 }

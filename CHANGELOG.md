@@ -95,6 +95,16 @@ yet, so these changes will ship in the first Maven Central release.
   from downloading. A read-only grant still allows it (`htcms.admin.permissions.read-only-actions`, default
   `read,download`).
 
+### Redis outage and CI (2026-12-08)
+- With `REDIS_ENABLED=true` and Redis down, every page answered 502. A cache that fails is now a cache miss (pages
+  come from the database, one warning a minute), startup logs a clear error naming the Redis host and port, Redis
+  calls time out after 2 seconds instead of Lettuce's 10 s connect / 60 s command defaults, and the Redis job queue
+  warns once a minute instead of every poll. Redis stays off by default.
+- With `REDIS_ENABLED=true`, cached rows with a date column (`java.sql.Timestamp`) could not be read back, so the
+  second load of a page answered 500. They now round-trip.
+- GitHub Actions: tests (with Redis), an install check on MySQL, MariaDB, PostgreSQL and SQLite, SpotBugs, Semgrep,
+  dependency review and Dependabot.
+
 ### Audit v7 (2026-12-08)
 
 - **Who manages whom**: one rule for people and roles, in the new `StaffRules` (same as PHP): you can only manage people and roles ranked below you (super admin, then admin, then staff, then visitors). An admin can no longer give an admin role, edit or delete an admin or super admin, delete or edit an admin role, or change their own roles, sites, user type or module permissions; nobody can delete their own account; the super admin roles cannot be deleted or renamed. Modules can refuse a delete through `BaseController.deleteDenied(id)`. See docs/17 "Who can manage whom".

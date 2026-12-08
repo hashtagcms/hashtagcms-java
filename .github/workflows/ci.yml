@@ -2,36 +2,195 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
-      - master
-      - with_javel
+    branches: [main, master, with_javel, 'feature/**', 'release/**']
   pull_request:
-    branches:
-      - main
-      - master
-      - with_javel
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     name: Build & Test
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    # Redis lets the Redis queue and cache tests run instead of skipping.
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=3s --health-retries=20
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
       - name: Build & Run Tests
-        run: mvn -B clean verify
+        run: mvn -B -ntp clean verify
+
+      - name: Keep the app jar for the install check
+        uses: actions/upload-artifact@v7
+        with:
+          name: hashtagcms-app
+          path: hashtagcms-app/target/hashtagcms-app-*[0-9].jar
+          retention-days: 1
+
+  install:
+    name: Install check (${{ matrix.db }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: sqlite
+            url: jdbc:sqlite:./ci.db
+            image: ''
+            port: ''
+            options: ''
+          - db: mysql
+            url: jdbc:mysql://127.0.0.1:3306/htcms
+            image: mysql:8.4
+            port: '3306'
+            options: --health-cmd="mysqladmin ping -h 127.0.0.1 -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+          - db: mariadb
+            url: jdbc:mariadb://127.0.0.1:3306/htcms
+            image: mariadb:11.4
+            port: '3306'
+            options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+          - db: postgresql
+            url: jdbc:postgresql://127.0.0.1:5432/htcms
+            image: postgres:17
+            port: '5432'
+            options: --health-cmd="pg_isready -U ci" --health-interval=5s --health-timeout=5s --health-retries=20
+    services:
+      db:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: htcms
+          MYSQL_USER: ci
+          MYSQL_PASSWORD: ci
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: htcms
+          MARIADB_USER: ci
+          MARIADB_PASSWORD: ci
+          POSTGRES_DB: htcms
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - ${{ matrix.port && format('{0}:{0}', matrix.port) || '9999:9999' }}
+        options: ${{ matrix.options }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: hashtagcms-app
+          path: app
+
+      - name: Install HashtagCMS and open every page
+        env:
+          SPRING_DATASOURCE_URL: ${{ matrix.url }}
+          SPRING_DATASOURCE_USERNAME: ${{ matrix.db != 'sqlite' && 'ci' || '' }}
+          SPRING_DATASOURCE_PASSWORD: ${{ matrix.db != 'sqlite' && 'ci' || '' }}
+          SERVER_PORT: '8082'
+        run: |
+          jars=(app/hashtagcms-app-*.jar)
+          .github/scripts/install-smoke.sh "${jars[0]}"
+
+      - name: Show the server log
+        if: failure()
+        run: tail -n 300 "$RUNNER_TEMP/hashtagcms-server.log" || true
+
+  spotbugs:
+    name: SpotBugs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      # Filter and baseline: spotbugs-exclude.xml. The admin and frontend asset builds are skipped (no Java in them).
+      - name: Run SpotBugs
+        run: mvn -B -ntp -Dskip.npm -Dskip.installnodenpm compile com.github.spotbugs:spotbugs-maven-plugin:check
+
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: npm audit (packages the admin and frontend ship)
+        run: |
+          for dir in hashtagcms-admin hashtagcms-frontend; do
+            echo "::group::$dir"
+            (cd "$dir" && npm audit --omit=dev --audit-level=high)
+            echo "::endgroup::"
+          done
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: semgrep/semgrep
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Fails only on findings that this push or pull request adds. Every finding, old ones included,
+      # goes to the repository's Security tab (code scanning).
+      - name: Scan
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: ./.github/scripts/semgrep.sh "p/java p/secrets"
+
+      - name: Upload to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ runner.temp }}/semgrep.sarif
+          category: semgrep

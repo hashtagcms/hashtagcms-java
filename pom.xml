@@ -233,6 +233,19 @@
                     <version>3.2.4</version>
                 </plugin>
 
+                <!-- SpotBugs static analysis (CI runs com.github.spotbugs:spotbugs-maven-plugin:check; not bound to the
+                     normal build or the release). Filter: spotbugs-exclude.xml -->
+                <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <version>4.10.5.0</version>
+                    <configuration>
+                        <effort>Max</effort>
+                        <threshold>Medium</threshold>
+                        <excludeFilterFile>${maven.multiModuleProjectDirectory}/spotbugs-exclude.xml</excludeFilterFile>
+                    </configuration>
+                </plugin>
+
             </plugins>
         </pluginManagement>
     </build>

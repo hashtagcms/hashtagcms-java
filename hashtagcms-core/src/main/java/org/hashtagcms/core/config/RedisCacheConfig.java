@@ -83,6 +83,10 @@ class EnabledCacheConfig {
                                 .allowIfSubType("java.util.")
                                 .allowIfSubType("java.time.")
                                 .allowIfSubType("java.lang.")
+                                // JPA hands back java.sql.Timestamp / Date for date columns.
+                                .allowIfSubType("java.sql.Timestamp")
+                                .allowIfSubType("java.sql.Date")
+                                .allowIfSubType("java.sql.Time")
                                 .build(),
                         DefaultTyping.NON_FINAL,
                         JsonTypeInfo.As.PROPERTY)
