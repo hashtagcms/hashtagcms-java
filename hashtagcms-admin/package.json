@@ -14,7 +14,7 @@
     "bootstrap": "5.3.3",
     "font-awesome": "4.7.0",
     "mitt": "3.0.1",
-    "motion": "12.36.0",
+    "motion": "15.0.1",
     "pluralize": "8.0.0",
     "secure-ls": "2.0.0",
     "sortablejs": "1.15.7",
