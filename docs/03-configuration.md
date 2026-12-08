@@ -1,13 +1,14 @@
 # Configuration
 
-Domain configuration mirrors the three PHP config files, expressed as Spring
-properties. `application.properties` keeps only infrastructure (datasource, Redis,
-server, Flyway) and imports three grouped files from `config/`:
+Domain configuration mirrors the PHP config files, expressed as Spring
+properties. `application.properties` keeps infrastructure (datasource, Redis,
+server, Flyway, jobs, storage, security, installer) and imports four grouped files from `config/`:
 
 ```properties
 spring.config.import=classpath:config/hashtagcms.properties,\
   classpath:config/hashtagcmsadmin.properties,\
-  classpath:config/hashtagcmsapi.properties
+  classpath:config/hashtagcmsapi.properties,\
+  classpath:config/hashtagcmslog.properties
 ```
 
 Each file is backed by a typed `@ConfigurationProperties` class (registered via its
@@ -19,6 +20,7 @@ behaviour rather than being read ad hoc.
 | `config/hashtagcms.php` | `config/hashtagcms.properties` | `htcms.frontend.*` | `HashtagCmsProperties` |
 | `config/hashtagcmsadmin.php` | `config/hashtagcmsadmin.properties` | `htcms.admin.*` | `AdminProperties` |
 | `config/hashtagcmsapi.php` | `config/hashtagcmsapi.properties` | `htcms.api.*` | `ApiProperties` |
+| `config/hashtagcmslog.php` | `config/hashtagcmslog.properties` | `htcms.log-export.*` | `LogExportProperties` |
 
 ## `hashtagcms.properties`
 Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
@@ -27,9 +29,11 @@ Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
 -   `htcms.frontend.version`: Frontend asset cache-buster (env `FE_RESOURCE_VERSION`), added as `?v=` to theme assets and filled into `%{version}%`. Blank adds nothing.
 -   `htcms.frontend.site`: Default site context (UUID) used when the host maps to no site.
 -   `htcms.frontend.platform` / `htcms.frontend.lang` / `htcms.frontend.store-id`: Default platform, language, store.
--   `htcms.frontend.media-path`: Public media base path.
+-   `htcms.frontend.media-path`: Where uploaded files are served from (env `HTCMS_MEDIA_PATH`, default `/storage/media`). With S3, MinIO or GCS set it to the bucket's public URL plus `/media`.
 -   `htcms.frontend.records-per-page` / `htcms.frontend.blog-per-page`: Listing and blog page sizes.
--   Related keys in the same file: `htcms.frontend.data.*` (frontend data provider — `local` or `remote`), `htcms.admin.pagination.*`, `htcms.cache.enabled`.
+-   `htcms.frontend.domains`: Fixed `host=context` pairs checked before the sites' own domains (env `HTCMS_FRONTEND_DOMAINS`), so one site can answer on several hosts. Required for every host in `api` mode.
+-   `htcms.frontend.maintenance-html`: Body of the 503 page shown while a site's "Under maintenance" flag is on.
+-   Related keys in the same file: `htcms.frontend.data.*` (frontend data source: `database`, the default, or `api`; see [Headless Frontend](15-headless-frontend.md)), `htcms.admin.pagination.*`, `htcms.cache.enabled`, `htcms.datasources.*` ([Query Modules on Another Database](18-multiple-databases.md)).
 
 ## `hashtagcmsadmin.properties`
 Controls the admin (backend panel) behaviour (mirrors PHP `hashtagcmsadmin.php` `cmsInfo`).
@@ -37,11 +41,11 @@ These feed the admin UI's `adminConfig` object (assembled by `AdminUiConfig`).
 -   `htcms.admin.prefix`: Admin path prefix (`/admin`).
 -   `htcms.admin.default-page`: Landing controller (`dashboard`).
 -   `htcms.admin.site_label`: Admin panel title.
--   `htcms.admin.theme` / `htcms.admin.theme_assets` / `htcms.admin.resource_dir`: Admin theme + asset/view directories.
+-   `htcms.admin.theme-base` / `htcms.admin.theme-folder`: Admin theme (`be` / `modern`). `theme-folder` is the single knob; `htcms.admin.theme`, `theme_assets`, `resource_dir` and `common_view_path` are derived from it and only need setting to override one path.
 -   `htcms.admin.app-url`: Absolute app URL for link building (blank = context-relative).
 -   `htcms.admin.version`: Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets.
 -   `htcms.admin.show_delete_popup` / `htcms.admin.show_download_button`: Listing UI toggles.
--   `htcms.admin.permissions.*`: Permission cache tuning (`module-cache-ttl`, `cache-key-prefix`, `cache-ttl`).
+-   `htcms.admin.permissions.*`: Permission cache tuning (`module-cache-ttl`, `cache-key-prefix`, `cache-ttl`) and `read-only-actions` (see [Admin Permissions](17-admin-permissions.md)).
 -   `AdminProperties` also carries the listing action config (action column title, AJAX actions, action icon CSS, module types, link fields) — previously hardcoded, now editable.
 
 ## URL layout: context path and prefixes
@@ -63,7 +67,10 @@ path, so a consumer app keeps its own.
 API-specific settings (mirrors PHP `hashtagcmsapi.php`).
 -   `htcms.api.route-prefix`: Base path of every API route (`api/hashtagcms`, PHP `route_prefix`).
 -   `htcms.api.login-session`: Login session lifetime (e.g. `+ 1 year`).
--   `htcms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-config-ttl`).
+-   `htcms.api.cache.*`: API response caching (`enabled`, `load-data-ttl`, `load-data-mobile-ttl`, `load-config-ttl`).
+-   `htcms.api.internal-key` (env `HTCMS_API_INTERNAL_KEY`): Shared secret with a frontend in `api` mode (see [Headless Frontend](15-headless-frontend.md#the-internal-key-in-api-mode)).
+-   `htcms.api.etag.enabled` (env `HTCMS_API_ETAG`, default `true`): GET/HEAD answers carry an `ETag` made from the
+    body; a request with a matching `If-None-Match` gets `304 Not Modified` with no body (PHP's `Etag` middleware).
 -   `htcms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).
 
 ## Media & File Storage (Pluggable Drivers)
@@ -74,13 +81,20 @@ HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local 
 - `htcms.storage.s3.bucket` / `region` / `access-key` / `secret-key` / `endpoint`: S3 / MinIO connection properties.
 - `htcms.storage.s3.path-style-access`: Set `true` for MinIO or custom path-style endpoints.
 - `htcms.storage.s3.public-url-base`: Optional CDN / distribution base URL (e.g. `https://cdn.example.com`).
-- `htcms.storage.gcs.bucket` / `access-key` / `secret-key`: Google Cloud Storage connection properties.
+- `htcms.storage.gcs.bucket` / `access-key` / `secret-key` / `public-url-base`: Google Cloud Storage connection properties.
+- `htcms.storage.allowed-extensions`: Comma-separated upload extensions. Blank allows images, audio and video, office documents, PDF, text/CSV, zip and fonts; HTML, SVG, JavaScript and other types a browser would run are never allowed by default.
+
+With the `local` driver, keep `uploads/` on a disk that survives a redeploy (the Docker setup mounts the
+`hashtagcms-uploads` volume there).
 
 ## Environment overrides
-Any key can be overridden the usual Spring ways — edit the file, set an environment
-variable (`HTCMS_ADMIN_SITE_LABEL=…`), pass `--htcms.admin.site-label=…`, or export
-standard environment variables. A complete template of all supported environment variables
-with defaults is provided in [`.env.example`](../.env.example) at the repository root.
+Any key can be overridden the usual Spring ways: put it in `config/application.properties`
+next to the jar, pass `--htcms.admin.site-label=…` on the command line, or set an environment
+variable. The shipped files name an environment variable for most keys (for example
+`HTCMS_API_PREFIX`, `HTCMS_FRONTEND_DATA_MODE`); for any other key Spring's own mapping applies,
+which drops the dashes (`htcms.admin.site-label` → `HTCMS_ADMIN_SITELABEL`). A template of the
+supported environment variables is [`.env.example`](../.env.example) at the repository root. Copy it to
+`.env`: `./cms` and `./htcms` load that file before starting Java, so the server and the CLI share it.
 
 The datasource, Redis and server port come from the environment in `application.properties`:
 ```ini
@@ -88,6 +102,25 @@ SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/mycms
 SPRING_DATASOURCE_PASSWORD=secret
 SPRING_DATA_REDIS_PASSWORD=secret
 ```
+
+## Database
+
+- **Supported:** MySQL 8, MariaDB 10.6+, PostgreSQL 13+ and SQLite. The JDBC URL picks the driver, the
+  Hibernate dialect and the migration folder (`db/migration/mysql`, `postgresql` or `sqlite`); all four
+  drivers ship in `hashtagcms-core`. SQLite is for one server (a demo, local work or a small site); see
+  [Running Without a Database Server](09-running-without-a-database.md#sqlite--a-single-file-database).
+- **Defaults:** `jdbc:mysql://localhost:3306/hashtagcms`, user `root`, no password. `SPRING_DATASOURCE_*`
+  or the shorter `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` change them.
+- **No session held open while a page is drawn:** `spring.jpa.open-in-view=false` (env
+  `SPRING_JPA_OPEN_IN_VIEW`). Each request gives its connection back as soon as the controller is done,
+  and pages load what they show in the controller or service. If you add a template that reads a lazy
+  relation, load it in your controller; turning the setting back on works too, but holds a connection
+  for the whole request.
+- **PostgreSQL:** HashtagCMS adds `stringtype=unspecified` to the URL (unless the URL sets `stringtype`),
+  so values bound as strings (dates and numbers from forms) convert as on MySQL. Turn it off with
+  `htcms.db.postgres-untyped-strings=false`.
+- **More databases for Query modules:** `htcms.datasources.<name>.*`, see
+  [Query Modules on Another Database](18-multiple-databases.md).
 
 ## Environment placeholders in CMS values
 
@@ -155,6 +188,25 @@ To tune it:
 - **Log to a file** — add a `<RollingFile>` appender under `<Appenders>` and reference
   it from `<AsyncRoot>` (it stays asynchronous).
 
+### External log shipping
+
+Like PHP's `config/hashtagcmslog.php`, the log can also be sent to Graylog (GELF over TCP or UDP) or to
+Last9 or any OTLP/HTTP logs endpoint. It is off by default and does not change the normal log output.
+
+| Key | Env | Default | What it does |
+| :--- | :--- | :--- | :--- |
+| `htcms.log-export.enabled` | `HTCMS_LOG_EXPORT_ENABLED` | `false` | Master switch. |
+| `htcms.log-export.driver` | `HTCMS_LOG_EXPORT_DRIVER` | `none` | `none`, `graylog` or `last9`. |
+| `htcms.log-export.min-level` | `HTCMS_LOG_EXPORT_MIN_LEVEL` | `error` | Lowest level sent: `debug`, `info`, `notice`, `warning`, `error`, `critical`, `alert`, `emergency`. |
+| `htcms.log-export.async` | `HTCMS_LOG_EXPORT_ASYNC` | `true` | Send from a background thread; when its buffer is full, entries are dropped rather than blocking. |
+| `htcms.log-export.queue-capacity` | `HTCMS_LOG_EXPORT_QUEUE_CAPACITY` | `1000` | Size of that buffer. |
+| `htcms.log-export.app` / `env` | `HTCMS_LOG_EXPORT_ENV` | app name / `production` | Labels sent with each entry. |
+| `htcms.log-export.redact-keys` | | `password,…,refresh_token` | Context keys replaced with `[REDACTED]`. |
+| `htcms.log-export.graylog.host` / `port` / `protocol` | `GRAYLOG_HOST`, `GRAYLOG_PORT`, `GRAYLOG_PROTOCOL` | — / `12201` / `tcp` | Graylog server. |
+| `htcms.log-export.last9.endpoint` | `LAST9_OTLP_ENDPOINT` | | e.g. `https://otlp.last9.io/v1/logs`. |
+| `htcms.log-export.last9.auth-header` / `auth-value` | `LAST9_AUTH_HEADER`, `LAST9_AUTH_VALUE` | `Authorization` / — | Auth header sent to it. |
+| `htcms.log-export.last9.timeout` | `LAST9_TIMEOUT` | `2` | Seconds per request. |
+
 ### Consumer apps choose their own backend
 
 Because the libraries only depend on SLF4J, a consumer app is free to:
@@ -170,15 +222,47 @@ Either way, HashtagCMS imposes no logging backend or version on the consumer.
 > be guaranteed, put those on a synchronous logger/appender while the rest stay async.
 
 ## Persistent login
-Form login issues a signed, HttpOnly `remember-me` cookie on **every** successful
-login (`alwaysRemember`, 14-day validity), so sessions survive browser restarts
-without the "Remember Me" checkbox. Configured in `WebSecurityConfig`.
+When the visitor ticks **Remember Me** on the login form (field `remember`), form login issues a
+signed, HttpOnly `remember-me` cookie valid for 14 days, so the session survives a browser restart.
+Without the tick, sign-in lasts as long as the session. The cookie is signed with
+`htcms.security.remember-me-key` (env `REMEMBER_ME_KEY`): set it in production (for example
+`openssl rand -base64 32`). Unset, a key is generated at each start, so remember-me cookies stop working
+after a restart. Remember-me is off in `api` mode ([Headless Frontend](15-headless-frontend.md#sign-in-in-api-mode)).
+Configured in `WebSecurityConfig`.
+
+## Password reset mail
+The frontend's password reset and the API's `password/forgot` mail a link
+`<base>/password/reset/<token>?email=<email>`:
+
+| Key | Env | Default | What it does |
+| :--- | :--- | :--- | :--- |
+| `htcms.security.password-reset.base-url` | `HTCMS_SECURITY_PASSWORD_RESET_BASE_URL` | *(blank)* | Public site URL including the context path. **Required in production**: when blank, links are sent only for requests to localhost, because the `Host` header can't be trusted. |
+| `htcms.security.password-reset.expire-minutes` | `HTCMS_SECURITY_PASSWORD_RESET_EXPIRE_MINUTES` | `60` | How long a link works. |
+| `htcms.security.password-reset.from` | `HTCMS_SECURITY_PASSWORD_RESET_FROM` | `no-reply@hashtagcms.local` | Sender address. |
+| `htcms.mail.sendmail-path` | | `/usr/sbin/sendmail` | Used when no SMTP server is set up, or SMTP fails. |
+| `htcms.mail.async` | `HTCMS_MAIL_ASYNC` | `true` | Send after the response instead of during it. |
+
+Set `spring.mail.*` (env `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`,
+`SPRING_MAIL_PASSWORD`, ...) to send over SMTP. The reset form and the API always give the same
+answer, so they don't show which emails are registered.
 
 ## Background jobs
 
 Site cloning (`/admin/site/cloneSiteAsync`) and language copies (`/admin/language/translateNow`,
-and the copy queued when a language is added) run as durable background jobs on
-[db-scheduler](https://github.com/kagkarlsson/db-scheduler). A queued job is a row in the
+and the copy queued when a language is added) run as durable background jobs. Where they wait is
+set with `htcms.jobs.driver` (env `HTCMS_JOBS_DRIVER`, PHP's `QUEUE_CONNECTION`):
+
+| Driver | Where jobs wait | Needs |
+| :--- | :--- | :--- |
+| `database` (default) | `scheduled_tasks` in the CMS database, run by [db-scheduler](https://github.com/kagkarlsson/db-scheduler) | nothing more |
+| `redis` | a Redis list (`htcms:jobs`, with `:delayed` and `:reserved` sets, like Laravel) | `REDIS_ENABLED=true` and `spring.data.redis.*` |
+| `sqs` | an Amazon SQS queue, or an SQS-compatible one (ElasticMQ, LocalStack) | `HTCMS_JOBS_SQS_QUEUE_URL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` |
+| `sync` | nowhere: the job runs at once in the request that queued it | nothing (development only) |
+
+Status, progress and retries live in `background_jobs` with every driver, and a job whose server
+stops is handed out again when its lease (`heartbeat-seconds` × 4) runs out. A server with
+`htcms.jobs.consume=false` only queues jobs and leaves running them to the others, so you can keep
+job work off the servers that answer visitors. With the default driver, a queued job is a row in the
 database, not a thread in one server's memory, so:
 
 - **It survives restarts.** A job queued before a restart runs after it.
@@ -199,6 +283,13 @@ jobs are deleted after `htcms.jobs.retention-days`.
 
 | Key | Default | What it does |
 | :--- | :--- | :--- |
+| `htcms.jobs.driver` | `database` | `database`, `redis`, `sqs` or `sync` (see above). |
+| `htcms.jobs.consume` | `true` | `false`: this server queues jobs but never runs them. |
+| `htcms.jobs.redis.queue` | `htcms:jobs` | Redis key of the queue. |
+| `htcms.jobs.sqs.queue-url` | | SQS queue URL. The region is read from it when `htcms.jobs.sqs.region` is blank. |
+| `htcms.jobs.sqs.access-key` / `secret-key` / `session-token` | `AWS_*` env | SQS credentials. |
+| `htcms.jobs.sqs.endpoint` | queue URL's host | Another endpoint, e.g. a local ElasticMQ. |
+| `htcms.jobs.sqs.wait-seconds` | `20` | Long-poll wait for new messages (0 to 20). |
 | `htcms.jobs.threads` | `2` | Jobs one server runs at the same time. |
 | `htcms.jobs.polling-interval-seconds` | `5` | How often a server checks for due jobs. Jobs queued on a server start there at once. |
 | `htcms.jobs.heartbeat-seconds` | `30` | Heartbeat of a running job. A job whose server missed 4 heartbeats is taken over. |
@@ -207,9 +298,32 @@ jobs are deleted after `htcms.jobs.retention-days`.
 | `htcms.jobs.retention-days` | `7` | Days finished jobs are kept. |
 | `htcms.admin.site-cloner.timeout-seconds` | `3600` | A clone still running this long after its first attempt fails. |
 
+For a quick start no queue server is needed: the `database` driver uses the CMS database. Use `redis` or
+`sqs` when you already run one and want job traffic out of the database, and `sync` only on a
+development machine (the request that queues a job waits for it).
+
+## Threads and parallel work
+
+Requests run on Java 21 virtual threads, and work that doesn't depend on each other runs at the same time.
+Every parallel task gets the request's context (the request, the session's site and language, the locale
+and the signed-in user), so it behaves as if it ran in the request itself.
+
+| Key | Env | Default | What it does |
+| :--- | :--- | :--- | :--- |
+| `spring.threads.virtual.enabled` | `SPRING_THREADS_VIRTUAL_ENABLED` | `true` | Requests and HashtagCMS's own tasks run on virtual threads. HashtagCMS sets it for apps built on the modules too. `false` goes back to platform threads. |
+| `htcms.executor.threads` | `HTCMS_EXECUTOR_THREADS` | `8` | How many page modules load at once, across the whole server. |
+| `htcms.executor.virtual` | | same as `spring.threads.virtual.enabled` | `false` loads modules on a fixed pool of platform threads instead. |
+| `htcms.data.parallel` | `HTCMS_DATA_PARALLEL` | `true` | Site clone and `cms:exportdata` work on several tables at once. Never on SQLite, which allows one writer. |
+| `htcms.data.parallel-tasks` | `HTCMS_DATA_PARALLEL_TASKS` | `4` | Tables handled at the same time. |
+| `htcms.cache.warmup.enabled` | `HTCMS_CACHE_WARMUP_ENABLED` | `false` | At startup, load the site config and home page of every site, language and platform in the background, so the first visitors hit a warm cache. Does nothing when `htcms.cache.enabled=false`. |
+| `htcms.cache.warmup.parallel-tasks` | `HTCMS_CACHE_WARMUP_PARALLEL_TASKS` | `4` | Pages warmed at the same time. |
+| `htcms.mail.async` | `HTCMS_MAIL_ASYNC` | `true` | Password reset mail is sent after the response, so the form answers at once. |
+
+In `api` mode the frontend asks the API for the site config and the page data at the same time.
+
 ## Schema & seed
-Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall).
-Flyway ships in `core`, disabled by default; to run it on web startup instead:
+Schema/seed provisioning is handled by [`cms:install`](02-console-commands.md#cmsinstall) or the bundle's
+web installer (`/install`). Flyway ships in `core`, disabled by default; to run it on web startup instead:
 ```properties
 spring.flyway.enabled=true
 spring.flyway.baseline-on-migrate=true

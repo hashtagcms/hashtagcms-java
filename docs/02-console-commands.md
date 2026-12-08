@@ -17,18 +17,21 @@ entrypoint), chosen from the first argument:
 - **cli** — `java -jar hashtagcms-app.jar cms:<command> …` runs one command with the
   web server disabled, then exits.
 
-`./htcms` is the wrapper for cli mode. It runs the built jar and honours `JAVA_HOME`
-(the project requires **JDK 21**).
+`./htcms` is the wrapper for cli mode. It runs the newest built jar, honours `JAVA_HOME`
+(the project requires **JDK 21**), and loads `.env` from the project folder first, as `./cms` does, so
+CLI runs use the same database and prefixes as the server. It also keeps a value with spaces
+(`--site-name 'My Site'`) together.
 
 ```bash
 # Build the jar once (or use ./cms build):
 mvn -DskipTests -pl hashtagcms-app -am package
 
-./htcms help                 # list every command
-./htcms help cms:install     # help for a single command
+./htcms cms:help             # list every command (also: ./htcms with no arguments)
+./htcms cms:install --help   # options of a single command
 ```
 
-Commands use the database in `application.properties` / `config/*.properties`. To
+Commands use the database from `.env`, the environment or `application.properties` /
+`config/*.properties`. To
 target a **different** database (e.g. a fresh install), set it in the environment —
 these are read as standard Spring properties and don't interfere with command parsing:
 
@@ -59,7 +62,8 @@ Install HashtagCMS: create the schema and seed data.
 
 **What it does**:
 - Verifies the database connection
-- Creates the schema by running the bundled Flyway baseline programmatically
+- Creates the schema by running the bundled Flyway migrations for the connected database
+  (`db/migration/mysql` for MySQL and MariaDB, `postgresql`, or `sqlite`, picked from the JDBC URL)
 - Seeds the CMS tables from the JSON snapshots at `classpath:db/seed/*.json`
   (foreign-key checks are disabled during the load)
 - With `--admin-email`, finishes the install as the browser installer would (PHP: the same): names the
@@ -131,9 +135,21 @@ gets it. An unused claim also lapses by itself after `htcms.installer.claim-minu
 
 ---
 
+#### cms:help
+
+List every `cms:*` command with a one-line description. `./htcms` with no arguments, `./htcms -h` and
+`./htcms cms` do the same. `./htcms cms:help cms:install` tells you to run `./htcms cms:install --help`,
+which prints that command's options.
+
+```bash
+./htcms cms:help
+```
+
+---
+
 #### cms:version
 
-Display the current HashtagCMS version.
+Display the current HashtagCMS version: the admin build id `htcms.admin.version` (env `BE_RESOURCE_VERSION`).
 
 **Usage**:
 ```bash
@@ -142,7 +158,7 @@ Display the current HashtagCMS version.
 
 **Output**:
 ```
-Hashtag CMS (Java) — version 260120261047
+Hashtag CMS (Java) — version 071220261430
 ```
 
 ---
@@ -197,6 +213,53 @@ Like every `./htcms` command it starts the app in CLI mode, so the database sett
 
 ---
 
+#### cms:upgrade
+
+Upgrade a jar-based install from a GitHub release. A running JVM can't load a newer jar's
+migrations, so it is two runs:
+
+```bash
+./htcms cms:upgrade --dry-run          # the target version and the pending migrations, nothing changed
+./htcms cms:upgrade                    # latest release (or --version v1.2.0): back up, download, verify
+./htcms cms:upgrade --migrate          # with the new jar: apply its Flyway migrations, clear the caches
+./cms restart
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--version` | latest | Release tag to upgrade to, e.g. `v1.2.0` |
+| `--dry-run` | `false` | Only show the target version and pending migrations |
+| `--migrate` | `false` | Apply pending migrations and clear caches (run after the download) |
+
+The release comes from `htcms.upgrade.repository` (default `hashtagcms/hashtagcms-java`). See
+[GitHub Setup and Upgrade](14-github-setup-and-upgrade.md#2-upgrading-cmsupgrade) for what is backed up.
+
+---
+
+#### cms:setup-standalone
+
+PHP: `cms:setup-standalone`. Turns this install into a frontend with no database of its own that reads
+a HashtagCMS API ([Headless Frontend](15-headless-frontend.md)). It writes the settings into `.env`:
+`HTCMS_FRONTEND_DATA_MODE=api`, `HTCMS_FRONTEND_DATA_API_BASE_URL` and, when given,
+`HTCMS_API_INTERNAL_KEY`. Restart afterwards (`./cms restart`).
+
+```bash
+./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms
+./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms --internal-key 's3cret' --force
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--api-url` | *(required)* | The API's base URL, including its prefix |
+| `--internal-key` | — | Shared secret, the same as the API's `htcms.api.internal-key` |
+| `--env-file` | `.env` | The file to update |
+| `--force` | `false` | Overwrite keys the file already sets |
+
+Views and assets ship inside the jars, so unlike PHP nothing is published: override a template by
+putting a file with the same path on the classpath.
+
+---
+
 ## Code Generation
 
 ### cms:module _(Full Scaffold)_
@@ -247,12 +310,13 @@ everything as options.
 | `…/admin/cmsmodel/BrandLangWrapper.java` | lang wrapper (only with `--with-lang`) |
 | `…/admin/controller/BrandController.java` | controller with a working `/save` |
 | `…/templates/views/be/modern/brand/addedit.html` | add/edit form |
-| `…/core/resources/db/migration/V<n>__create_brands.sql` | table(s) |
+| `…/core/resources/db/migration/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
 | `cms_modules` row | left-nav entry |
 
 **Where files land** — when run inside the HashtagCMS monorepo, files are written
 straight into `hashtagcms-core` / `hashtagcms-admin` (packages `org.hashtagcms.core.*`
-and `org.hashtagcms.admin.*`); the migration version auto-increments (`V<max+1>__…`).
+and `org.hashtagcms.admin.*`); the migration version auto-increments (`V<max+1>__…`, the same number in all
+three folders).
 Run **outside** the monorepo (e.g. in a consuming app) and everything is written
 under `--output` (default `generated/`) using `org.hashtagcms.app.*` packages — move the
 files into your source tree.
@@ -271,9 +335,22 @@ run `cms:install` on a fresh DB), and restart — the module appears in the left
 
 ---
 
+Like PHP's, these generators **read the table from the live database**: create the table first
+(or run `cms:module`). `Product` reads `products` (or `product`); `--table` picks another. A
+`<singular>_langs` table makes the module multilingual, and each `*_id` column becomes a relation
+and a dropdown when a wrapper for the related table exists (the CMS's own, such as `ZoneWrapper`,
+or one you generated). Rules follow PHP: `required` for NOT NULL columns without a default,
+`max:N` for strings, `numeric`, `integer`, `date`, and `nullable|` otherwise. Columns the CMS fills
+itself (`id`, `created_at`, `updated_at`, `deleted_at`, `insert_by`, `update_by`, `user_id`,
+`position`) are left off forms and rules.
+
 #### cms:controller
 
-Create an admin controller extending `BaseController`.
+Create an admin controller extending `BaseController`, and its `addedit.html` form, from the table.
+The controller has the listing columns (`id`, `lang.name`, `zone.name`, ...), `dataWith`, a
+`bindData` dropdown per relation, and a `/save` handler with the table's rules, checkbox and date
+handling and the language fields. The form has a field per column: dropdown, checkbox, number,
+date / date-time, textarea, colour picker or enum list.
 
 **Usage**:
 ```bash
@@ -284,36 +361,44 @@ Create an admin controller extending `BaseController`.
 
 | Option | Default | Description |
 |---|---|---|
+| `--table` | *(name's plural)* | Table to read |
 | `--module` | *(lower-cased name)* | URL segment |
 | `--package` | `org.hashtagcms.app.controller` | Java package |
-| `--output` | `generated` | Output directory |
+| `--model-package` | `org.hashtagcms.app.model` | Entity package, when the CMS has no entity for the table |
+| `--wrapper-package` | `org.hashtagcms.app.cmsmodel` | Wrapper package, when the CMS has no wrapper for the table |
+| `--output` | `generated` | Output directory (the form goes to `<output>/templates/views/be/modern/<module>/`) |
 | `--force` | `false` | Overwrite if the file exists |
 
 ---
 
 #### cms:model
 
-Create an `EloquentWrapper` model.
+Create the JPA entity (and the `_langs` entity) and the `EloquentWrapper` from the table: one field
+per column, a `belongsTo` per `*_id` column, `hasOne("lang")` / `hasMany("langs")` for a `_langs`
+table, and soft deletes when the table has `deleted_at`. When the CMS already has an entity for the
+table, only the wrapper is written.
 
 **Usage**:
 ```bash
 ./htcms cms:model Product
 ```
 
-**Options**: `--package` (`org.hashtagcms.app.cmsmodel`), `--output` (`generated`), `--force`.
+**Options**: `--table`, `--package` (`org.hashtagcms.app.cmsmodel`), `--model-package`
+(`org.hashtagcms.app.model`), `--output` (`generated`), `--force`.
 
 ---
 
 #### cms:validator
 
-Scaffold a validator rules class (Laravel-style rules map, used with `HashtagCmsValidator`).
+Create a validator rules class with the table's rules (main columns, then `lang_*` for the `_langs`
+table), used with `HashtagCmsValidator`.
 
 **Usage**:
 ```bash
 ./htcms cms:validator Product
 ```
 
-**Options**: `--package` (`org.hashtagcms.app.validation`), `--output` (`generated`), `--force`.
+**Options**: `--table`, `--package` (`org.hashtagcms.app.validation`), `--output` (`generated`), `--force`.
 
 ---
 
@@ -337,7 +422,9 @@ Create a frontend auth controller stub.
 
 #### cms:validation
 
-List a table's columns (name, type, nullability) — handy when building validators.
+List a table's columns (name, type, nullability) and print its validation rules, as PHP does,
+ready to paste into `Map.ofEntries(...)`. When the table has a `<singular>_langs` table, its rules
+follow as `lang_*` keys.
 
 **Usage**:
 ```bash
@@ -373,7 +460,8 @@ Next to the files it writes `_unique_columns.json`: per table the columns from `
 else PHP's defaults (`users` → `email`, `roles`/`permissions` → `name`, `countries`/`languages`/
 `currencies` → `code`, `sites` → `domain`, `country_langs`/`category_langs` → their two ids), else
 `id`, else a common unique column (`email`, `username`, `code`, `slug`, `uuid`), else the `*_id`
-columns. Temporal columns are stored in MySQL string form so re-import is lossless.
+columns. Temporal columns are stored in MySQL string form so re-import is lossless. Several tables are
+exported at once (`htcms.data.parallel-tasks`, default 4), except on SQLite.
 
 ---
 
@@ -457,12 +545,21 @@ Install languages: insert into `langs` and link each to a site in `lang_site`.
 ./htcms cms:language-install fr,de,ar --site-id 1
 ```
 
-**Options**: `--site-id` (default `1`).
+**Options**: `--site-id` (default `1`); `--langs fr,de` works as well as the argument (PHP's form).
 
-**What it does**: for each ISO code, inserts the language (name + RTL flag from a
-built-in table for common languages; `ar/he/ur/fa` are flagged RTL) and links it to
-the site. Re-runs report "already present". Per-language translation **content** is
-not seeded.
+**What it does** (PHP: `cms:language-install`), for each ISO code:
+
+1. Inserts the language when it is missing (name and RTL flag from a built-in table for common
+   languages; `ar/he/ur/fa` are flagged RTL).
+2. Links it to the site (`lang_site`).
+3. Copies the default language's rows in every `*_langs` content table (categories, pages, static
+   content, countries, site text, ...) to the new language, only in tables where it has no rows yet, so
+   the content exists in the new language, ready to translate in the admin.
+4. Applies the bundled translations where there are some (Hindi and Chinese, from PHP's seed files),
+   only to the rows copied just now, so text already translated in the admin is never overwritten.
+5. Updates the site's language count.
+
+Re-runs report "already present". `cms:install --langs en,fr` uses the same steps.
 
 ---
 

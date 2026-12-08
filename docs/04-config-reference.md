@@ -1,7 +1,7 @@
 # Configuration Reference
 
-A comprehensive reference for every configuration key, grouped by the three property
-files that mirror the PHP config. See [Configuration](03-configuration.md) for an
+A reference for every HashtagCMS configuration key, grouped by the property files that mirror the PHP
+config, then the keys kept in `application.properties`. See [Configuration](03-configuration.md) for an
 overview and how the files are loaded.
 
 ## `config/hashtagcms.properties`
@@ -17,9 +17,17 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.frontend.platform` | string | `web` | Default platform. |
 | `htcms.frontend.lang` | string | `en` | Default language iso code. |
 | `htcms.frontend.store-id` | string | `1` | Default store id. |
-| `htcms.frontend.media-path` | string | `/storage/media` | Public media base path. |
+| `htcms.frontend.media-path` | string | `/storage/media` | Where uploaded files are served from (env `HTCMS_MEDIA_PATH`). With S3, MinIO or GCS: the bucket's public URL plus `/media`. |
 | `htcms.frontend.records-per-page` | long | `20` | Frontend listing page size. |
 | `htcms.frontend.blog-per-page` | long | `10` | Blog listing page size. |
+| `htcms.frontend.domains` | string | *(blank)* | `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), checked before the sites' own domains, e.g. `dev.example.com=htcms,www.example.com=htcms`. In `api` mode every served host must be listed. |
+| `htcms.frontend.maintenance-html` | string | `Site is under maintenance` | Body of the 503 page (with `Retry-After: 3600`) while a site is under maintenance. Plain text is wrapped in a minimal page. |
+| `htcms.frontend.more-categories-on-blog-listing` | string | *(blank)* | Categories whose posts the blog home lists too, e.g. `support,news` (PHP `more_categories_on_blog_listing`). |
+| `htcms.frontend.redirect-with-message-design.css-success` / `css-error` / `css-error-close-button` / `error-close-text` | string | Bootstrap alert classes | Classes of the flash message box (PHP `redirect_with_message_design`). |
+| `htcms.frontend.assets-base-url` | string | env `ASSET_URL`, else blank | Where theme assets are served from. Blank serves them from this app; a URL such as `https://cdn.example.com` serves them from a CDN. |
+| `htcms.frontend.assets-base-url-by-domain` | string | *(blank)* | Per-host asset addresses, `www.a.com=https://cdn-a.example.com,...`; a listed host wins over `assets-base-url`. |
+| `htcms.frontend.mandatory-module-check` | boolean | `true` | A page whose mandatory module returned nothing answers 404 (PHP `setMandatoryCheck`). |
+| `htcms.frontend.themed-password-page` | boolean | `true` | Password reset pages render in the theme's `password` category. Turn off only when the seeded category is missing; a standalone page is used then. |
 
 **Related keys** (same file, existing prefixes):
 
@@ -33,7 +41,7 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.api.internal-key` | string | *(empty)* | Shared secret between a frontend in `api` mode and the API (`HTCMS_API_INTERNAL_KEY`), sent as `X-Htcms-Internal-Key`. With it the API believes `X-Forwarded-For`, returns password-reset tokens instead of mailing them, and accepts a comment's `user_id`. Use the same value on both sides; PHP: `HASHTAGCMS_API_INTERNAL_KEY`. |
 | `htcms.admin.pagination.items-per-page` | long | `20` | Global pagination limit. |
 | `htcms.admin.pagination.prev-sign` / `htcms.admin.pagination.next-sign` | string | `<<` / `>>` | Paginator labels. |
-| `htcms.cache.enabled` | boolean | `false` | Master switch for internal caching. |
+| `htcms.cache.enabled` | boolean | `true` | Master switch for internal caching (env `HTCMS_CACHE_ENABLED`). In `api` mode it also covers the frontend's own copies. |
 
 **Extra databases for Query modules** (`NamedDataSourceProperties`, prefix `htcms.datasources`). See [Query Modules on Another Database](18-multiple-databases.md).
 
@@ -57,7 +65,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.default-page` | string | `dashboard` | Landing controller when none is given. |
 | `htcms.admin.site_label` | string | `HashtagCMS - Admin` | Admin panel title. |
 | `htcms.admin.app-url` | string | *(blank)* | Absolute app URL; blank = context-relative links. |
-| `htcms.admin.version` | string | *(build id)* | Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets. |
+| `htcms.admin.version` | string | *(build id)* | Backend asset cache-buster (env `BE_RESOURCE_VERSION`), added as `?v=` to admin assets. Also what `cms:version` prints. |
 | `htcms.admin.theme-base` | string | `be` | Admin theme parent folder (the `be` in `be/modern`). |
 | `htcms.admin.theme-folder` | string | `modern` | **Admin theme folder — single knob.** Drives all four paths below; set to e.g. `classic` to switch themes. |
 | `htcms.admin.theme` | string | *(derived)* `<base>/<folder>` | Admin theme id. Set to override the derived value. |
@@ -72,6 +80,14 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 | `htcms.admin.permissions.cache-key-prefix` | string | `cms_permissions_` | Permission cache key prefix. |
 | `htcms.admin.permissions.cache-ttl` | long | `0` | Permission cache TTL (seconds); `0` = off. |
 | `htcms.admin.permissions.read-only-actions` | list | `read,download` | Actions a read-only module grant still allows; every other action is refused. See [Admin Permissions](17-admin-permissions.md). |
+| `htcms.admin.debug-logging` | boolean | `false` | Verbose module and permission logging (PHP `cmsInfo.debug_logging`). Leave off in production. |
+| `htcms.admin.query-logging` | boolean | `true` | Record every admin insert, update, delete and publish in the `logs` table (the admin Logs module; PHP `QueryLogger`). |
+| `htcms.admin.chart-pages` | int | `10` | Pages listed in the dashboard chart widgets (PHP `chartPages`). |
+| `htcms.admin.json-query-in-query-module` | boolean | `false` | Allow a Query module's query to be written as JSON (env `HTCMS_JSON_QUERY_IN_QUERY_MODULE`). |
+| `htcms.admin.image-supported-by-browsers` | list | `apng,avif,gif,jpg,…` | Image extensions the media picker previews. |
+| `htcms.admin.media.upload-path` | string | `media` | Media upload folder name (PHP `media.upload_path`). |
+| `htcms.admin.site-cloner.timeout-seconds` | long | `3600` | A site clone still running this long after its first attempt fails. |
+| `htcms.admin.dev-user-id` | long | *(none)* | Development only: the user id the admin assumes when nobody is signed in. Never set it on a public server. |
 
 `AdminProperties` additionally exposes the listing action config (`action-field-title`,
 `action-as-ajax`, `action-icon-css`, `module-types`, `make-field-as-link`) with the
@@ -92,6 +108,8 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.api.cache.load-data-ttl` | long | `14400` | load-data cache TTL (seconds). |
 | `htcms.api.cache.load-data-mobile-ttl` | long | `14400` | load-data (mobile) cache TTL (seconds). |
 | `htcms.api.cache.load-config-ttl` | long | `14400` | load-config cache TTL (seconds). |
+| `htcms.api.etag.enabled` | boolean | `true` | GET/HEAD answers under the API prefix carry an `ETag`; a matching `If-None-Match` gets `304 Not Modified` with no body (env `HTCMS_API_ETAG`, PHP's `Etag` middleware). |
+| `htcms.api.client-version.android` / `.ios` | string | `1.0.0` | App versions the API reports to mobile clients. |
 | `htcms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`HTCMS_SECURITY_RATE_LIMIT_ENABLED`). |
 | `htcms.security.rate-limit.login` | string | `10,1` | `requests,minutes` for login (frontend and API). |
 | `htcms.security.rate-limit.register` | string | `5,1` | Registration. |
@@ -102,6 +120,53 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.security.rate-limit.profile` | string | `5,1` | Profile updates (frontend and API). |
 | `htcms.security.rate-limit.kpi` | string | `100,1` | KPI / analytics publish. |
 | `htcms.security.rate-limit.cache` | string | `60,1` | Cache-management calls (`private/cache/v1/*`). |
+
+---
+
+## `config/hashtagcmslog.properties`
+
+`htcms.log-export.*` (`LogExportProperties`), the Graylog and Last9 log shipping. Every key is listed in
+[Configuration → External log shipping](03-configuration.md#external-log-shipping).
+
+---
+
+## Keys in `application.properties`
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `htcms.redis.enabled` | boolean | `false` | Cache in Redis (`spring.data.redis.*`) instead of memory (env `REDIS_ENABLED`). |
+| `htcms.cache.key-env` | string | `local` (bundle), `dev` (modules) | Environment name inside cache keys, so environments sharing a Redis don't mix. |
+| `htcms.cache.disable-default-config` | boolean | `false` | `true` drops HashtagCMS's Redis cache configuration, to use your own. |
+| `htcms.jobs.*` | | | Background job queue, see [Configuration → Background jobs](03-configuration.md#background-jobs). |
+| `htcms.storage.*` | | | File storage, see [Configuration → Media & File Storage](03-configuration.md#media--file-storage-pluggable-drivers). |
+| `htcms.security.registration-enabled` | boolean | `true` | Public sign-up on `/register` (env `HTCMS_SECURITY_REGISTRATION_ENABLED`). |
+| `htcms.security.remember-me-key` | string | *(generated per start)* | Signs remember-me cookies (env `REMEMBER_ME_KEY`). Set it in production. |
+| `htcms.security.bcrypt-rounds` | int | `12` | BCrypt cost for new password hashes (env `BCRYPT_ROUNDS`). |
+| `htcms.security.password-reset.*` | | | `base-url`, `expire-minutes`, `from`, see [Configuration → Password reset mail](03-configuration.md#password-reset-mail). |
+| `htcms.mail.sendmail-path` | string | `/usr/sbin/sendmail` | sendmail used when no SMTP server is set up. |
+| `htcms.installer.enabled` | boolean | `true` | The bundle's web installer (env `HTCMS_INSTALLER_ENABLED`). `false` removes `/install`. |
+| `htcms.installer.claim-minutes` | int | `30` | An idle installer claim lapses after this (env `HTCMS_INSTALLER_CLAIM_MINUTES`). |
+| `htcms.installer.claim-file` | string | *(temp folder)* | Where the claim is kept; a shared path when several instances share one database. |
+| `htcms.analytics.flush-interval-seconds` | long | `10` | Page and category view counts are kept in memory and written this often. |
+| `spring.threads.virtual.enabled` | boolean | `true` | Virtual threads for requests and HashtagCMS tasks (env `SPRING_THREADS_VIRTUAL_ENABLED`). |
+| `htcms.executor.threads` | int | `8` | Page modules loaded at once across the server (env `HTCMS_EXECUTOR_THREADS`). |
+| `htcms.executor.virtual` | boolean | as `spring.threads.virtual.enabled` | `false`: a fixed pool of platform threads for module loading. |
+| `htcms.data.parallel` / `parallel-tasks` | boolean / int | `true` / `4` | Site clone and `cms:exportdata` handle several tables at once (env `HTCMS_DATA_PARALLEL`, `HTCMS_DATA_PARALLEL_TASKS`); never on SQLite. |
+| `htcms.cache.warmup.enabled` / `parallel-tasks` | boolean / int | `false` / `4` | Warm the site config and home pages at startup, in the background (env `HTCMS_CACHE_WARMUP_ENABLED`, `HTCMS_CACHE_WARMUP_PARALLEL_TASKS`). |
+| `htcms.mail.async` | boolean | `true` | Password reset mail goes out after the response (env `HTCMS_MAIL_ASYNC`). |
+| `htcms.http-client.connect-timeout` / `request-time-out` / `socket-timeout` | int (ms) | `2000` | Outgoing HTTP calls (Service modules, `api` mode). |
+| `htcms.http-client.max-conn-total` / `max-conn-per-route` | int | `1` | Outgoing connection pool. |
+| `htcms.resilience.*` | int | see `Resilience4jVariables` | Circuit breaker and retry for Service modules: `failure-rate-threshold` (50), `slow-call-rate-threshold` (50), `wait-duration-in-open-state` (2), `permitted-number-of-calls-in-half-open-state` (10), `sliding-window-size` (100), `minimum-number-of-calls` (10), `slow-call-duration-threshold` (50), `custom-retry` (1). |
+| `htcms.upgrade.repository` | string | `hashtagcms/hashtagcms-java` | GitHub repository `cms:upgrade` reads releases from. |
+| `htcms.db.postgres-untyped-strings` | boolean | `true` | On PostgreSQL, add `stringtype=unspecified` to the URL so values bound as strings convert as on MySQL. |
+
+Spring keys the bundle sets with an environment variable: `spring.datasource.*` (`SPRING_DATASOURCE_*` or
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`; default `jdbc:mysql://localhost:3306/hashtagcms`, `root`),
+`server.port` (`PORT` or `SERVER_PORT`, `8082`), `server.servlet.context-path`
+(`SERVER_SERVLET_CONTEXT_PATH`, `/hashtag-cms`), `spring.jpa.open-in-view` (`SPRING_JPA_OPEN_IN_VIEW`,
+`false`), `spring.flyway.enabled` (`SPRING_FLYWAY_ENABLED`, `false`), `spring.thymeleaf.cache`
+(`SPRING_THYMELEAF_CACHE`, `true`) and the upload limits `spring.servlet.multipart.max-file-size` /
+`max-request-size` (`50MB` / `100MB`).
 
 > **Note:** The API lives at the same paths as PHP's: `{route-prefix}/health-check`,
 > `{route-prefix}/public/...`, `{route-prefix}/private/...` and `{route-prefix}/user/...`, with

@@ -39,30 +39,34 @@ examples/consumer-app/
 
 Three things connect your app to the libraries — all in **your** app, none in core:
 
-### 1. Dependencies via the BOM
-Import `hashtagcms-bom` and declare the modules you need with **no version numbers**
-(the BOM aligns them). The example pulls `-admin`, `-api`, `-frontend`, `-core`,
-`-contract`, plus `hashtagcms-testkit` at `test` scope.
+### 1. Dependencies
+In your own app, import `hashtagcms-bom` (or add `hashtagcms-starter`) and declare the modules you need
+with **no version numbers**; see the [Consumer Setup Guide](10-consumer-setup-guide.md#2-add-the-dependencies).
+The example lives inside this repository, so it takes its versions from the root `pom.xml` as its Maven
+parent instead. It pulls `-admin`, `-api`, `-frontend`, `-core` (to extend the shipped entities),
+`-contract`, H2 at runtime, plus `hashtagcms-testkit` at `test` scope.
 
 ### 2. Boot class scan configuration — [`ConsumerApplication`](../examples/consumer-app/src/main/java/com/example/consumer/ConsumerApplication.java)
 ```java
 @SpringBootApplication
-@EntityScan(basePackages = {"org.hashtagcms.core.model", "com.example.consumer.model"})
-@EnableJpaRepositories(basePackages = "com.example.consumer.repository")
 public class ConsumerApplication { … }
 ```
-- `@SpringBootApplication` on `com.example.consumer` component-scans **your** packages. The CMS controllers/services come from the libraries' **auto-configuration**, so you do not scan `org.hashtagcms.*` yourself.
-- `@EntityScan` **must list both** `org.hashtagcms.core.model` (the shipped entities) **and** your own model package — otherwise JPA won't see one or the other.
-- `@EnableJpaRepositories` points at your repository package.
+- `@SpringBootApplication` on `com.example.consumer` component-scans **your** packages and registers them
+  for JPA, so your entities (`model.Article`) and repositories are found. The CMS controllers and services
+  come from the libraries' **auto-configuration**, so you do not scan `org.hashtagcms.*` yourself.
+- `hashtagcms-core` adds `org.hashtagcms.core.model` and `org.hashtagcms.core.repo` to Spring Boot's
+  auto-configuration packages, so the shipped entities and repositories are found next to yours. No
+  `@EntityScan` or `@EnableJpaRepositories` is needed. Add them only if your entities live outside the
+  boot class's package; then list `org.hashtagcms.core.model` too, because an explicit `@EntityScan`
+  replaces the defaults.
 
 ### 3. Configuration — [`application.properties`](../examples/consumer-app/src/main/resources/application.properties)
 Datasource, `htcms.admin.prefix` / `htcms.api.route-prefix`, pagination, and any `htcms.*`
 overrides (theme, labels, etc.). See [Configuration](03-configuration.md) and the
 [Configuration Reference](04-config-reference.md).
 
-> The example sets `spring.main.allow-bean-definition-overriding=true`. The override
-> seams below (`@ConditionalOnMissingBean`) do **not** require it; treat it as a
-> convenience, not a necessity (see the flag in the review notes).
+> The override seams below (`@ConditionalOnMissingBean`) do **not** need
+> `spring.main.allow-bean-definition-overriding`, and the example doesn't set it.
 
 ---
 
@@ -166,7 +170,8 @@ without **a live data source**.
 The example's tests show the patterns: `ProviderSwapIntegrationTest` boots with
 `cms.consumer.custom-provider.enabled=true` and asserts (via `MockMvc`) that the custom
 provider drives the page; `FrontendWithFakeProviderTest` renders the frontend against a
-fake provider; `ConsumerAppIntegrationTest` is the end-to-end smoke test.
+fake provider; `ConsumerAppIntegrationTest` is the end-to-end smoke test; `CustomApiPrefixIntegrationTest` and
+`RoutePrefixPropertyIntegrationTest` check that `htcms.api.route-prefix` moves every API route.
 
 Run them:
 ```bash
@@ -183,7 +188,8 @@ mvn test -pl examples/consumer-app
 | Change an existing admin screen's fields/behaviour | Override its bean by name (Pattern 2) | No |
 | Add fields/relations queryable via Eloquent | Your own `@EloquentModel` wrapper (Pattern 3) | No |
 | Change where page/module data comes from | Your own `LoadDataProvider` bean (Pattern 4) | No |
-| Change theme folder / labels / pagination | `htcms.*` / `cms.*` properties (see [Configuration](03-configuration.md)) | No |
+| Change theme folder / labels / pagination | `htcms.*` properties (see [Configuration](03-configuration.md)) | No |
+| React when the CMS is installed (add your admin modules and permissions) | An `@EventListener` for `HashtagCmsInstalledEvent` (see [cms:packages-register](02-console-commands.md#cmspackages-register)) | No |
 | Per-environment URLs in props | `{{env.*}}` placeholders (see [Configuration](03-configuration.md)) | No |
 
 If a customization seems to require editing a core module, it usually means a seam is

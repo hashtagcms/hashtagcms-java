@@ -32,7 +32,7 @@ Where to start depends on what you want:
 11. [Frontend Rendering](11-frontend-rendering.md) — step by step how a URL becomes a page: site/category resolution → load-data → theme skeleton + hooks + module views → HTML (with status codes, module types, events, and forms).
 
 ### Deployment & Maintenance
-3. [Configuration](03-configuration.md) — configuration files, environment overrides, persistent login, schema/seed.
+3. [Configuration](03-configuration.md) — configuration files, `.env` and environment overrides, databases, storage, background jobs (database, Redis, SQS), log shipping, persistent login, password reset mail, schema/seed.
 14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, upgrading with `cms:upgrade`, and the security hardening status.
 
 ### Reference

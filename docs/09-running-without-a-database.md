@@ -55,7 +55,7 @@ in the URL win, for example `jdbc:sqlite:./hashtagcms.db?busy_timeout=5000`.
 | Schema | `cms:install` (Flyway baseline) or Flyway on startup | **Hibernate `ddl-auto`** builds it from entities |
 | Seed data | `cms:install` loads the JSON seed | None by default (empty tables) — see [Getting data](#getting-usable-data) |
 | Persistence | Durable | Ephemeral — gone on restart |
-| `cms:install` | Yes | **No** (its schema step is MySQL/Flyway-specific) |
+| `cms:install` | Yes | **No** (its Flyway migrations exist for MySQL/MariaDB, PostgreSQL and SQLite, not H2) |
 
 ---
 
@@ -119,21 +119,21 @@ Key points:
   still ephemeral for `mem:`).
 - **`DB_CLOSE_DELAY=-1`** keeps the in-memory DB alive for the life of the JVM (so it
   isn't dropped when the first connection closes).
-- **Flyway is disabled** — the versioned migrations are MySQL-specific; Hibernate owns
-  the schema here.
+- **Flyway is disabled**: the versioned migrations are written for MySQL/MariaDB, PostgreSQL and
+  SQLite, not H2; Hibernate owns the schema here.
 
-#### 3. Wire entity/repository scanning
+#### 3. Entity and repository scanning
 
-Your Spring Boot app must see both the shipped and your own entities:
+Nothing to add: a plain `@SpringBootApplication` finds your own entities and repositories under its
+package, and `hashtagcms-core` registers the shipped ones (`org.hashtagcms.core.model`,
+`org.hashtagcms.core.repo`) itself.
 
 ```java
 @SpringBootApplication
-@EntityScan(basePackages = {"org.hashtagcms.core.model", "com.example.myapp.model"})
-@EnableJpaRepositories(basePackages = "com.example.myapp.repository")
 public class MyApp { … }
 ```
 
-(See [Extending HashtagCMS](07-extending-hashtagcms.md) for the full wiring.)
+(See [Extending HashtagCMS](07-extending-hashtagcms.md#how-a-consumer-app-wires-itself-to-the-cms) for the full wiring.)
 
 #### 4. Run
 

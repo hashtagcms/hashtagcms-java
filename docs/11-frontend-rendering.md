@@ -18,7 +18,10 @@ All public pages are served by
 |---|---|---|
 | `GET /` | `home()` | the site's home category (`/`) |
 | `GET /{p1}/{*rest}` | `path()` | `/example`, `/en/web/example`, `/hi/web/example`, `/en/web/blog/2026/01/my-post` |
-| `GET /health` | `health()` | liveness check |
+| `GET /health` | `health()` | liveness check, answers `Health check OK` (also before the bundle is installed) |
+
+`/` and `/{p1}/{*rest}` also take POST and DELETE, so a form on a CMS page can post to the page itself
+(PHP routes every method to its frontend controller).
 
 Both handlers delegate to the private `renderSegments(segments, …)`.
 
@@ -53,7 +56,7 @@ Query params override URL parts: `?lang=` > URL segment > default (same for `pla
 
 The category can be **any depth** (the mapping is `/{p1}/{*rest}`), so deep params like
 `/en/web/blog/2026/01/my-post` keep the full remainder as the category. The first segment
-is regex-constrained to exclude the static-resource roots (`assets`, `webjars`) so those
+is regex-constrained to exclude the static-resource roots (`assets`, `webjars`, `uploads`, `media`, `storage`) so those
 requests fall through to the resource handler; admin (`/admin/**`) and API (`/api/hashtagcms/**`) own
 their own more-specific prefixes (the filter also skips those roots). Unknown deep paths
 resolve to a graceful **404**.
@@ -121,8 +124,8 @@ is a pluggable seam with two shipped implementations:
 - **`LocalLoadDataProvider`** (default) — calls the in-process
   [`LoadDataService`](../hashtagcms-api/src/main/java/org/hashtagcms/api/service/LoadDataService.java)
   directly (same JVM, same DB).
-- **Remote provider** — calls a headless HashtagCMS API over HTTP, so the frontend can
-  run detached from the data tier.
+- **`RemoteLoadDataProvider`** (`htcms.frontend.data.mode=api`) — calls a HashtagCMS API (Java or PHP)
+  over HTTP, so the frontend runs with no database of its own. See [Headless Frontend](15-headless-frontend.md).
 
 This is the exact same code path the `/api/hashtagcms/public/sites/v1/load-data` endpoint uses, so web pages
 and headless clients always see identical data.
@@ -136,9 +139,10 @@ For the resolved site/lang/platform/category it builds a `ContentResponse` whose
 - the category's **theme**, and — crucially — the theme's **hooks**, each populated with
   its ordered **modules** for this site/category/platform (from the `module_site` pivot).
 
-Results are cached (Redis) per site+lang+platform+category; on a cache miss each module is
-computed by its loader (see §6) and a `ModuleLoadedEvent` / `PageLoadedEvent` is published
-(see §7).
+Results are cached (in memory, or in Redis with `REDIS_ENABLED=true`) per site+lang+platform+category;
+on a cache miss the modules are computed in parallel on virtual threads (at most `htcms.executor.threads`,
+default 8, at once), each with the request's site and language context, and each by
+its loader (see §6), and a `ModuleLoadedEvent` / `PageLoadedEvent` is published (see §7).
 
 ## 4. Required-login guard
 
@@ -250,18 +254,23 @@ Public POST endpoints backing page forms:
 | `POST /register` | `AuthController` (register + auto-login; login/logout via Spring Security) |
 | `POST /common/contact`, `/common/newsletter` (`/subscribe`, `/configure`) | `FrontendFormController` |
 | `POST /comment/saveComment`, `GET /comment/getComments` | `FrontendFormController` |
-| `POST /profile`, `GET /profile/me` | `ProfileController` |
-| `GET /blog/latest`, `/blog/story/{…}` | `BlogController` |
+| `POST /profile` (or `/profile/store`), `GET /profile/me` | `ProfileController` |
+| `GET /blog/latest` (or `/blog/stories`), `/blog/story/{slug}`, `/blog/story/{category}/{slug}` | `BlogController` |
 | `GET /password/reset`, `POST /password/email`, `GET /password/reset/{token}`, `POST /password/reset` | `PasswordController` |
-| `POST /analytics/publish` | `AnalyticsController` |
+| `POST /analytics/publish` (or `/kpi/publish`) | `AnalyticsController` |
+| `POST /cms/cache/clear` (`api` mode only, needs the internal key) | `FrontendCacheController` |
 
 ## 9. Status codes
 
 - **200** — page rendered.
 - **302** — guest hitting a `requiredLogin` page → `/login?redirect=…`; or an
   authenticated user hitting `/login` or `/register`.
-- **404** — no category/page exists for the path (`ResourceNotFoundException`).
+- **404** — no category/page exists for the path (`ResourceNotFoundException`), or the page's mandatory
+  module found nothing (`htcms.frontend.mandatory-module-check`).
 - **502** — content existed but could not be assembled (unexpected load/render error).
+- **503** — the site's "Under maintenance" flag is on (`htcms.frontend.maintenance-html`, with
+  `Retry-After: 3600`); or, in the bundle, the CMS is not installed yet ("Site is not installed" with a
+  link to `/install`, as PHP answers).
 
 ## 10. Key configuration (`htcms.frontend.*`)
 
@@ -273,6 +282,8 @@ Public POST endpoints backing page forms:
 | `htcms.frontend.store-id` | `1` | default store id |
 | `htcms.frontend.theme-assets-base` | `assets/fe` | base folder of every theme's assets (`<base>/<themes.directory>`) |
 | `htcms.frontend.version` | *(blank)* | frontend asset version, added as `?v=` (env `FE_RESOURCE_VERSION`) |
+| `htcms.frontend.domains` | *(blank)* | `host=context` pairs checked before the sites' own domains |
+| `htcms.frontend.data.mode` | `database` | `database` (in-process) or `api` (HTTP, no database) |
 
 See [04-config-reference.md](04-config-reference.md) for the full list.
 

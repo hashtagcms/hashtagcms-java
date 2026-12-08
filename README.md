@@ -99,7 +99,8 @@ SQLite needs no server and nothing to create: the file is made on first use (ste
 
 Set the connection with environment variables (or copy [.env.example](.env.example) to
 `.env` and edit it: `./cms` and `./htcms` both read it, and git ignores it). The JDBC URL decides which database is used; the driver and the
-migrations follow from it.
+migrations follow from it. With nothing set, HashtagCMS uses `jdbc:mysql://localhost:3306/hashtagcms` as `root`
+with no password.
 
 ```bash
 # MySQL / MariaDB
@@ -168,7 +169,10 @@ The default port is 8082 (change it with `SERVER_PORT`). Then open:
 | Website | `http://localhost:8082/hashtag-cms/` |
 | Admin panel | `http://localhost:8082/hashtag-cms/admin` (sign in with the admin from step 6) |
 | REST API | `http://localhost:8082/hashtag-cms/api/hashtagcms/` |
-| Health check | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
+| Health check | `http://localhost:8082/hashtag-cms/health` (works before install too), or the API's `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
+
+Until the CMS is installed, pages answer 503 "Site is not installed" with a link to `/install`, as the PHP
+edition does.
 
 ### 8. Before going to production
 
@@ -197,9 +201,8 @@ See [docs/14-github-setup-and-upgrade.md](docs/14-github-setup-and-upgrade.md).
 - **Cannot connect to Redis**: you set `REDIS_ENABLED=true`; start Redis, check the `SPRING_DATA_REDIS_*` settings, or remove `REDIS_ENABLED` to cache in memory (step 5).
 - **Admin login fails after install**: reset the password with
   `./htcms cms:user-password you@example.com 'New-password1!'`.
-- **Trying it without a database**: see
-  [docs/09-running-without-a-database.md](docs/09-running-without-a-database.md) for an
-  in-memory H2 setup (evaluation only).
+- **Trying it without a database server**: use a SQLite file (`SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`);
+  [docs/09-running-without-a-database.md](docs/09-running-without-a-database.md) also covers in-memory H2 for tests.
 
 ---
 
@@ -365,17 +368,19 @@ Two scripts, one letter apart, do different jobs:
 the web server disabled, then exits.
 
 ```bash
-./htcms help                                     # list all commands
+./htcms cms:help                                 # list all commands
 ./htcms cms:install --admin-email you@co.com --admin-password 'Secret1!'
 ./htcms cms:user-password admin@admin.com 'S3cret!'
 ./htcms cms:module --name Products --controller product
 ./htcms cms:language-install fr,de,ar
 ```
 
-Covers install/seed (`cms:install`), code generators (`cms:controller`, `cms:model`,
+Covers install and setup (`cms:install`, `cms:install-unlock`, `cms:packages-register`,
+`cms:setup-standalone`, `cms:user-password`), upgrades and versions (`cms:upgrade`, `cms:version`,
+`cms:version-bump`), code generators that read your table (`cms:controller`, `cms:model`,
 `cms:validator`, `cms:auth`), the module wizard (`cms:module`), and data ops
 (`cms:validation`, `cms:exportdata`, `cms:importdata`,
-`cms:register-modules-from-view-folder`, `cms:language-install`).
+`cms:register-modules-from-view-folder`, `cms:language-install`, `cms:test-adminpanel`).
 
 **Full reference: [docs/02-console-commands.md](docs/02-console-commands.md).**
 Configuration: [docs/03-configuration.md](docs/03-configuration.md) ·
@@ -403,9 +408,11 @@ mvn -Prelease deploy              # publish sources+javadoc, GPG-signed, to the 
 
 ### Run the bundle with Docker
 
-`docker-compose.yml` builds the bundle and starts it with its own MySQL:
+`docker-compose.yml` builds the bundle and starts it with its own MySQL 8.4. Set the database passwords
+first, in your shell or in a `.env` file next to `docker-compose.yml` (the defaults are only for a local try-out):
 
 ```bash
+export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'
 docker compose up -d --build
 docker compose exec app java -jar app.jar cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
 # or open http://localhost:8082/hashtag-cms/install instead of running cms:install
@@ -414,4 +421,5 @@ docker compose exec app java -jar app.jar cms:install --admin-email you@example.
 The site is at `http://localhost:8082/hashtag-cms/` (admin `/admin`, API `/api/hashtagcms`), the same port and path as when you
 run the jar yourself. To use a database you already run, delete the `db` service and set `SPRING_DATASOURCE_URL`.
 Uploaded media lives in the `hashtagcms-uploads` volume, so it survives `docker compose up --build`. The running app
-picks up an install made with `docker compose exec` on its next request, with no restart.
+picks up an install made with `docker compose exec` on its next request, with no restart. The app runs as an
+ordinary user (not root), connects as the MySQL user `hashtagcms`, and its health check calls `/hashtag-cms/health`.

@@ -23,11 +23,11 @@ Everything you need is here; deeper topics link out at the end.
 |---|---|
 | JDK | **21** |
 | Maven | 3.9+ |
-| MySQL | 8.x (InnoDB, `utf8mb4`) — or MariaDB 10.6+ |
+| Database | MySQL 8.x (InnoDB, `utf8mb4`), MariaDB 10.6+ or PostgreSQL 13+; or a SQLite file for a demo or small site |
 
-> Just evaluating and don't want to set up a database yet? See
-> [Running Without a Database](09-running-without-a-database.md) (in-memory H2), then
-> come back here for the real install.
+> Just evaluating and don't want to set up a database server? Use a SQLite file, or in-memory H2 for
+> tests: see [Running Without a Database Server](09-running-without-a-database.md), then come back here for
+> the real install.
 
 ---
 
@@ -97,7 +97,8 @@ repository is needed. You can declare the standalone dependencies directly, or i
 </dependencyManagement>
 ```
 
-`hashtagcms-core`, `hashtagcms-support` and `hashtagcms-contract` come in transitively. Add `hashtagcms-testkit` at `test` scope if you want the CMS test helpers (fake data for your tests).
+`hashtagcms-core`, `hashtagcms-common`, `hashtagcms-support` and `hashtagcms-contract` come in transitively
+(a frontend-only app gets `common`, `support` and `contract`, but no `core` and no database). Add `hashtagcms-testkit` at `test` scope if you want the CMS test helpers (fake data for your tests).
 
 ---
 
@@ -127,6 +128,9 @@ spring.datasource.url=jdbc:mysql://localhost:3306/mycms
 # PostgreSQL: spring.datasource.url=jdbc:postgresql://localhost:5432/mycms
 spring.datasource.username=mycms
 spring.datasource.password=change-me
+
+# Keep each request's database connection only while the controller runs (the bundle's default)
+spring.jpa.open-in-view=false
 
 # CMS route prefixes
 server.servlet.context-path=/
@@ -170,6 +174,11 @@ SPRING_DATASOURCE_USERNAME=mycms SPRING_DATASOURCE_PASSWORD=change-me \
 ```
 
 `--site-domain` is the scheme, host and port your app answers on: the frontend finds the site by it.
+The same command works for PostgreSQL (`jdbc:postgresql://…`) and SQLite (`jdbc:sqlite:./mycms.db`); the
+URL picks the migrations.
+
+The bundle's web installer (`/install`) and its "Site is not installed" page are not part of the modules,
+so in your own app this command (or Route B) is how the database gets its schema and admin.
 
 `cms:install` creates the schema (bundled Flyway baseline), seeds the reference dataset
 (sites, categories, modules, roles, `cms_modules`, …), and sets your admin. It is
@@ -212,12 +221,18 @@ Log in with the admin you set in `cms:install`.
 
 ## 6. Production checklist
 
-- [ ] A managed MySQL/MariaDB (not in-memory); connection pool sized for your load.
+- [ ] A managed MySQL, MariaDB or PostgreSQL (not in-memory; SQLite only for one server); connection pool sized for your load.
 - [ ] Schema provisioned by `cms:install` (or Flyway with `baseline-on-migrate`), and a
       migration strategy for upgrades.
 - [ ] Redis only if you want a shared cache: set `htcms.redis.enabled=true` plus `spring.data.redis.*` (default is an in-memory cache).
 - [ ] Secrets (DB password, mail and storage credentials) supplied via environment, not properties files.
 - [ ] Your admin user's password set to a strong value (`cms:user-password`).
+- [ ] `htcms.security.remember-me-key` (env `REMEMBER_ME_KEY`) set, so remember-me cookies survive a restart.
+- [ ] `htcms.security.password-reset.base-url` set to your public URL, and `spring.mail.*` for SMTP.
+- [ ] `htcms.security.registration-enabled=false` if only staff create accounts.
+- [ ] Background jobs: the default `htcms.jobs.driver=database` needs nothing more; see
+      [Background jobs](03-configuration.md#background-jobs) for Redis or SQS.
+- [ ] Uploaded files on lasting storage: a persistent `uploads/` folder, or `htcms.storage.driver=s3`, `minio` or `gcs`.
 
 ---
 

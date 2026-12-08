@@ -32,6 +32,9 @@ Set at minimum:
 - `SPRING_DATASOURCE_USERNAME=<user>`
 - `SPRING_DATASOURCE_PASSWORD=<strong-password>`
 
+`./cms` and `./htcms` both load `.env`, so the server and the CLI use the same database. With nothing set,
+the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password.
+
 ### Step 3: Build
 ```bash
 mvn clean install        # or: ./cms build
@@ -42,7 +45,9 @@ mvn clean install        # or: ./cms build
 SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/mycms" \
   ./htcms cms:install --admin-email admin@yourdomain.com --admin-password 'StrongPassword!'
 ```
-This runs the Flyway baseline (`V1__baseline.sql`), seeds `classpath:db/seed/*.json`, and creates the `Staff` admin account.
+This runs the Flyway migrations for the connected database (`db/migration/mysql`, `postgresql` or `sqlite`),
+seeds `classpath:db/seed/*.json`, and creates the `Staff` admin account. Or skip it, start the server and
+use the web installer at `/install`.
 
 ### Step 5: Run
 ```bash
@@ -52,6 +57,12 @@ This runs the Flyway baseline (`V1__baseline.sql`), seeds `classpath:db/seed/*.j
 - Frontend: `http://localhost:8082/hashtag-cms/`
 - Admin: `http://localhost:8082/hashtag-cms/admin/dashboard`
 - API: `http://localhost:8082/hashtag-cms/api/hashtagcms/`
+- Health: `http://localhost:8082/hashtag-cms/health`
+
+Before the install, pages answer 503 "Site is not installed" with a link to `/install`.
+
+**Or with Docker:** `docker compose up -d --build` builds the bundle and starts it with its own MySQL
+(set `DB_PASSWORD` and `DB_ROOT_PASSWORD` first); see [Installation → Docker](01-installation.md#docker).
 
 ---
 
@@ -86,4 +97,6 @@ Every item from the 2026-12-04 security audit was fixed before 1.0.0: the instal
 exists, CSRF protects the admin and web forms, the remember-me key comes from configuration, query modules bind
 parameters, the Redis cache only deserialises `org.hashtagcms.`, `java.util.` and `java.time.` types, cache
 management needs a Staff account, and rate limits apply to login, register, password reset, contact, newsletter,
-comments and KPI routes. See [SECURITY.md](../SECURITY.md) for how to report a problem.
+comments and KPI routes. Later hardening: only the first browser to open `/install` can finish it, the
+password reset answers the same whether or not an email is registered, and the Docker image runs as an
+ordinary user. See [SECURITY.md](../SECURITY.md) for how to report a problem.

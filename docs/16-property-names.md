@@ -33,9 +33,9 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 |---|---|
 | `htcms.frontend.*` | Theme, site, lang, platform, assets, domains, blog, data mode (`htcms.frontend.data.*`) |
 | `htcms.admin.*` | Admin UI, URL prefix, permissions, pagination, site cloner |
-| `htcms.api.*` | URL prefix, internal key, login session, response cache, mobile client versions |
+| `htcms.api.*` | URL prefix, internal key, login session, response cache, ETag, mobile client versions |
 | `htcms.security.*` | Registration, password reset, bcrypt, rate limits |
-| `htcms.cache.*` | The cache switch, the default cache config, the cache key environment |
+| `htcms.cache.*` | The cache switch, the default cache config, the cache key environment, startup warm-up |
 | `htcms.storage.*` | Upload driver and buckets (unchanged) |
 | `htcms.jobs.*` | Background jobs |
 | `htcms.log-export.*` | Graylog and Last9 log shipping |
@@ -44,8 +44,11 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 | `htcms.upgrade.*` | `cms:upgrade` |
 | `htcms.http-client.*` | Outgoing HTTP client timeouts and pool |
 | `htcms.resilience.*` | Circuit breaker and retry |
-| `htcms.executor.*` | Background thread pool |
+| `htcms.executor.*` | Page module loading (thread count, virtual or not) |
+| `htcms.data.*` | Parallel site clone and export |
 | `htcms.redis.*`, `htcms.db.*` | Unchanged |
+| `htcms.datasources.*` | Extra databases for Query modules (added later, see [18](18-multiple-databases.md)) |
+| `htcms.mail.*` | sendmail fallback for password reset mail |
 
 ## Old name to new name (old names are removed)
 
@@ -143,11 +146,11 @@ The shipped files keep their split, and each one uses only the new names:
 
 | File | Sections |
 |---|---|
-| `config/hashtagcms.properties` | `htcms.frontend.*`, `htcms.cache.*` |
+| `config/hashtagcms.properties` | `htcms.frontend.*`, `htcms.admin.pagination.*`, `htcms.cache.enabled`, `htcms.datasources.*` (commented example) |
 | `config/hashtagcmsadmin.properties` | `htcms.admin.*` |
 | `config/hashtagcmsapi.properties` | `htcms.api.*` |
 | `config/hashtagcmslog.properties` | `htcms.log-export.*` |
-| `application.properties` | Spring keys, plus `htcms.storage.*`, `htcms.security.*`, `htcms.installer.*`, `htcms.redis.*` |
+| `application.properties` | Spring keys, plus `htcms.storage.*`, `htcms.security.*`, `htcms.installer.*`, `htcms.redis.*`, `htcms.jobs.*`, `htcms.cache.key-env`, `htcms.api.client-version.*` |
 
 Override any of them in `config/application.properties` next to the jar, with an
 environment variable, or with a `--htcms....=` command-line argument.

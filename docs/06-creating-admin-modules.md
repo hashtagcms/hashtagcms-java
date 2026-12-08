@@ -38,7 +38,7 @@ That single command generates **all** of these and inserts the sidebar menu row:
 | `…/admin/cmsmodel/BrandLangWrapper.java` | lang wrapper (with `--with-lang`) |
 | `…/admin/controller/BrandController.java` | controller with a working `/save` |
 | `…/templates/views/be/modern/brand/addedit.html` | add/edit form |
-| `…/core/resources/db/migration/V<n>__create_brands.sql` | table(s) |
+| `…/core/resources/db/migration/{mysql,postgresql,sqlite}/V<n>__create_brands.sql` | table(s), one migration per supported database |
 | `cms_modules` row | left-nav entry |
 
 Field types for `--fields`: `string`, `text`, `int`, `long`, `bool`, `decimal`, `date`
@@ -58,14 +58,17 @@ scanning automatically.
 
 ### Single-file generators
 
-For adding one piece to an *existing* module (or customising the output package), the
-per-file generators are still available:
+For a table that already exists (or adding one piece to an existing module), the per-file
+generators read the table's columns from the live database, as PHP's do. A `<singular>_langs` table
+makes the module multilingual, and each `*_id` column becomes a relation and a dropdown when a wrapper
+for the related table exists. Validation rules follow the columns (`required` for NOT NULL without a
+default, `max:N` for strings, `numeric`, `integer`, `date`, else `nullable`):
 
 ```bash
-./htcms cms:controller Product --module product   # controller only
-./htcms cms:model Product                          # wrapper only
-./htcms cms:validator Product                      # validator rules class
-./htcms cms:validation products                    # list a table's columns
+./htcms cms:controller Product --module product   # controller + form, from the products table
+./htcms cms:model Product                          # entity + wrapper, from the products table
+./htcms cms:validator Product                      # validator rules class, from the products table
+./htcms cms:validation products                    # a table's columns and rules
 ```
 
 The rest of this page explains what each generated file contains, so you can extend or
@@ -99,8 +102,9 @@ write them:
 | `GET /search?q=` | Search (plain text or JSON filter) |
 | `GET /create`, `/add`, `/edit/{id}` | Render the add/edit form |
 | `GET /edit?id=` | Edit data as JSON |
-| `GET /publish/{id}/{status}` | Toggle publish status |
-| `DELETE`/`GET /destroy/{id}` | (Soft) delete |
+| `GET`/`POST /publish/{id}/{status}` | Toggle publish status (only when `actionFields` lists it) |
+| `DELETE`/`POST /destroy/{id}` | (Soft) delete (only when `actionFields` lists `delete`) |
+| `GET /download` | CSV export of the listing (needs the `download` permission) |
 
 You only write **`configure()`** (declares fields/relations) and **`/save`**
 (validation + persistence).
@@ -202,8 +206,10 @@ Model it on `CountryLang.java`: a composite `@EmbeddedId` of `(brandId, langId)`
 
 ### 3. Table(s) — Flyway migration
 
-Add `hashtagcms-core/src/main/resources/db/migration/V<n>__create_brands.sql` creating
-`brands` (and `brand_langs`). Follow the shapes in `V1__baseline.sql`.
+Add `V<n>__create_brands.sql` creating `brands` (and `brand_langs`) in each of
+`hashtagcms-core/src/main/resources/db/migration/mysql`, `postgresql` and `sqlite`, with the same
+version number, so every supported database gets the table. Follow the shapes in each folder's
+`V1__baseline.sql`. Never edit a released migration; a change is always a new `V<n>`.
 
 ### 4. Wrapper — `hashtagcms-admin/.../cmsmodel/BrandWrapper.java`
 
@@ -321,7 +327,7 @@ Set inside `configure()` on the controller. Defined in `BaseController`.
 ## Checklist for any new module
 
 1. `Brand` entity (+ `BrandLang` if translatable) in **core**.
-2. Flyway migration for `brands` (+ `brand_langs`).
+2. Flyway migration for `brands` (+ `brand_langs`), in the `mysql`, `postgresql` and `sqlite` folders.
 3. `BrandWrapper` (+ `BrandLangWrapper`) in **admin/cmsmodel**.
 4. `BrandController` — `configure()` + `/save` only.
 5. `brand/addedit.html` form template.

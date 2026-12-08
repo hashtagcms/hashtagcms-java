@@ -8,9 +8,10 @@ There are two ways to run HashtagCMS Java:
   `frontend`) into your existing Spring Boot application. Best for building a product
   on top of HashtagCMS.
 
-> **Just want to try it, or run tests/CI with no database to set up?** See
-> [Running Without a Database](09-running-without-a-database.md) — an in-memory H2 setup
-> where the schema is auto-created and nothing needs provisioning (evaluation/dev only).
+> **Just want to try it with no database server?** Use a SQLite file
+> (`SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db`): the whole CMS in one file, see
+> [Running Without a Database Server](09-running-without-a-database.md). For tests and CI the same
+> page covers in-memory H2.
 
 ## Requirements
 
@@ -43,15 +44,22 @@ each change here.
 
 ### 2. Configure the database
 
-Set the datasource in `hashtagcms-app/src/main/resources/application.properties`
-(or via environment variables), e.g.:
+With nothing set, the bundle connects to `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no
+password. Change it with environment variables, or copy [`.env.example`](../.env.example) to `.env` next to
+the scripts: `./cms` and `./htcms` both load it, so the server and the CLI use the same database (git
+ignores `.env`).
 
-```properties
-spring.datasource.url=jdbc:mysql://localhost:3306/mycms
-# PostgreSQL: spring.datasource.url=jdbc:postgresql://localhost:5432/mycms
-spring.datasource.username=root
-spring.datasource.password=secret
+```bash
+SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/mycms
+# PostgreSQL: SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/mycms
+# SQLite:     SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db
+SPRING_DATASOURCE_USERNAME=root
+SPRING_DATASOURCE_PASSWORD=secret
 ```
+
+`DB_URL`, `DB_USERNAME` and `DB_PASSWORD` work too, as shorter names for the same three settings. The
+driver and the Hibernate dialect follow from the URL. You can also set `spring.datasource.*` in
+`config/application.properties` next to the jar.
 
 Domain configuration lives in `config/hashtagcms.properties`,
 `config/hashtagcmsadmin.properties`, and `config/hashtagcmsapi.properties` — see
@@ -94,16 +102,32 @@ Then open:
 
 - **Admin Panel** — `http://localhost:8082/hashtag-cms/admin/dashboard`
 - **Frontend** — `http://localhost:8082/hashtag-cms/`
-- **REST API** — `http://localhost:8082/hashtag-cms/api/hashtagcms/`
+- **REST API** — `http://localhost:8082/hashtag-cms/api/hashtagcms/` (for example `…/api/hashtagcms/health-check`)
+- **Health** — `http://localhost:8082/hashtag-cms/health` answers `Health check OK`, also before the CMS is installed, so load balancers and container probes can use it.
 
 Log in with the admin you set in step 3.
+
+Until the CMS is installed, every page answers **503 "Site is not installed"** with a link to
+`/install` (as the PHP edition does), or a JSON body when the client asks for JSON. The installer,
+the API, `/health`, static files and uploads are not blocked. Once an admin exists the check is
+never made again.
 
 ### Docker
 
 ```bash
-docker compose up -d --build   # the bundle and its own MySQL
-# http://localhost:8082/hashtag-cms/install   (then admin /admin, api /api, site /)
+export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'   # or put them in .env
+docker compose up -d --build   # the bundle and its own MySQL 8.4
+# http://localhost:8082/hashtag-cms/install   (then admin /admin, API /api/hashtagcms, site /)
 ```
+
+- The MySQL database is `hashtagcms`, used by the account `hashtagcms` with `DB_PASSWORD`. Set
+  `DB_PASSWORD` and `DB_ROOT_PASSWORD` before the first start; the defaults (`change-me`) are only for a
+  local try-out.
+- The app runs as an ordinary user (`hashtagcms`), not root.
+- Uploaded media goes to the `hashtagcms-uploads` volume (`/app/uploads`), so it survives a rebuild. The
+  database is in the `hashtagcms-db` volume.
+- The container health check calls `/hashtag-cms/health`.
+- `.dockerignore` keeps `.env`, `target/`, `node_modules/`, uploads and SQLite files out of the image.
 
 See [Run the bundle with Docker](../README.md#run-the-bundle-with-docker) for `cms:install` inside the container.
 
@@ -143,6 +167,10 @@ Configure the datasource, then provision the schema either with
 spring.flyway.enabled=true
 spring.flyway.baseline-on-migrate=true
 ```
+
+The web installer (`/install`) and the "Site is not installed" page belong to the bundle
+(`hashtagcms-app`), not to the modules: in your own app, install with `cms:install` (run with the bundle
+jar, see [Consumer Setup Guide](10-consumer-setup-guide.md#4-set-up-the-database)) or Flyway.
 
 ---
 
