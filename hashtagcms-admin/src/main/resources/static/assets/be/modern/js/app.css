@@ -1083,6 +1083,9 @@
   .resize {
     resize: both;
   }
+  .list-disc {
+    list-style-type: disc;
+  }
   .appearance-none {
     -webkit-appearance: none;
        -moz-appearance: none;
@@ -1142,9 +1145,6 @@
   .gap-2 {
     gap: calc(var(--spacing) * 2);
   }
-  .gap-2\.5 {
-    gap: calc(var(--spacing) * 2.5);
-  }
   .gap-3 {
     gap: calc(var(--spacing) * 3);
   }
@@ -1189,13 +1189,6 @@
       --tw-space-y-reverse: 0;
       margin-block-start: calc(calc(var(--spacing) * 2) * var(--tw-space-y-reverse));
       margin-block-end: calc(calc(var(--spacing) * 2) * calc(1 - var(--tw-space-y-reverse)));
-    }
-  }
-  .space-y-2\.5 {
-    :where(& > :not(:last-child)) {
-      --tw-space-y-reverse: 0;
-      margin-block-start: calc(calc(var(--spacing) * 2.5) * var(--tw-space-y-reverse));
-      margin-block-end: calc(calc(var(--spacing) * 2.5) * calc(1 - var(--tw-space-y-reverse)));
     }
   }
   .space-y-3 {
@@ -2067,6 +2060,9 @@
   }
   .pl-4 {
     padding-left: calc(var(--spacing) * 4);
+  }
+  .pl-5 {
+    padding-left: calc(var(--spacing) * 5);
   }
   .pl-8 {
     padding-left: calc(var(--spacing) * 8);
@@ -4944,12 +4940,12 @@
 }
 
 
-.is-dragging-active .js_delete_from_hook[data-v-1d8c65cd],
-.is-dragging-active .js_delete[data-v-1d8c65cd] {
+.is-dragging-active .js_delete_from_hook[data-v-13cbbc18],
+.is-dragging-active .js_delete[data-v-13cbbc18] {
     pointer-events: none !important;
     opacity: 0.3;
 }
-.module-drop-eager[data-v-1d8c65cd] {
+.module-drop-eager[data-v-13cbbc18] {
     outline: 2px dashed #6366f1 !important;
     outline-offset: -2px;
     background-color: rgba(99, 102, 241, 0.03);
