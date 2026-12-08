@@ -98,7 +98,7 @@ SQLite needs no server and nothing to create: the file is made on first use (ste
 ### 4. Point HashtagCMS at the database
 
 Set the connection with environment variables (or copy [.env.example](.env.example) to
-`.env` and edit it). The JDBC URL decides which database is used; the driver and the
+`.env` and edit it: `./cms` and `./htcms` both read it, and git ignores it). The JDBC URL decides which database is used; the driver and the
 migrations follow from it.
 
 ```bash
@@ -389,7 +389,8 @@ Configuration: [docs/03-configuration.md](docs/03-configuration.md) ·
 Requires JDK 21. (The build uses Lombok, so run Maven under JDK 21.)
 
 ```bash
-# Using root npm commands
+# Using root npm commands (the built assets are in the repository; these are only needed to change them)
+npm run install:all  # once: install the admin and frontend asset packages
 npm run build        # compile both be/modern and fe/modern assets
 npm run build:be     # compile admin modern assets
 npm run build:fe     # compile frontend modern assets
@@ -412,3 +413,5 @@ docker compose exec app java -jar app.jar cms:install --admin-email you@example.
 
 The site is at `http://localhost:8082/hashtag-cms/` (admin `/admin`, API `/api/hashtagcms`), the same port and path as when you
 run the jar yourself. To use a database you already run, delete the `db` service and set `SPRING_DATASOURCE_URL`.
+Uploaded media lives in the `hashtagcms-uploads` volume, so it survives `docker compose up --build`. The running app
+picks up an install made with `docker compose exec` on its next request, with no restart.

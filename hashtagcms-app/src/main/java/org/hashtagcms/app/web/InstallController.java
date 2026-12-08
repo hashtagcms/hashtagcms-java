@@ -92,6 +92,12 @@ public class InstallController {
     @Value("${htcms.installer.claim-file:}")
     private String claimFile = "";
 
+    @Value("${server.servlet.context-path:}")
+    private String serverContextPath = "";
+
+    @Value("${server.port:8080}")
+    private String serverPort = "8080";
+
     @Value("${htcms.installer.claim-minutes:30}")
     private long claimMinutes = 30;
 
@@ -114,7 +120,9 @@ public class InstallController {
     public void announceInstaller() {
         Map<String, Object> status = statusMap();
         if (Boolean.TRUE.equals(status.get("connected")) && !Boolean.TRUE.equals(status.get("installed"))) {
-            log.warn("HashtagCMS is not installed yet. Open /install in your browser to set it up.");
+            String base = serverContextPath == null ? "" : serverContextPath.replaceAll("/+$", "");
+            log.warn("HashtagCMS is not installed yet. Open http://localhost:{}{}/install in your browser to set it up"
+                    + " (or run ./htcms cms:install).", serverPort, base);
         }
     }
 
@@ -339,8 +347,7 @@ public class InstallController {
                 jdbc.update("UPDATE sites SET name = ?, domain = ?, context = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
                         siteName, siteDomain, siteContext);
                 jdbc.update("UPDATE site_langs SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE site_id = 1", siteTitle);
-                jdbc.update("UPDATE site_props SET value = '1', updated_at = CURRENT_TIMESTAMP "
-                        + "WHERE site_id = 1 AND name = 'site_installed'");
+                org.hashtagcms.app.install.SiteInstalledMarker.mark(jdbc);
             }
             AdminAccountProvisioner.Result r = AdminAccountProvisioner.provision(
                     userRepository, jdbc, passwordEncoder(), name, email, password);

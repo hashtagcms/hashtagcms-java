@@ -52,6 +52,20 @@ class CmsInstallSiteTest {
     }
 
     @Test
+    void createsTheSiteInstalledRowWhenItIsMissing() {
+        SqliteDataSource ds = new SqliteDataSource("jdbc:sqlite:" + dir.resolve("missing.db"));
+        CmsInstallCommands c = commands(ds);
+        c.install("en", false, false, null, null, "Admin", null, null, null, null);
+        JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.update("DELETE FROM site_props WHERE name = 'site_installed'");
+
+        c.configureSite(new StringBuilder(), "My Site", null, "https://www.example.com", null);
+
+        assertThat(jdbc.queryForList("SELECT value FROM site_props WHERE site_id = 1 AND name = 'site_installed'", String.class))
+                .containsExactly("1");
+    }
+
+    @Test
     void defaultDomainComesFromAppUrlElseThisServer() {
         CmsInstallCommands c = commands(new SqliteDataSource("jdbc:sqlite:" + dir.resolve("d.db")));
         ReflectionTestUtils.setField(c, "serverPort", 8082);

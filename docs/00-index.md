@@ -33,7 +33,7 @@ Where to start depends on what you want:
 
 ### Deployment & Maintenance
 3. [Configuration](03-configuration.md) — configuration files, environment overrides, persistent login, schema/seed.
-14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, `cms:upgrade` design, and security hardening items.
+14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, upgrading with `cms:upgrade`, and the security hardening status.
 
 ### Reference
 4. [Configuration Reference](04-config-reference.md) — every configuration key with type and default.

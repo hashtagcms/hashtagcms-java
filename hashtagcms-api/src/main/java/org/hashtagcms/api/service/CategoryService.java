@@ -110,18 +110,40 @@ public class CategoryService {
                             categoryUrl, siteId, langId, platformId, ex.getMessage()));
         }
 
-        // ??
-        if (!wholePath && categoryData.getLinkRewritePattern() != null) {
-            String linkRewritePattern = categoryData.getLinkRewritePattern()
-                    .replace("{", "")
-                    .replace("}", "")
-                    .replace("?", "");
-
-            String subPage = categoryUrl.substring(categoryUrl.indexOf("/") + 1);
-            queryParameters.put(linkRewritePattern, subPage);
-            queryParameters.put(Constants.SUBPAGE, subPage);
+        // A dynamic category ("blog" with pattern "{link_rewrite?}"): the rest of the URL is its sub page.
+        if (!wholePath && !StringUtils.isBlank(categoryData.getLinkRewritePattern())) {
+            applyDynamicPattern(categoryData.getLinkRewritePattern(), categoryUrl, queryParameters);
         }
         return categoryData;
+    }
+
+    /**
+     * PHP {@code RouteResolver::validateDynamicPattern}: more URL segments than the pattern's required
+     * parameters is a 404 (a pattern with only optional parameters takes any number), and the segments after the
+     * category go to the pattern's parameter. The category alone ("/blog") sets no parameter.
+     */
+    static void applyDynamicPattern(String pattern, String categoryUrl, Map<String, Object> queryParameters) {
+        int total = count(pattern, "}");
+        int optional = count(pattern, "?}");
+        int required = total - optional;
+        int slash = categoryUrl.indexOf('/');
+        String subPage = slash < 0 ? "" : categoryUrl.substring(slash + 1);
+        int params = subPage.isEmpty() ? 0 : subPage.split("/").length;
+        if (required != 0 && required < params) {
+            throw new ResourceNotFoundException(ErrorCode.RESOURCE_NOT_FOUND, "Dynamic url is mismatched");
+        }
+        if (subPage.isEmpty() || queryParameters == null) {
+            return;
+        }
+        String key = pattern.replace("{", "").replace("}", "").replace("?", "");
+        queryParameters.put(key, subPage);
+        queryParameters.put(Constants.SUBPAGE, subPage);
+    }
+
+    private static int count(String text, String part) {
+        int n = 0;
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + part.length())) n++;
+        return n;
     }
 
     /**

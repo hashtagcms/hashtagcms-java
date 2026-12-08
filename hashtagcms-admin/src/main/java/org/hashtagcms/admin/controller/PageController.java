@@ -71,7 +71,8 @@ public class PageController extends BaseController<Page, Long> {
         dataWhere(new DataWhere("content_type", "=", "page"));
 
         bindData("categories", () -> categoryRepository.findAll());
-        bindData("contentCategories", () -> categoryRepository.findAll());
+        bindData("contentCategories", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAll(),
+                viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null));
         bindData("platforms", () -> platformRepository.findAll());
         bindData("targetTypes", () -> List.of("_blank", "_self", "_parent", "_top"));
         bindData("relationTypes", () -> List.of("alternate", "author", "bookmark", "external", "help", "license", "next", "nofollow", "noreferrer", "noopener", "prev", "search", "tag"));

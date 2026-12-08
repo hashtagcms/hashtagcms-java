@@ -28,6 +28,8 @@ import java.util.TreeSet;
  * when the API sits at the site root, where it would swallow every page.</p>
  */
 @RestController
+// Not in command-line runs (./htcms), which start no web server and so have no handler mapping to look in.
+@org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication(type = org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnExpression("'${htcms.api.route-prefix:api/hashtagcms}'.trim() != '' and '${htcms.api.route-prefix:api/hashtagcms}'.trim() != '/'")
 public class ApiFallbackController {
 

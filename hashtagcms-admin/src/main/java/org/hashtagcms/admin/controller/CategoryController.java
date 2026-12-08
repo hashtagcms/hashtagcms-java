@@ -252,10 +252,16 @@ public class CategoryController extends BaseController<Category, Long> {
         Object catId = where.get("category_id") != null ? where.get("category_id") : where.get("id");
         Object siteId = where.get("site_id");
         Object platformId = where.get("platform_id");
+        if ((catId != null && !catId.toString().trim().matches("\\d+"))
+                || (siteId != null && !siteId.toString().trim().matches("\\d+"))
+                || (platformId != null && !platformId.toString().trim().matches("\\d+"))) {
+            return org.springframework.http.ResponseEntity.status(422)
+                    .body(Map.of("error", true, "message", "category_id, site_id and platform_id must be numbers"));
+        }
         if (catId != null && siteId == null) {
             // The admin kit sends only category_id (and maybe platform_id); like PHP, the category's own site is used.
             siteId = jdbcTemplate.query("SELECT site_id FROM categories WHERE id = ?",
-                    rs -> rs.next() ? rs.getObject(1) : null, Long.valueOf(catId.toString()));
+                    rs -> rs.next() ? rs.getObject(1) : null, Long.valueOf(catId.toString().trim()));
         }
         if (catId == null || siteId == null) {
             return org.springframework.http.ResponseEntity.status(422)
@@ -270,12 +276,12 @@ public class CategoryController extends BaseController<Category, Long> {
             if (platformId != null) {
                 count = jdbcTemplate.update(
                         "DELETE FROM category_site WHERE category_id = ? AND site_id = ? AND platform_id = ?",
-                        Long.valueOf(catId.toString()), Long.valueOf(siteId.toString()), Long.valueOf(platformId.toString())
+                        Long.valueOf(catId.toString().trim()), Long.valueOf(siteId.toString().trim()), Long.valueOf(platformId.toString().trim())
                 );
             } else {
                 count = jdbcTemplate.update(
                         "DELETE FROM category_site WHERE category_id = ? AND site_id = ?",
-                        Long.valueOf(catId.toString()), Long.valueOf(siteId.toString())
+                        Long.valueOf(catId.toString().trim()), Long.valueOf(siteId.toString().trim())
                 );
             }
         }

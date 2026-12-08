@@ -104,8 +104,8 @@ public class LanguageController extends BaseController<Lang, Long> {
         Map<String, Object> request = bodyParams != null && !bodyParams.isEmpty() ? bodyParams
                 : (formParams != null ? formParams : Map.of());
         var validation = validator.validate(request, Map.of(
-                "sourceLang", "required",
-                "targetLang", "required",
+                "sourceLang", "required|integer",
+                "targetLang", "required|integer",
                 "tables", "required"
         ));
         if (validation.fails()) {

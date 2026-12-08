@@ -12,6 +12,12 @@
 set -e
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
+# Same settings as ./cms: the values in .env (database, prefixes, ...) apply to CLI runs too.
+if [ -f "$DIR/.env" ]; then
+  set -a
+  . "$DIR/.env"
+  set +a
+fi
 JAR="$(ls -t "$DIR/hashtagcms-app/target"/hashtagcms-app-*.jar 2>/dev/null | grep -v '\-sources' | grep -v '\-javadoc' | head -n 1 || true)"
 if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
   JAR="$DIR/hashtagcms-app/target/hashtagcms-app-1.0.0.jar"

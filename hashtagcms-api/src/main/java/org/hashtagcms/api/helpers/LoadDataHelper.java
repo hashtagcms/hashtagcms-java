@@ -21,6 +21,10 @@ public class LoadDataHelper {
     @Autowired
     private HeaderMap headerMap;
 
+    /** Loads the header map on first use when startup ran before the CMS was installed. */
+    @Autowired(required = false)
+    private org.hashtagcms.api.service.HeaderContentLoaderService headerContentLoader;
+
     @Autowired
     private ClientVersionHelper clientVersionHelper;
 
@@ -55,8 +59,12 @@ public class LoadDataHelper {
      * @return A list of filtered and processed headers, sorted by header name
      */
     public List<Header> getHeaderInfo(HttpServletRequest request, String site) {
-        Set<String> allowedHeaders =
-                headerMap.getHeaderMapFromCMS().getOrDefault(site, Collections.emptySet());
+        if (headerContentLoader != null) {
+            headerContentLoader.ensureLoaded();
+        }
+        Map<String, Set<String>> fromCms = headerMap.getHeaderMapFromCMS();
+        Set<String> allowedHeaders = fromCms == null ? Collections.emptySet()
+                : fromCms.getOrDefault(site, Collections.emptySet());
 
         if (allowedHeaders.isEmpty()) {
             return Collections.emptyList();

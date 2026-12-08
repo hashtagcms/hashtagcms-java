@@ -1,6 +1,6 @@
 # GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist
 
-This document covers the end-to-end journey for someone downloading **HashtagCMS Java** from GitHub, the design for a **`cms:upgrade`** command (pulling new releases from GitHub and running Flyway migrations), and a **security hardening checklist**.
+This document covers the end-to-end journey for someone downloading **HashtagCMS Java** from GitHub, how to upgrade with **`cms:upgrade`** (a new release from GitHub plus its Flyway migrations), and the **security hardening** status.
 
 ---
 
@@ -55,54 +55,35 @@ This runs the Flyway baseline (`V1__baseline.sql`), seeds `classpath:db/seed/*.j
 
 ---
 
-## 2. Upgrade Workflow (`cms:upgrade`) — Design
+## 2. Upgrading (`cms:upgrade`)
 
-Currently `./htcms` has `cms:install` and `cms:version`, but **no `cms:upgrade` command**. Below is the recommended design for `cms:upgrade` so users can upgrade from GitHub and run migrations safely.
+A running JVM cannot load a newer jar's migrations, so an upgrade of a jar-based install is two steps:
 
-### Proposed CLI Usage
 ```bash
-./htcms cms:upgrade                    # upgrade to latest GitHub release
-./htcms cms:upgrade --version v1.2.0   # upgrade to a specific tag/release
-./htcms cms:upgrade --dry-run          # check available version & pending Flyway migrations only
+./htcms cms:upgrade --dry-run          # show the target version and the pending Flyway migrations only
+./htcms cms:upgrade                    # latest GitHub release (or --version v1.2.0)
+./htcms cms:upgrade --migrate          # run again: the new jar applies its migrations and clears the caches
+./cms restart
 ```
 
-### Step-by-Step Execution Flow
-1. **Version Check**:
-   - Read the current version (same source as `cms:version`).
-   - Query GitHub Releases API (`https://api.github.com/repos/hashtagcms/hashtagcms-java/releases/latest` or `/releases/tags/<version>`).
-   - If already on the target version, exit cleanly.
-2. **Pre-flight & Backup**:
-   - Verify DB connectivity and check `flyway_schema_history`.
-   - Back up the current runnable JAR (`hashtagcms-app-*.jar`) and `config/` directory (e.g., to `.backups/<timestamp>/`).
-   - Recommend/trigger a DB snapshot before applying destructive migrations.
-3. **Download & Verify Artifact from GitHub**:
-   - Download the release asset (`hashtagcms-app-<version>.jar` + `.sha256` checksum file) from GitHub Releases (or pull + `mvn package` if running from a git clone).
-   - **Verify SHA-256 checksum** before replacing any binary. Never execute an unverified download.
-   - Preserve the user's `config/*.properties`, `.env`, and `uploads/` files.
-4. **Run Flyway Migrations**:
-   - Invoke `Flyway.configure().dataSource(dataSource).baselineOnMigrate(true).locations("classpath:db/migration").load().migrate()` using the **new** JAR's `V2__*.sql`, `V3__*.sql`, ... scripts.
-   - Important: Never modify `V1__baseline.sql` after release — all schema changes must be new incremental `V<n>__<description>.sql` files.
-   - If multi-DB (MySQL + PostgreSQL) is supported, use `classpath:db/migration/{vendor}`.
-5. **Post-Upgrade**:
-   - Clear Redis/Spring caches if configured.
-   - Print the new version, migrations executed, and prompt to restart the service (`./cms restart` or `systemctl restart ...`).
+The first run checks the release on GitHub (`htcms.upgrade.repository`, default `hashtagcms/hashtagcms-java`), backs
+up the current jar and `config/` to `.backups/<timestamp>/`, downloads the release jar with its `.sha256` file,
+verifies the checksum and puts the jar next to the current one. `./htcms` and `./cms` always use the newest jar, so
+the `--migrate` run already uses the new version. Your `.env`, `config/*.properties` and `uploads/` are not touched.
+Take a database backup before upgrading.
 
-### For Consumer Apps (Using the BOM)
-Consumer apps that embed `hashtagcms-admin`, `hashtagcms-api`, and `hashtagcms-frontend` upgrade by:
-1. Bumping `${hashtagcms.version}` in their `pom.xml`.
-2. Enabling Flyway on startup (`spring.flyway.enabled=true`, `spring.flyway.baseline-on-migrate=true`) or running Flyway via their own CI/CD migration step.
+A git clone is upgraded with `git pull`, `./cms build`, then `./htcms cms:upgrade --migrate`.
+
+Applications that embed the modules bump `hashtagcms.version` (or the BOM) in their `pom.xml` and let Flyway apply
+the new migrations on startup (`spring.flyway.enabled=true`) or in their own deployment step. Released migrations
+(`V1__baseline.sql` and later) are never edited: every schema change is a new `V<n>__*.sql`.
 
 ---
 
-## 3. Security Hardening Checklist
+## 3. Security hardening
 
-Items identified during the security audit of `hashtagcms-java`:
-
-| Priority | Area | Finding | Recommended Fix |
-|---|---|---|---|
-| **Critical** | `InstallController` (`/install/**`) | Endpoints (`/install/save`, `/install/seed?force=true`, `/install/migrate`) remain unauthenticated after installation | Block `/install/**` once users/sites exist (PHP `EnsureNotInstalled` parity) or gate behind `cms.installer.enabled=false` |
-| **High** | `WebSecurityConfig` (CSRF & Remember-Me) | `.csrf(AbstractHttpConfigurer::disable)` is set globally despite CSRF tokens wired in admin templates; `rememberMe` uses hardcoded key `"hashtagcms-remember-me"` and `alwaysRemember(true)` | Re-enable CSRF for `/admin/**` and web forms (exempt only stateless `/api/**`), externalize remember-me key to env var, disable `alwaysRemember(true)` |
-| **High** | `QueryServiceModuleLoader` (SQL Injection) | `:key` placeholders are substituted with `String.replaceAll(...)` directly into native SQL (`entityManager.createNativeQuery`) | Use JPA named parameters (`query.setParameter(...)`) or `NamedParameterJdbcTemplate` |
-| **Medium** | `RedisCacheConfig` (Deserialization) | `BasicPolymorphicTypeValidator` allows `Object.class` | Restrict `allowIfSubType` to `org.hashtagcms.` and safe `java.util.` / `java.time.` classes |
-| **Medium** | `CacheController` (`/api/hashtagcms/private/cache/**`) | `requireAuth()` allows any non-anonymous user (including frontend `Visitor` accounts) to list/flush caches | Require `Staff`/Admin role or an admin API token/`api_secret` |
-| **Medium** | `application.properties` & Rate Limiting | Default fallback passwords (`root_password`, `redis_password`); `ApiProperties.Throttle` limits are defined but not enforced | Remove insecure fallbacks in prod profiles; add a rate-limiting filter/interceptor for login, register, password reset, contact, and KPI routes |
+Every item from the 2026-12-04 security audit was fixed before 1.0.0: the installer closes once an administrator
+exists, CSRF protects the admin and web forms, the remember-me key comes from configuration, query modules bind
+parameters, the Redis cache only deserialises `org.hashtagcms.`, `java.util.` and `java.time.` types, cache
+management needs a Staff account, and rate limits apply to login, register, password reset, contact, newsletter,
+comments and KPI routes. See [SECURITY.md](../SECURITY.md) for how to report a problem.

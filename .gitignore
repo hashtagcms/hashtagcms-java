@@ -37,6 +37,9 @@ build/
 ### Mac OS ###
 .DS_Store
 
+### Local settings (may hold passwords) ###
+.env
+
 /public/node_modules
 /public/.vscode
 /public/package-lock.json

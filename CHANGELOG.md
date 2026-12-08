@@ -117,6 +117,19 @@ yet, so these changes will ship in the first Maven Central release.
 - **API**: `load-data` reports one missing parameter at a time, in a fixed order, with PHP's words ("Lang is missing"). An unauthenticated call answers "Unauthenticated." with the full stop.
 - **Admin assets** rebuilt on `@hashtagcms/admin-ui-kit` 2.0.9; `htcms.admin.version` default is `071220261430`.
 
+### Setup and first run (2026-12-08)
+- **`./htcms` reads `.env`**, as `./cms` does, so `cms:install` and the other commands use the database in `.env`. `.env` is now git-ignored.
+- **`./htcms` commands start again.** Since the 2026-12-07 QA pass every command-line run failed at startup (the API fallback controller needs the web server); it is now only created in a web run.
+- **A site that is not installed** answers 503 "Site is not installed" with a link to `/install` on every page, as PHP does, instead of 502 "Page temporarily unavailable". The startup log gives the full install URL with the context path.
+- **`.env.example`** has `HTCMS_API_PREFIX=api/hashtagcms` (it said `/api`, which broke every documented API URL), `HTCMS_MEDIA_PATH`, and no `PROP_ENV`. The default database name is `hashtagcms` everywhere (it was `test_htcms` in `application.properties` and `.env.example`).
+- **`./cms build`** uses the prebuilt assets when the npm packages are not installed (it failed on a fresh clone). `./cms run` waits for any answer from the server, and the URLs it prints follow `HTCMS_ADMIN_PREFIX`, `HTCMS_API_PREFIX` and a context path of `/` (no more `//admin`).
+- **Docker**: uploads are kept in the `hashtagcms-uploads` volume, and the app has a health check. A `cms:install` run with `docker compose exec` needs no restart: module headers load on the first request after install.
+- **Frontend / dynamic categories**: `/blog` no longer passes `blog` as the post's `link_rewrite`, and more URL segments than the pattern's required parameters answer 404, as PHP's `RouteResolver` does.
+- **Admin / Page and Blog forms** list only the active site's categories that have a link rewrite pattern, as PHP's `parentOnlyDynamic` does (they listed every category).
+- **Installers** create the `site_installed` row when it is missing, as PHP does (an UPDATE alone changed nothing).
+- **Admin**: a non-numeric language in Content Copier answers 400 and a non-numeric id in Delete Category 422, instead of 500.
+- **Docs**: `docs/14` describes the real `cms:upgrade`; the consumer-app example README says it uses the repository's parent POM.
+
 ### Database
 - **Seed matches PHP's.** Removed test leftovers from the seed: country 245 "ZY" (Testland) and its name, zone 9
   "Asia-East", and the site's link to country 244. Germany (country 1) needs a zip code and shows the tax label,

@@ -3,7 +3,7 @@
 This example demonstrates how a downstream consumer builds a Spring Boot 4 / Java 21 application
 on top of the HashtagCMS libraries:
 
-1. **BOM & Dependency Alignment**: Imports `hashtagcms-bom` and pulls `hashtagcms-admin`, `hashtagcms-api`, and `hashtagcms-frontend` without per-dependency version numbers.
+1. **Dependency Alignment**: Pulls `hashtagcms-admin`, `hashtagcms-api`, and `hashtagcms-frontend` without per-dependency version numbers. Because the example is built inside this repository, it takes the versions from the repository's parent POM (`<parent>hashtagcms-java</parent>`). Your own application imports `org.hashtagcms:hashtagcms-bom` in `<dependencyManagement>` instead (see the main README).
 2. **Publish & Override**: Replaces the shipped `/country` admin controller with `CustomCountryController`, keeping the `/admin` route prefix via `@HashtagAdminController("countryController")`.
 3. **Extend Eloquent Model**:
    - `Article` entity extends `CrudTimeProp`, inheriting `createdAt`, `updatedAt`, `deletedAt`, and reflective primary key lookup (`getPrimaryKey()`).

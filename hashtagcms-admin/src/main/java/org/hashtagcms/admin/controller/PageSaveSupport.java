@@ -9,6 +9,19 @@ import java.util.Map;
  */
 final class PageSaveSupport {
 
+    /**
+     * PHP {@code Category::parentOnlyDynamic()}: the categories a page or blog post can belong to are the active
+     * site's categories that have a link rewrite pattern ({@code {link_rewrite}} or {@code {link_rewrite?}}).
+     */
+    static java.util.List<org.hashtagcms.core.model.Category> dynamicCategories(
+            java.util.List<org.hashtagcms.core.model.Category> all, Long siteId) {
+        return all.stream()
+                .filter(c -> c.getDeletedAt() == null)
+                .filter(c -> siteId == null || siteId.equals(c.getSiteId()))
+                .filter(c -> c.getLinkRewritePattern() != null && !c.getLinkRewritePattern().isBlank())
+                .toList();
+    }
+
     /** The page row and the language row to save. */
     record PageRows(Map<String, Object> page, Map<String, Object> lang) {}
 

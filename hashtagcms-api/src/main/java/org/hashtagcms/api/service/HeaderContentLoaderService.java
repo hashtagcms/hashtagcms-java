@@ -40,6 +40,27 @@ public class HeaderContentLoaderService {
      * to check which headers are required for the said module.</p>
      *
      */
+    /** False until the headers were read from a database that has the CMS tables. */
+    private volatile boolean loaded;
+
+    /**
+     * Loads the headers if startup could not (the database was not installed yet). An install run from the command
+     * line in another process (for example {@code docker compose exec app ... cms:install}) then needs no restart.
+     */
+    public void ensureLoaded() {
+        if (!loaded) {
+            synchronized (this) {
+                if (!loaded) getCmsHeaders();
+            }
+        }
+    }
+
+    /** Reads the headers again once the CMS is installed from the browser in this process. */
+    @EventListener(org.hashtagcms.core.event.HashtagCmsInstalledEvent.class)
+    public void onInstalled() {
+        getCmsHeaders();
+    }
+
     @EventListener(ApplicationReadyEvent.class)
     public void getCmsHeaders() {
         List<HeaderContent> headerContentList;
@@ -68,6 +89,7 @@ public class HeaderContentLoaderService {
         }
 
         headerMap.setHeaderMapFromCMS(headerMapFromCms);
+        loaded = true;
         logger.debug("Context-Header Map created on startup: {}", headerMapFromCms);
     }
 }

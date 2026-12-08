@@ -238,8 +238,7 @@ public class CmsInstallCommands {
             jdbc.update("UPDATE sites SET name = ?, domain = ?, context = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
                     name, domain, context);
             jdbc.update("UPDATE site_langs SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE site_id = 1", title);
-            jdbc.update("UPDATE site_props SET value = '1', updated_at = CURRENT_TIMESTAMP "
-                    + "WHERE site_id = 1 AND name = 'site_installed'");
+            org.hashtagcms.app.install.SiteInstalledMarker.mark(jdbc);
             out.append("Site: ").append(name).append(" at ").append(domain).append(" (context ").append(context).append(").\n");
         } catch (Exception e) {
             out.append("WARNING: site details not set: ").append(e.getMessage()).append('\n');

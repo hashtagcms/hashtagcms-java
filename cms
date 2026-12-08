@@ -24,6 +24,13 @@ APP_PORT="${APP_PORT:-${SERVER_PORT:-${PORT:-8082}}}"
 CONTEXT_PATH="${CONTEXT_PATH:-${SERVER_SERVLET_CONTEXT_PATH:-/hashtag-cms}}"
 export SERVER_PORT="$APP_PORT"
 export SERVER_SERVLET_CONTEXT_PATH="$CONTEXT_PATH"
+# Paths for the URLs this script prints: no trailing slash on the context path ("/" becomes ""), and the
+# admin and API prefixes as the app reads them (HTCMS_ADMIN_PREFIX, HTCMS_API_PREFIX; blank API prefix = root).
+URL_BASE="http://localhost:${APP_PORT}${CONTEXT_PATH%/}"
+ADMIN_PATH="$(printf '%s' "${HTCMS_ADMIN_PREFIX:-/admin}" | sed -e 's#^/*#/#' -e 's#/*$##')"
+API_PATH="$(printf '%s' "${HTCMS_API_PREFIX-api/hashtagcms}" | sed -e 's#^/*##' -e 's#/*$##')"
+ADMIN_URL="${URL_BASE}${ADMIN_PATH}/dashboard"
+API_URL="${URL_BASE}/${API_PATH}${API_PATH:+/}"
 LOG_FILE="${PROJECT_ROOT}/hashtagcms-app.log"
 PID_FILE="${PROJECT_ROOT}/.cms.pid"
 
@@ -73,9 +80,9 @@ cmd_status() {
     local pid=$(get_pid)
     if [ -n "$pid" ]; then
         echo -e "  App Server:    ${GREEN}● RUNNING${NC} (PID: ${pid}, Port: ${APP_PORT})"
-        echo -e "  Admin URL:     ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/admin/dashboard${NC}"
-        echo -e "  Frontend URL:  ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/${NC}"
-        echo -e "  API URL:       ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/hashtagcms/${NC}"
+        echo -e "  Admin URL:     ${CYAN}${ADMIN_URL}${NC}"
+        echo -e "  Frontend URL:  ${CYAN}${URL_BASE}/${NC}"
+        echo -e "  API URL:       ${CYAN}${API_URL}${NC}"
     else
         echo -e "  App Server:    ${RED}○ STOPPED${NC} (Port ${APP_PORT} is free)"
     fi
@@ -142,8 +149,13 @@ cmd_build() {
     echo -e "${BOLD}${CYAN}Building HashtagCMS Java...${NC}"
     echo "--------------------------------------------------"
     
-    # 1. Build assets if npm is available
-    if command -v npm >/dev/null 2>&1; then
+    # 1. Build assets if npm and the asset packages are installed. The built assets are in the repository,
+    #    so a fresh clone builds fine without them.
+    if ! command -v npm >/dev/null 2>&1; then
+        echo -e "${YELLOW}Step 1: npm not found, using the prebuilt assets.${NC}"
+    elif [ ! -d "${PROJECT_ROOT}/hashtagcms-admin/node_modules" ] || [ ! -d "${PROJECT_ROOT}/hashtagcms-frontend/node_modules" ]; then
+        echo -e "${YELLOW}Step 1: asset packages not installed, using the prebuilt assets (run 'npm run install:all' to rebuild them).${NC}"
+    else
         echo -e "${BLUE}Step 1: Compiling modern assets via npm...${NC}"
         cmd_assets all
     fi
@@ -186,8 +198,11 @@ cmd_run() {
         echo -e "${BLUE}Waiting for application to initialize...${NC}"
         local retries=30
         local ready=0
+        local code=""
         while [ $retries -gt 0 ]; do
-            if curl -s -o /dev/null -w "%{http_code}" "http://localhost:${APP_PORT}${CONTEXT_PATH}/" 2>/dev/null | grep -q "200\|302"; then
+            # Any HTTP answer means the server is up (a site that is not installed yet answers 503).
+            code=$(curl -s -o /dev/null -w "%{http_code}" "${URL_BASE}/" 2>/dev/null || true)
+            if [ -n "$code" ] && [ "$code" != "000" ]; then
                 ready=1
                 break
             fi
@@ -198,9 +213,12 @@ cmd_run() {
         if [ $ready -eq 1 ]; then
             echo -e "${GREEN}${BOLD}✓ HashtagCMS Java is ready!${NC}"
             echo "--------------------------------------------------"
-            echo -e "  Admin Dashboard: ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/admin/dashboard${NC}"
-            echo -e "  Frontend Site:   ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/${NC}"
-            echo -e "  REST API:        ${CYAN}http://localhost:${APP_PORT}${CONTEXT_PATH}/api/hashtagcms/${NC}"
+            if [ "$code" = "503" ]; then
+                echo -e "  ${YELLOW}Not installed yet:${NC} open ${CYAN}${URL_BASE}/install${NC} (or run ./htcms cms:install)"
+            fi
+            echo -e "  Admin Dashboard: ${CYAN}${ADMIN_URL}${NC}"
+            echo -e "  Frontend Site:   ${CYAN}${URL_BASE}/${NC}"
+            echo -e "  REST API:        ${CYAN}${API_URL}${NC}"
             echo -e "  Application Log: ${LOG_FILE}"
             echo "--------------------------------------------------"
         else
@@ -249,7 +267,7 @@ cmd_help() {
     echo ""
     echo -e "${BOLD}Examples:${NC}"
     echo -e "  ./cms build           # Full production build"
-    echo -e "  ./cms run             # Start server at http://localhost:${APP_PORT}${CONTEXT_PATH}"
+    echo -e "  ./cms run             # Start server at ${URL_BASE}/"
     echo -e "  ./cms assets be       # Rebuild modern admin assets"
     echo -e "  ./cms status          # Check health of app and MySQL"
     echo ""
