@@ -8,7 +8,7 @@
 </head>
 
 <body>
-<div layout:fragment="content" th:with="lang=${data != null ? data.lang : null},
+<div layout:fragment="content" th:with="lang=${data != null && data.lang != null && !data.lang.isEmpty() ? data.lang : null},
                                          inputCls='w-full bg-white border border-gray-300 rounded-xl px-4 py-3 text-sm font-semibold text-gray-900 outline-none transition-all hover:border-gray-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10',
                                          labelCls='block text-sm font-medium text-slate-700 mb-2'">
     <title-bar th:attr="data-title=${moduleName},data-back-url=${backURL}"
@@ -33,7 +33,7 @@
                 <input type="hidden" name="lang_id"         th:value="${currentUserLang != null ? currentUserLang : (session != null and session.lang_id != null ? session.lang_id : 1)}" />
                 <input type="hidden" name="content_type"    th:value="${ctype}" />
                 <input type="hidden" name="alias"           th:value="${data != null ? data.alias : ''}" />
-                <input type="hidden" name="lang_active_key" th:value="${lang != null ? lang.activeKey : ''}" />
+                <input type="hidden" name="lang_active_key" th:value="${lang != null ? lang['activeKey'] : ''}" />
                 <input type="hidden" name="link_navigation" th:value="${data != null ? data.linkNavigation : ''}" />
 
                 <!-- Section 1: Core Identity -->
@@ -48,14 +48,14 @@
                         <div>
                             <label for="lang_name" th:class="${labelCls}">Name</label>
                             <input type="text" id="lang_name" name="lang_name" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.name : ''}"
+                                   th:value="${lang != null ? lang['name'] : ''}"
                                    required placeholder="Enter Name" />
                         </div>
                         <!-- Title -->
                         <div>
                             <label for="lang_title" th:class="${labelCls}">Title</label>
                             <input type="text" id="lang_title" name="lang_title" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.title : ''}"
+                                   th:value="${lang != null ? lang['title'] : ''}"
                                    required placeholder="Enter Title" />
                         </div>
                         <!-- Link Rewrite -->
@@ -141,7 +141,7 @@
                             </p>
                             <div class="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
                                 <textarea id="lang_description" name="lang_description" rows="10" th:class="${inputCls}"
-                                          th:text="${lang != null ? lang.description : ''}"></textarea>
+                                          th:text="${lang != null ? lang['description'] : ''}"></textarea>
                             </div>
                         </div>
 
@@ -159,7 +159,7 @@
                             </p>
                             <div class="rounded-xl overflow-hidden border border-slate-200 shadow-sm">
                                 <textarea id="lang_page_content" name="lang_page_content" rows="20" th:class="${inputCls}"
-                                          th:text="${lang != null ? lang.pageContent : ''}"></textarea>
+                                          th:text="${lang != null ? lang['pageContent'] : ''}"></textarea>
                             </div>
                         </div>
 
@@ -209,7 +209,7 @@
                                 <option value=""></option>
                                 <option th:each="tgt : ${targetTypes != null ? targetTypes : #lists.emptyList()}"
                                         th:value="${tgt}" th:text="${tgt}"
-                                        th:selected="${lang != null and lang.target == tgt}"></option>
+                                        th:selected="${lang != null and lang['target'] == tgt}"></option>
                             </select>
                         </div>
                         <!-- Link Relation -->
@@ -219,38 +219,38 @@
                                 <option value=""></option>
                                 <option th:each="rel : ${relationTypes != null ? relationTypes : #lists.emptyList()}"
                                         th:value="${rel}" th:text="${rel}"
-                                        th:selected="${lang != null and lang.linkRelation == rel}"></option>
+                                        th:selected="${lang != null and lang['linkRelation'] == rel}"></option>
                             </select>
                         </div>
                         <!-- Meta Title -->
                         <div>
                             <label for="lang_meta_title" th:class="${labelCls}">Meta Title</label>
                             <input type="text" id="lang_meta_title" name="lang_meta_title" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.metaTitle : ''}" placeholder="Enter Meta Title" />
+                                   th:value="${lang != null ? lang['metaTitle'] : ''}" placeholder="Enter Meta Title" />
                         </div>
                         <!-- Meta Keywords -->
                         <div>
                             <label for="lang_meta_keywords" th:class="${labelCls}">Meta Keywords</label>
                             <input type="text" id="lang_meta_keywords" name="lang_meta_keywords" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.metaKeywords : ''}" placeholder="Enter Meta Keywords" />
+                                   th:value="${lang != null ? lang['metaKeywords'] : ''}" placeholder="Enter Meta Keywords" />
                         </div>
                         <!-- Meta Description -->
                         <div>
                             <label for="lang_meta_description" th:class="${labelCls}">Meta Description</label>
                             <textarea id="lang_meta_description" name="lang_meta_description" rows="3" th:class="${inputCls}"
-                                      th:text="${lang != null ? lang.metaDescription : ''}"></textarea>
+                                      th:text="${lang != null ? lang['metaDescription'] : ''}"></textarea>
                         </div>
                         <!-- Meta Robots -->
                         <div>
                             <label for="lang_meta_robots" th:class="${labelCls}">Meta Robots</label>
                             <input type="text" id="lang_meta_robots" name="lang_meta_robots" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.metaRobots : ''}" placeholder="Enter Meta Robots" />
+                                   th:value="${lang != null ? lang['metaRobots'] : ''}" placeholder="Enter Meta Robots" />
                         </div>
                         <!-- Canonical URL -->
                         <div>
                             <label for="lang_meta_canonical" th:class="${labelCls}">Canonical URL</label>
                             <input type="text" id="lang_meta_canonical" name="lang_meta_canonical" th:class="${inputCls}"
-                                   th:value="${lang != null ? lang.metaCanonical : ''}" placeholder="Enter Meta Canonical" />
+                                   th:value="${lang != null ? lang['metaCanonical'] : ''}" placeholder="Enter Meta Canonical" />
                         </div>
                         <!-- Code Injections -->
                         <div class="pt-6 border-t border-slate-100 space-y-6">

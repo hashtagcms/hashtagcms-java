@@ -312,7 +312,7 @@ public class SiteController extends BaseController<Site, Long> {
             case "categories" -> {
                 viewName = "copier";
                 List<Category> cats = categoryRepository.findAllBySiteIdAndLangId(id, defaultLangId);
-                selectedData = cats;
+                selectedData = categoriesWithLang(cats, defaultLangId);
                 allData.put("label", "Categories");
                 allData.put("data", Map.of("allSites", siteRepository.findAll()));
                 allData.put("message", !cats.isEmpty()
@@ -629,6 +629,38 @@ public class SiteController extends BaseController<Site, Long> {
         return ResponseEntity.ok(getBySiteData(finalSiteId, finalKey));
     }
 
+    /**
+     * Categories as the Site Settings copier shows them (PHP: {@code Category::with('lang')}): each row carries
+     * {@code lang: {name, title}} in the given language. The entity's own lang is lazy and not loaded here, so the
+     * copier listed the categories without names.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> categoriesWithLang(List<Category> cats, Long langId) {
+        Map<Long, Map<String, Object>> langs = new HashMap<>();
+        if (cats != null && !cats.isEmpty()) {
+            List<Object> args = new java.util.ArrayList<>();
+            args.add(langId);
+            cats.forEach(c -> args.add(c.getId()));
+            String marks = String.join(",", java.util.Collections.nCopies(cats.size(), "?"));
+            jdbcTemplate.queryForList("SELECT category_id, name, title FROM category_langs WHERE lang_id = ? AND category_id IN (" + marks + ")",
+                    args.toArray()).forEach(row -> {
+                Map<String, Object> lang = new java.util.LinkedHashMap<>();
+                lang.put("name", row.get("name"));
+                lang.put("title", row.get("title"));
+                langs.put(((Number) row.get("category_id")).longValue(), lang);
+            });
+        }
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        if (cats == null) return rows;
+        for (Category c : cats) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>(mapper.convertValue(c, Map.class));
+            row.remove("langs");
+            row.put("lang", langs.getOrDefault(c.getId(), Map.of()));
+            rows.add(row);
+        }
+        return rows;
+    }
+
     private Object getBySiteData(Long siteId, String key) {
         if (key == null) key = "modules";
         return switch (key.toLowerCase()) {
@@ -636,7 +668,7 @@ public class SiteController extends BaseController<Site, Long> {
             case "staticmodules" -> staticModuleContentLangRepository.findAllBySiteIdAndLangId(siteId, 1L);
             case "siteproperties" -> sitePropRepository.findBySiteId(siteId);
             case "themes" -> themeRepository.findThemeBySiteId(siteId);
-            case "categories" -> categoryRepository.findAllBySiteIdAndLangId(siteId, 1L);
+            case "categories" -> categoriesWithLang(categoryRepository.findAllBySiteIdAndLangId(siteId, 1L), 1L);
             case "moduleproperties" -> jdbcTemplate.queryForList(
                     "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? ORDER BY mp.module_id, mp.platform_id", siteId);
             default -> List.of();

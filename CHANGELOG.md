@@ -11,6 +11,8 @@ to the version and date and start a new empty **Unreleased** section.
 Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-04). 1.0.0 is not on Maven Central
 yet, so these changes will ship in the first Maven Central release.
 
+- **Edit pages no longer break for a record with no text in the current language** (Site, Category, Page/Blog, Country, Module property, Static module): the page stopped half-way with an error; now the language fields are just empty, as in PHP.
+- **Site Settings > Categories shows category names again** (the list and the other site's list in the copier came without their language row).
 - **Site Cloner runs as a background job**, as in PHP: `site/cloneSite` starts the `site-clone` job through `cloneSiteAsync` and answers that it started (job id and status link); with `htcms.jobs.driver=sync` it finishes in the request and shows the results as before.
 - **Adding a language copies from the site's default language** (it used to copy from the first language), as in PHP.
 - **Events and webhooks.** Every admin create, update, delete, publish, unpublish and sort fires `CmsDataChanged` (action, resource, id, data, changed `before` values, user, site) after the transaction commits. Listen with `@EventListener`, or set `htcms.events.webhooks[n].url/secret/resources/actions` to POST it as signed JSON (`X-HashtagCMS-Signature`) through the job queue, with retries. Same event and body as PHP. See docs/19.
