@@ -11,7 +11,22 @@ to the version and date and start a new empty **Unreleased** section.
 Everything since the code first published on GitHub (commit `18a07e8e`, 2026-12-04). 1.0.0 is not on Maven Central
 yet, so these changes will ship in the first Maven Central release.
 
+- **Site Cloner runs as a background job**, as in PHP: `site/cloneSite` starts the `site-clone` job through `cloneSiteAsync` and answers that it started (job id and status link); with `htcms.jobs.driver=sync` it finishes in the request and shows the results as before.
+- **Adding a language copies from the site's default language** (it used to copy from the first language), as in PHP.
+- **Events and webhooks.** Every admin create, update, delete, publish, unpublish and sort fires `CmsDataChanged` (action, resource, id, data, changed `before` values, user, site) after the transaction commits. Listen with `@EventListener`, or set `htcms.events.webhooks[n].url/secret/resources/actions` to POST it as signed JSON (`X-HashtagCMS-Signature`) through the job queue, with retries. Same event and body as PHP. See docs/19.
+- **`./cms dev`: hot reload for development.** Runs the app from the sources with the `dev` profile: templates and static files are read from `src/main/resources` (an edit shows on the next page load), and a changed Java class or resource is recompiled and DevTools restarts the app. The packaged jar has no DevTools; `./cms dev` no longer means the same as `./cms run`. The City form no longer shows a Zone field (a city's zone always comes from its country, as in PHP).
+
 ### Upgrade notes
+- **Settings live in `config/application.properties`; `.env` is no longer read.** This is the standard Spring Boot
+  way: every key has its default inside the jar, and your own values go in `config/application.properties` in the
+  project folder (copy `config/application.properties.example`; git ignores the copy). Environment variables and
+  command-line arguments still override it. `./cms` and `./htcms` no longer load `.env`; they point Java at the
+  project's `config/` folder, so it is read from any folder. `.env.example` is replaced by
+  `config/application.properties.example`. `cms:version-bump` and `cms:setup-standalone` now write
+  `htcms.frontend.version`, `htcms.admin.version`, `htcms.frontend.data.mode`, `htcms.frontend.data.api-base-url` and
+  `htcms.api.internal-key` into `config/application.properties`; their `--env-file` option is now `--config-file`.
+  To upgrade, move each line of your `.env` into `config/application.properties` under its property name
+  (`SPRING_DATASOURCE_URL` is `spring.datasource.url`, `SERVER_PORT` is `server.port`; the example file lists them).
 - **`cms:install --admin-email` sets up the site too**, as in PHP: new `--site-name`, `--site-title`, `--site-domain`,
   `--site-context` and `--admin-name`. The domain defaults to `htcms.admin.app-url` / `APP_URL`, else
   `http://localhost:<server.port>`, and the context to a new UUID. Before, a console install kept the seed's
@@ -125,6 +140,13 @@ yet, so these changes will ship in the first Maven Central release.
 - With `REDIS_ENABLED=true`, cached rows with a composite id (site, category, page and other language rows) could not
   be read back from Redis. They now round-trip.
 
+### Festivals, checked against PHP (2026-12-08)
+- The Festivals list shows the background image as a picture, as PHP does, instead of its file path.
+- A new festival gets speed 1 (the form has no speed field, so it was saved empty and the API answered `speed: null`;
+  PHP answers 1). An empty body class or extra is saved as null, as PHP does.
+- The site config API gives a festival's `startDate` and `endDate` as `2026-12-08 00:00:00`, as PHP does, instead of
+  an ISO timestamp.
+
 ### Redis outage and CI (2026-12-08)
 - With `REDIS_ENABLED=true` and Redis down, every page answered 502. A cache that fails is now a cache miss (pages
   come from the database, one warning a minute), startup logs a clear error naming the Redis host and port, Redis
@@ -138,6 +160,7 @@ yet, so these changes will ship in the first Maven Central release.
 ### Audit v7 (2026-12-08)
 
 - **Who manages whom**: one rule for people and roles, in the new `StaffRules` (same as PHP): you can only manage people and roles ranked below you (super admin, then admin, then staff, then visitors). An admin can no longer give an admin role, edit or delete an admin or super admin, delete or edit an admin role, or change their own roles, sites, user type or module permissions; nobody can delete their own account; the super admin roles cannot be deleted or renamed. Modules can refuse a delete through `BaseController.deleteDenied(id)`. See docs/17 "Who can manage whom".
+- **Super admin edits their own account**: a super admin can now change their own roles, sites, user type and module permissions. Only the last super admin is stopped from removing their own super admin role or Staff type, so nobody gets locked out.
 - **Security**: Page Manager "remove modules" no longer builds SQL from request keys (column allowlist, numbers only, site checked); Page Manager and Gallery check site access; `{{env.*}}` placeholders never print secret-looking variables (`htcms.placeholders.allowed-prefixes`); service modules cannot call cloud metadata or link-local addresses, redirects included (`htcms.security.service-urls.*`); form errors are escaped.
 - **Comments API**: a non-numeric `page_id` or `parent_id` answers 400 with the field error, as PHP does (was 422).
 - **Fixes**: soft-deleted sites, hooks, currencies, modules, categories and languages no longer show up in lookups and the site cloner; admin saves clear the site caches; HTTP pool 50 total, 20 per route; cache keys no longer collide; countries list works on SQLite; `UniqueRule` binds typed values and takes Laravel's extra where pairs; bad ids answer 400 instead of 500; Site Settings "Remove selected" runs in one transaction; a `{year}/{slug}` pattern keeps each value in its own parameter; `cms:install` without `--admin-email` creates no admin and says to finish in the browser; `cms:version` shows the real version; the release attaches a `.sha256` for the jar; Redis tests skip when no Redis answers.

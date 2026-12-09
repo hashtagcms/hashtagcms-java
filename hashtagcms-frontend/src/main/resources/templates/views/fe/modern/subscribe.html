@@ -13,8 +13,8 @@
                     Stay in the <span class="text-blue-600">loop</span>.
                 </h2>
                 <p class="text-lg text-slate-500 mb-10 font-normal leading-relaxed"
-                   th:text="${h.trans('hashtagcms::modules.Please leave us your email address. We will update you.','Please leave us your email address. We will update you.')}">
-                    Please leave us your email address. We will update you.
+                   th:text="${h.trans('hashtagcms::messages.subscribe_desc','Get an email when a new HashtagCMS Java release is out.')}">
+                    Get an email when a new HashtagCMS Java release is out.
                 </p>
                 <form data-form="newsletter-form" class="flex flex-col sm:flex-row gap-3" th:action="${h.path('common/newsletter')}" method="post">
                     <input type="hidden" name="_csrf" value="%{csrf_token}%"/>

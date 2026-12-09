@@ -72,12 +72,14 @@
         <!-- Main content -->
         <main class="flex-1 overflow-y-auto bg-slate-50 relative custom-scrollbar">
             <div class="p-8 pb-24">
-                <!-- A save that failed comes back to the form: the errors, and what was typed (PHP's withErrors()->withInput()) -->
-                <div th:if="${formErrors != null and !formErrors.isEmpty()}" id="htcms-form-errors" role="alert"
+                <!-- A save that failed comes back to the form with what was typed (PHP's withErrors()->withInput()).
+                     As in PHP, error-handler.js shows each error under its field. This box is only for an error
+                     whose field is not on the page; it stays hidden otherwise. -->
+                <div th:if="${formErrorMessages != null and !formErrorMessages.isEmpty()}" id="htcms-form-errors" role="alert" hidden
                      class="mb-6 bg-red-50 text-red-700 px-6 py-4 rounded-xl border border-red-100 text-sm font-medium">
                     <p class="font-bold mb-1">Please fix the following and save again:</p>
                     <ul style="list-style: disc; padding-left: 1.25rem">
-                        <li th:each="err : ${formErrors}" th:text="${err}">Error</li>
+                        <li th:each="err : ${formErrorMessages}" th:attr="data-field=${err.key}" th:text="${err.value[0]}">Error</li>
                     </ul>
                 </div>
                 <div layout:fragment="content">Content Placeholder</div>
@@ -95,6 +97,10 @@
 
 <script type="text/javascript" th:src="${#adminAssets.asset('js/app.js')}"></script>
 <th:block layout:fragment="scripts"></th:block>
+<th:block th:if="${formErrorMessages != null and !formErrorMessages.isEmpty()}">
+<script th:inline="javascript">window.error_messages = /*[[${formErrorMessages}]]*/ {};</script>
+<script type="text/javascript" th:src="${#adminAssets.asset('js/error-handler.js')}"></script>
+</th:block>
 <script th:if="${oldInput != null}" th:inline="javascript">
 (function () {
     var old = /*[[${oldInput}]]*/ {};
@@ -119,10 +125,19 @@
         });
         (bad || []).forEach(function (name) {
             var el = document.querySelector('form [name="' + name + '"]');
-            if (el) { el.style.borderColor = "#ef4444"; el.setAttribute("aria-invalid", "true"); }
+            if (el) { el.setAttribute("aria-invalid", "true"); }
         });
+        // Errors shown under their field (error-handler.js) leave the box; any other error stays in it.
         var box = document.getElementById("htcms-form-errors");
-        if (box && box.scrollIntoView) box.scrollIntoView({ block: "start" });
+        if (box) {
+            box.querySelectorAll("li[data-field]").forEach(function (li) {
+                if (document.getElementById(li.getAttribute("data-field"))) li.remove();
+            });
+            if (box.querySelector("li")) {
+                box.hidden = false;
+                if (box.scrollIntoView) box.scrollIntoView({ block: "start" });
+            }
+        }
     }
     if (document.readyState === "complete") { setTimeout(refill, 0); } else { window.addEventListener("load", function () { setTimeout(refill, 0); }); }
 })();

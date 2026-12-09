@@ -353,15 +353,17 @@ assets.)
 
 ### 2. Point it at a database
 
-Copy [`.env.example`](../.env.example) to `.env` and edit it. Both scripts, `./cms` (the server) and `./htcms` (the CMS
-commands), read it, and git ignores it. Or export the variables in your shell.
+Copy [`config/application.properties.example`](../config/application.properties.example) to
+`config/application.properties` and set your database. Both scripts, `./cms` (the server) and `./htcms` (the CMS
+commands), use it, and git ignores it. Every other setting keeps its default unless you set it there (see
+[Configuration](03-configuration.md#your-settings-configapplicationproperties)).
 
-```bash
-SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/hashtagcms
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/hashtagcms
 # PostgreSQL: jdbc:postgresql://localhost:5432/hashtagcms
 # SQLite (no server, nothing to create): jdbc:sqlite:./hashtagcms.db
-SPRING_DATASOURCE_USERNAME=root
-SPRING_DATASOURCE_PASSWORD=secret
+spring.datasource.username=root
+spring.datasource.password=secret
 ```
 
 With nothing set, the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password. For MySQL,
@@ -377,7 +379,7 @@ Or skip the command and use the **web installer**: start the server (step 4) and
 `http://localhost:8082/hashtag-cms/install`. It creates the tables, loads the CMS data, and asks for the site and your
 admin. The first browser to open it owns the install; others see "installation in progress" (free it with
 `./htcms cms:install-unlock`, or wait 30 idle minutes). It turns itself off once an admin exists;
-`HTCMS_INSTALLER_ENABLED=false` removes it.
+`htcms.installer.enabled=false` removes it.
 
 ### 4. Run and check
 
@@ -392,15 +394,15 @@ admin. The first browser to open it owns the install; others see "installation i
 | API | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
 | Health | `http://localhost:8082/hashtag-cms/health` (works before install too) |
 
-The port is `SERVER_PORT` (8082) and the path is `SERVER_SERVLET_CONTEXT_PATH` (`/hashtag-cms`; set `/` to serve from
-the root). Until the CMS is installed, pages answer 503 "Site is not installed" with a link to `/install`.
+The port is `server.port` (8082) and the path is `server.servlet.context-path` (`/hashtag-cms`; set `/` to serve
+from the root), both in `config/application.properties`. Until the CMS is installed, pages answer 503 "Site is not installed" with a link to `/install`.
 
 Day-to-day commands are in [RUNNING.md](../RUNNING.md).
 
 ### Docker
 
 ```bash
-export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'   # or put them in .env
+export DB_PASSWORD='choose-one' DB_ROOT_PASSWORD='choose-another'
 docker compose up -d --build        # the bundle and its own MySQL 8.4
 docker compose exec app java -jar app.jar cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
 # or open http://localhost:8082/hashtag-cms/install

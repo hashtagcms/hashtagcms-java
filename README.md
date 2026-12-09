@@ -44,13 +44,14 @@ Needs JDK 21 and Maven 3.9+.
 git clone https://github.com/hashtagcms/hashtagcms-java.git
 cd hashtagcms-java
 mvn -DskipTests -pl hashtagcms-app -am package
-export SPRING_DATASOURCE_URL=jdbc:sqlite:./hashtagcms.db
+echo 'spring.datasource.url=jdbc:sqlite:./hashtagcms.db' > config/application.properties   # your settings file
 ./htcms cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
 ./cms run
 ```
 
 Then open the website at `http://localhost:8082/hashtag-cms/` and the admin at `http://localhost:8082/hashtag-cms/admin`.
-For MySQL, MariaDB, PostgreSQL or Docker, see [path C](docs/01-installation.md#c-clone-from-github-and-run).
+Every other setting keeps its default; [`config/application.properties.example`](config/application.properties.example)
+lists what you can change. For MySQL, MariaDB, PostgreSQL or Docker, see [path C](docs/01-installation.md#c-clone-from-github-and-run).
 
 ### Using it as a dependency
 

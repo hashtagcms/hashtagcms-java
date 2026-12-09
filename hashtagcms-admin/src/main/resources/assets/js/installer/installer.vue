@@ -41,7 +41,7 @@
                         <div class="form-group row mb-3">
                             <label for="site_context">Site Context</label>
                             <input name="site_context" id="site_context"  type="text" class="form-control" v-model="form.site_context" required />
-                            <small>If you change here. Please make sure to change in your .env file too.</small>
+                            <small>If you change it here, set htcms.frontend.site to the same value in config/application.properties.</small>
                             <div class="text text-danger">{{this.errors.site_context}}</div>
                         </div>
                     </div>

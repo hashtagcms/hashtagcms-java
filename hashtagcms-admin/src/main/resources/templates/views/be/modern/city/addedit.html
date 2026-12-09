@@ -54,18 +54,6 @@
                             </select>
                         </div>
 
-                        <!-- Zone -->
-                        <div>
-                            <label for="zone_id" th:class="${labelCls}">Zone</label>
-                            <select id="zone_id" name="zone_id" th:class="${inputCls}">
-                                <option value="">Select Zone</option>
-                                <option th:each="z : ${zones}"
-                                        th:value="${z.id}"
-                                        th:text="${z.name}"
-                                        th:selected="${data != null and data.zoneId != null and data.zoneId == z.id}"></option>
-                            </select>
-                        </div>
-
                         <!-- ISO Code -->
                         <div>
                             <label for="iso_code" th:class="${labelCls}">ISO Code</label>

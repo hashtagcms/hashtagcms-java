@@ -508,6 +508,18 @@ public abstract class BaseController<T, ID> {
      * PHP {@code Site::clearConfigCache($siteId)}: clears the cached site config of {@code siteId},
      * or of the admin's active site when it is null. Never fails the write that called it.
      */
+    /** Fires CmsDataChanged for this module; optional so mock-built tests keep working. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    protected org.hashtagcms.admin.events.CmsEvents cmsEvents;
+
+    /** Fires a {@code sorted} CmsDataChanged for this module, with the posted order as {@code data.order}. */
+    protected void fireSorted(Object order) {
+        if (cmsEvents == null) return;
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("order", order);
+        cmsEvents.admin(org.hashtagcms.core.event.CmsDataChanged.SORTED, moduleName, null, data, null, null);
+    }
+
     protected void clearSiteConfigCache(Long siteId) {
         if (siteConfigCacheEvictor == null) return;
         Long id = siteId != null ? siteId : (viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null);
@@ -780,6 +792,10 @@ public abstract class BaseController<T, ID> {
         }
         model.addAttribute("formErrors", new java.util.ArrayList<>(errors.values()));
         model.addAttribute("formErrorFields", new java.util.ArrayList<>(errors.keySet()));
+        // PHP shape ($errors->messages()): field -> messages, for error-handler.js to show each one under its field.
+        Map<String, java.util.List<String>> byField = new java.util.LinkedHashMap<>();
+        errors.forEach((field, message) -> byField.put(field, java.util.List.of(String.valueOf(message))));
+        model.addAttribute("formErrorMessages", byField);
         model.addAttribute("oldInput", old);
         ID id = null;
         try {

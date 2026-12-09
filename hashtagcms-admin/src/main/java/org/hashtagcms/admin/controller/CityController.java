@@ -6,7 +6,6 @@ import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
 import org.hashtagcms.core.model.City;
 import org.hashtagcms.core.repo.jparepos.CountryRepository;
-import org.hashtagcms.core.repo.jparepos.ZoneRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,7 +28,6 @@ public class CityController extends BaseController<City, Long> {
 
 
     @Autowired private CountryRepository countryRepository;
-    @Autowired private ZoneRepository zoneRepository;
     @Autowired private HashtagCmsValidator validator;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -45,7 +43,6 @@ public class CityController extends BaseController<City, Long> {
 
         bindData("countries", () -> jdbcTemplate.queryForList(
                 "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) ORDER BY name ASC"));
-        bindData("zones", () -> zoneRepository.findAll());
     }
 
     @PostMapping("/save")

@@ -18,8 +18,8 @@ entrypoint), chosen from the first argument:
   web server disabled, then exits.
 
 `./htcms` is the wrapper for cli mode. It runs the newest built jar, honours `JAVA_HOME`
-(the project requires **JDK 21**), and loads `.env` from the project folder first, as `./cms` does, so
-CLI runs use the same database and prefixes as the server. It also keeps a value with spaces
+(the project requires **JDK 21**), and points Java at the project's `config/application.properties`, as `./cms`
+does, so CLI runs use the same database and prefixes as the server. It also keeps a value with spaces
 (`--site-name 'My Site'`) together.
 
 ```bash
@@ -30,8 +30,7 @@ mvn -DskipTests -pl hashtagcms-app -am package
 ./htcms cms:install --help   # options of a single command
 ```
 
-Commands use the database from `.env`, the environment or `application.properties` /
-`config/*.properties`. To
+Commands use the database from `config/application.properties`, the environment or the defaults in the jar. To
 target a **different** database (e.g. a fresh install), set it in the environment —
 these are read as standard Spring properties and don't interfere with command parsing:
 
@@ -197,13 +196,13 @@ the web login verifies against. There is no PHP equivalent (Laravel uses `tinker
 #### cms:version-bump
 
 PHP: `cms:version-bump`. Bump the asset versions added to CSS, JS and image URLs as `?v=`, so
-browsers and CDNs fetch the new files after a release. The values go into `.env`, which the
-`./cms` launcher loads; the app reads them at start-up, so restart it afterwards (`./cms restart`).
+browsers and CDNs fetch the new files after a release. The values go into `config/application.properties`; the
+app reads them at start-up, so restart it afterwards (`./cms restart`).
 
 | Key | Used by |
 |---|---|
-| `FE_RESOURCE_VERSION` (`htcms.frontend.version`) | `%{version}%`, `h.css()`, `h.js()`, `h.image()`, `h.asset()` |
-| `BE_RESOURCE_VERSION` (`htcms.admin.version`) | `#adminAssets.asset()` in admin templates |
+| `htcms.frontend.version` (PHP `FE_RESOURCE_VERSION`) | `%{version}%`, `h.css()`, `h.js()`, `h.image()`, `h.asset()` |
+| `htcms.admin.version` (PHP `BE_RESOURCE_VERSION`) | `#adminAssets.asset()` in admin templates |
 
 **Usage**:
 ```bash
@@ -212,7 +211,7 @@ browsers and CDNs fetch the new files after a release. The values go into `.env`
 ./htcms cms:version-bump --be         # only the admin panel
 ./htcms cms:version-bump --set 3.1.2  # a value of your own
 ./htcms cms:version-bump --show       # print the current values, change nothing
-./htcms cms:version-bump --env-file /srv/htcms/.env
+./htcms cms:version-bump --config-file /srv/htcms/config/application.properties
 ```
 
 Like every `./htcms` command it starts the app in CLI mode, so the database settings must be set.
@@ -245,9 +244,9 @@ The release comes from `htcms.upgrade.repository` (default `hashtagcms/hashtagcm
 #### cms:setup-standalone
 
 PHP: `cms:setup-standalone`. Turns this install into a frontend with no database of its own that reads
-a HashtagCMS API ([Headless Frontend](15-headless-frontend.md)). It writes the settings into `.env`:
-`HTCMS_FRONTEND_DATA_MODE=api`, `HTCMS_FRONTEND_DATA_API_BASE_URL` and, when given,
-`HTCMS_API_INTERNAL_KEY`. Restart afterwards (`./cms restart`).
+a HashtagCMS API ([Headless Frontend](15-headless-frontend.md)). It writes the settings into
+`config/application.properties`: `htcms.frontend.data.mode=api`, `htcms.frontend.data.api-base-url` and, when given,
+`htcms.api.internal-key`. Restart afterwards (`./cms restart`).
 
 ```bash
 ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms
@@ -258,7 +257,7 @@ a HashtagCMS API ([Headless Frontend](15-headless-frontend.md)). It writes the s
 |---|---|---|
 | `--api-url` | *(required)* | The API's base URL, including its prefix |
 | `--internal-key` | — | Shared secret, the same as the API's `htcms.api.internal-key` |
-| `--env-file` | `.env` | The file to update |
+| `--config-file` | `config/application.properties` | The file to update |
 | `--force` | `false` | Overwrite keys the file already sets |
 
 Views and assets ship inside the jars, so unlike PHP nothing is published: override a template by

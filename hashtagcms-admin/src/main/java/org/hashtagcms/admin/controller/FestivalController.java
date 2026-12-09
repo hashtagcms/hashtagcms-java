@@ -37,7 +37,9 @@ public class FestivalController extends BaseController<Festival, Long> {
     
     
     protected void configure() {
-        dataFields("id", "name", "image", "body_css", "start_date", "end_date", "publish_status", "updated_at");
+        // PHP: ['label' => 'Image', 'key' => 'image', 'isImage' => true], so the list shows the picture, not its path
+        dataFields("id", "name", Map.of("label", "Image", "key", "image", "isImage", true),
+                "body_css", "start_date", "end_date", "publish_status", "updated_at");
         actionFields("edit", "delete");
         moreActionBarItems(java.util.List.of(
                 java.util.Map.of(
@@ -88,6 +90,7 @@ public class FestivalController extends BaseController<Festival, Long> {
             }
         }
         clearSiteConfigCache(null);
+        fireSorted(rawData);
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "indexUpdated", count, "affected", count));
     }
 
@@ -128,6 +131,14 @@ public class FestivalController extends BaseController<Festival, Long> {
         }
         saveData.put("z_index", blank(request.get("z_index")) ? 9999999 : request.get("z_index"));
         saveData.put("direction", blank(request.get("direction")) ? 1 : request.get("direction"));
+        // The form has no speed field: a blank speed keeps the column default (1), so the API answers speed 1 as PHP does
+        if (blank(saveData.get("speed"))) {
+            if (isEdit(request)) saveData.remove("speed"); else saveData.put("speed", 1);
+        }
+        // Laravel turns empty strings into null (ConvertEmptyStringsToNull): an empty body class or extra is null in PHP
+        for (String text : new String[] {"body_css", "extra"}) {
+            if (saveData.containsKey(text) && blank(saveData.get(text))) saveData.put(text, null);
+        }
         for (String flag : new String[] {"publish_status", "hide_on_complete", "autoplay", "loop", "hover", "controls"}) {
             saveData.putIfAbsent(flag, 0);
         }

@@ -319,11 +319,18 @@ public class SiteConfigService {
         view.put("lottieAttributes", attributes);
         view.put("lottieStyles", styles);
         view.put("lottieHideOnComplete", isOne(f.getHideOnComplete()));
-        view.put("startDate", f.getStartDate());
-        view.put("endDate", f.getEndDate());
+        view.put("startDate", dateTime(f.getStartDate()));
+        view.put("endDate", dateTime(f.getEndDate()));
         view.put("position", f.getPosition());
         view.put("extra", f.getExtra());
         return view;
+    }
+
+    /** The column's value as PHP's resource gives it from MySQL/PostgreSQL: {@code 2026-12-08 00:00:00}. */
+    private static String dateTime(java.util.Date value) {
+        if (value == null) return null;
+        return java.time.LocalDateTime.ofInstant(value.toInstant(), java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
     }
 
     private static boolean isOne(Integer value) {

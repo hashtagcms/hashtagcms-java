@@ -91,6 +91,7 @@ public class CmsmoduleController extends BaseController<CMSModules, Long> {
             }
         }
         clearSiteConfigCache(null);
+        fireSorted(rawData);
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "indexUpdated", count, "affected", count));
     }
 

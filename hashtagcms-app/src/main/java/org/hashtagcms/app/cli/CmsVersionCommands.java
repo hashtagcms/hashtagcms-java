@@ -1,6 +1,6 @@
 package org.hashtagcms.app.cli;
 
-import org.hashtagcms.app.install.EnvFile;
+import org.hashtagcms.app.install.PropertiesFile;
 import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.Option;
 import org.springframework.stereotype.Component;
@@ -12,37 +12,36 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * PHP: {@code cms:version-bump}. Bumps the asset versions that are added to CSS, JS and image
  * URLs as {@code ?v=}, so browsers and CDNs fetch the new files after a release:
  * <ul>
- *   <li>{@code FE_RESOURCE_VERSION} ({@code htcms.frontend.version}): theme assets, {@code %{version}%}
+ *   <li>{@code htcms.frontend.version} (PHP {@code FE_RESOURCE_VERSION}): theme assets, {@code %{version}%}
  *       and {@code h.css()/h.js()/h.image()/h.asset()}</li>
- *   <li>{@code BE_RESOURCE_VERSION} ({@code htcms.admin.version}): admin assets, {@code #adminAssets.asset()}</li>
+ *   <li>{@code htcms.admin.version} (PHP {@code BE_RESOURCE_VERSION}): admin assets, {@code #adminAssets.asset()}</li>
  * </ul>
- * The values are written to {@code .env}, which the {@code ./cms} launcher loads; the running
- * app reads them at start-up, so restart it afterwards ({@code ./cms restart}).
+ * The values are written to {@code config/application.properties}; the running app reads them at start-up,
+ * so restart it afterwards ({@code ./cms restart}).
  *
  * <p>Example: {@code ./htcms cms:version-bump}, {@code ./htcms cms:version-bump --fe --set 3.1.2}</p>
  */
 @Component
 public class CmsVersionCommands {
 
-    static final String FE_KEY = "FE_RESOURCE_VERSION";
-    static final String BE_KEY = "BE_RESOURCE_VERSION";
+    static final String FE_KEY = "htcms.frontend.version";
+    static final String BE_KEY = "htcms.admin.version";
     private static final Pattern VALID = Pattern.compile("[A-Za-z0-9._-]{1,40}");
 
     @Command(name = "cms:version-bump", description = "[#CMS]: Bump the frontend and/or admin asset version (?v=) so browsers fetch new CSS and JS", group = "HashtagCMS")
     public String versionBump(
-            @Option(longName = "fe", description = "Bump only the frontend asset version (FE_RESOURCE_VERSION)", defaultValue = "false") boolean fe,
-            @Option(longName = "be", description = "Bump only the admin asset version (BE_RESOURCE_VERSION)", defaultValue = "false") boolean be,
+            @Option(longName = "fe", description = "Bump only the frontend asset version (htcms.frontend.version)", defaultValue = "false") boolean fe,
+            @Option(longName = "be", description = "Bump only the admin asset version (htcms.admin.version)", defaultValue = "false") boolean be,
             @Option(longName = "set", description = "Use this value instead of the current date and time (letters, digits, dot, dash, underscore)") String set,
             @Option(longName = "show", description = "Only show the current versions", defaultValue = "false") boolean show,
-            @Option(longName = "env-file", description = "The .env file to update", defaultValue = ".env") String envFile) {
-        Path env = Path.of(envFile);
+            @Option(longName = "config-file", description = "The properties file to update (default: config/application.properties)") String configFile) {
+        Path env = configFile == null || configFile.isBlank() ? PropertiesFile.defaultFile() : Path.of(configFile);
         String content;
         try {
             content = Files.exists(env) ? Files.readString(env, StandardCharsets.UTF_8) : "";
@@ -68,7 +67,7 @@ public class CmsVersionCommands {
             out.append(key).append(": ").append(current.isEmpty() ? "(none)" : current).append(" -> ").append(next).append('\n');
         }
         try {
-            EnvFile.update(env, values);
+            PropertiesFile.update(env, values);
         } catch (Exception e) {
             return "Could not update " + env + ": " + e.getMessage();
         }
@@ -86,14 +85,8 @@ public class CmsVersionCommands {
         return value != null && VALID.matcher(value).matches();
     }
 
-    /** The value of an uncommented {@code KEY=value} line, or "" when there is none. */
-    static String currentValue(String envContent, String key) {
-        Matcher m = Pattern.compile("(?m)^\\s*" + Pattern.quote(key) + "\\s*=\\s*(.*?)\\s*$").matcher(envContent == null ? "" : envContent);
-        String value = "";
-        while (m.find()) value = m.group(1);
-        if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"") || value.startsWith("'") && value.endsWith("'"))) {
-            value = value.substring(1, value.length() - 1);
-        }
-        return value;
+    /** The value of an uncommented {@code key=value} line, or "" when there is none. */
+    static String currentValue(String content, String key) {
+        return PropertiesFile.value(content, key);
     }
 }

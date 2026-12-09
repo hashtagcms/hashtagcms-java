@@ -9,23 +9,23 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-16 items-center">
             <div class="lg:col-span-6 pt-10 lg:pt-0">
                 <div class="inline-flex items-center gap-2 px-4 py-1.5 mb-8 text-[11px] font-bold tracking-widest uppercase bg-slate-100 rounded-full border border-slate-200 text-slate-600 animate-fade-in-up">
-                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> <span th:text="${h.trans('hashtagcms::messages.premium_template','Premium Template')}">Premium Template</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> <span th:text="${h.trans('hashtagcms::messages.edition_badge','Java Edition')}">Java Edition</span>
                 </div>
                 <h1 class="text-5xl lg:text-7xl font-bold leading-[1.1] mb-8 tracking-tight text-slate-900"
-                    th:utext="${#strings.replace(h.trans('hashtagcms::messages.hero_title','Design your :perfect project.'),':perfect','<span class=&quot;text-blue-600&quot;>perfect</span>')}">
-                    Design your <span class="text-blue-600">perfect</span> project.
+                    th:utext="${#strings.replace(h.trans('hashtagcms::messages.hero_title','Build your next site in :java.'),':java','<span class=&quot;text-blue-600&quot;>Java</span>')}">
+                    Build your next site in <span class="text-blue-600">Java</span>.
                 </h1>
                 <p class="text-lg lg:text-xl text-slate-500 leading-relaxed mb-10 max-w-xl"
-                   th:text="${h.trans('hashtagcms::messages.hero_description','A headless, multi-site CMS for building elegant, high-performance web experiences.')}">
-                    A headless, multi-site CMS for building elegant, high-performance web experiences.
+                   th:text="${h.trans('hashtagcms::messages.hero_description','A headless, multi-site CMS for Spring Boot. Run it as one app, or split the API, admin and website into separate services.')}">
+                    A headless, multi-site CMS for Spring Boot. Run it as one app, or split the API, admin and website into separate services.
                 </p>
                 <div class="flex flex-wrap gap-4">
                     <a href="#features" class="modern-button" th:text="${h.trans('hashtagcms::messages.get_started','Get Started')}">Get Started</a>
-                    <a href="#" class="modern-button-outline" th:text="${h.trans('hashtagcms::messages.view_demo','View Demo')}">View Demo</a>
+                    <a href="https://github.com/hashtagcms/hashtagcms-java" target="_blank" rel="noopener" class="modern-button-outline" th:text="${h.trans('hashtagcms::messages.view_on_github','View on GitHub')}">View on GitHub</a>
                 </div>
                 <div class="mt-12 flex items-center gap-6 text-slate-400 text-sm">
-                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.no_setup_required','No setup required')}">No setup required</span></div>
-                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.high_performance','High performance')}">High performance</span></div>
+                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.hero_tick_stack','Java 21 + Spring Boot 4')}">Java 21 + Spring Boot 4</span></div>
+                    <div class="flex items-center gap-2"><i class="fa fa-check text-emerald-500"></i><span th:text="${h.trans('hashtagcms::messages.hero_tick_db','MySQL, PostgreSQL, SQLite')}">MySQL, PostgreSQL, SQLite</span></div>
                 </div>
             </div>
             <div class="lg:col-span-6 relative mt-10 lg:mt-0 hidden md:block">

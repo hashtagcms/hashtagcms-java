@@ -20,20 +20,22 @@ cd hashtagcms-java
 - **Redis** *(optional, only if `REDIS_ENABLED=true`; the default cache is in memory)*
 
 ### Step 2: Configure Environment & Database
-Create an empty database (MySQL shown; for PostgreSQL use `createdb mycms` and a `jdbc:postgresql://` URL) and configure credentials (via environment variables or `hashtagcms-app/src/main/resources/application.properties`):
+Create an empty database (MySQL shown; for PostgreSQL use `createdb mycms` and a `jdbc:postgresql://` URL) and put
+its credentials in `config/application.properties`:
 
 ```bash
 mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4;"
-cp .env.example .env
+cp config/application.properties.example config/application.properties
 ```
 
 Set at minimum:
-- `SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/mycms`
-- `SPRING_DATASOURCE_USERNAME=<user>`
-- `SPRING_DATASOURCE_PASSWORD=<strong-password>`
+- `spring.datasource.url=jdbc:mysql://localhost:3306/mycms`
+- `spring.datasource.username=<user>`
+- `spring.datasource.password=<strong-password>`
 
-`./cms` and `./htcms` both load `.env`, so the server and the CLI use the same database. With nothing set,
-the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password.
+`./cms` and `./htcms` both use `config/application.properties`, so the server and the CLI use the same database.
+With nothing set, the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password.
+Environment variables (`SPRING_DATASOURCE_URL` and so on) override the file.
 
 ### Step 3: Build
 ```bash
@@ -80,7 +82,7 @@ A running JVM cannot load a newer jar's migrations, so an upgrade of a jar-based
 The first run checks the release on GitHub (`htcms.upgrade.repository`, default `hashtagcms/hashtagcms-java`), backs
 up the current jar and `config/` to `.backups/<timestamp>/`, downloads the release jar with its `.sha256` file,
 verifies the checksum and puts the jar next to the current one. `./htcms` and `./cms` always use the newest jar, so
-the `--migrate` run already uses the new version. Your `.env`, `config/*.properties` and `uploads/` are not touched.
+the `--migrate` run already uses the new version. Your `config/application.properties` and `uploads/` are not touched.
 Take a database backup before upgrading.
 
 A git clone is upgraded with `git pull`, `./cms build`, then `./htcms cms:upgrade --migrate`.

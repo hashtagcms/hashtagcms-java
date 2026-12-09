@@ -34,6 +34,10 @@ public class DeleteOperations<T, ID> {
     @Autowired(required = false)
     private org.hashtagcms.admin.service.AuditLogger auditLogger;
 
+    /** Fires CmsDataChanged after the delete commits; optional so mock-built tests keep working. */
+    @Autowired(required = false)
+    private org.hashtagcms.admin.events.CmsEvents cmsEvents;
+
     @Transactional
     public ResponseEntity<?> delete(ListingInfo<T> info, ID id, Long userId) {
         if (userId != null && !permissionService.can(userId, info.moduleName(), "delete")) {
@@ -64,6 +68,7 @@ public class DeleteOperations<T, ID> {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("id", id, "success", false, "message", "Access Denied"));
         }
 
+        Map<String, Object> before = cmsEvents != null ? org.hashtagcms.admin.events.CmsEvents.snapshot(entity) : null;
         if (entity instanceof BaseEntity<?> base && base.enableSoftDelete()
                 && entity instanceof CrudTimeProp crudEntity) {
             crudEntity.setDeletedAt(new Date());
@@ -78,6 +83,10 @@ public class DeleteOperations<T, ID> {
             auditLogger.log("delete", info.moduleName(),
                     Map.of("table", info.dataSourceClass().getSimpleName(), "id", String.valueOf(id)),
                     null, id, userId);
+        }
+        if (cmsEvents != null) {
+            cmsEvents.admin(org.hashtagcms.core.event.CmsDataChanged.DELETED, info.moduleName(), id, null, before,
+                    info.dataSource());
         }
         return ResponseEntity.ok(Map.of("id", id, "success", true));
     }

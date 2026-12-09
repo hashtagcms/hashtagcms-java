@@ -3,7 +3,7 @@
 > **Status: done.** Every HashtagCMS setting is under the `htcms.` prefix. HashtagCMS Java
 > had not been released publicly yet, so this was a clean rename: the old names were
 > removed, not kept as aliases. The tables below list them for anyone with an old
-> `.env` or properties file.
+> properties file.
 
 ## Why
 
@@ -132,7 +132,7 @@ The rename happens before the first public release, so the old names are dropped
   | `CMS_SECURITY_RATE_LIMIT_*` | `HTCMS_SECURITY_RATE_LIMIT_*` |
   | `CACHE_ENABLED` | `HTCMS_CACHE_ENABLED` |
   | `HTCMS_FE_*` (for example `HTCMS_FE_DOMAINS`, `HTCMS_FE_SITE`) | `HTCMS_FRONTEND_*` |
-- **Updated in the same change:** `.env.example`, the `.env` writer used by
+- **Updated in the same change:** the settings template, the settings writer used by
   `cms:setup-standalone`, the web installer's notes, tests, the example consumer app and
   every doc page. The Flyway migration comments still name `cms.jobs.retention-days`,
   because changing a migration file would change its checksum.

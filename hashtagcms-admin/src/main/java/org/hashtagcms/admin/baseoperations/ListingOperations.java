@@ -328,7 +328,14 @@ public class ListingOperations<T, ID> {
         List<String> cols = new ArrayList<>();
         for (Object f : fields) {
             String col = extractColumnKey(f);
-            if (col != null && !col.isBlank()) {
+            if (col == null || col.isBlank()) {
+                continue;
+            }
+            // "zone.name as Zone": the alias is only the column heading (as in PHP). The listing
+            // reads the value by its key (row.zone.name), so the alias must not reach the SELECT,
+            // or the related row comes back as {Zone: ...} and the column shows empty.
+            col = col.split("(?i)\\s+as\\s+", 2)[0].trim();
+            if (!col.isEmpty() && !cols.contains(col)) {
                 cols.add(col);
             }
         }

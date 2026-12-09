@@ -175,7 +175,8 @@ class AdminControllersConfigurationTest {
 
         FestivalController festivalController = new FestivalController(festivalWrapper);
         festivalController.configure();
-        assertThat(festivalController.getDataFields()).contains("id", "name", "image", "body_css", "start_date", "end_date");
+        assertThat(festivalController.getDataFields()).contains("id", "name",
+                Map.of("label", "Image", "key", "image", "isImage", true), "body_css", "start_date", "end_date");
     }
 
     @Test

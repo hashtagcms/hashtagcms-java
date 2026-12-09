@@ -242,6 +242,7 @@ public class CategoryController extends BaseController<Category, Long> {
             }
         }
         clearSiteConfigCache(siteId);
+        fireSorted(rawData);
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "affected", count));
     }
 

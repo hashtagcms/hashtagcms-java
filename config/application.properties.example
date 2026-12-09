@@ -1,0 +1,192 @@
+# ==============================================================================
+# HashtagCMS Java: your settings
+#
+# Every setting already has a default inside the jar, so HashtagCMS runs with no file at all.
+# To change one, copy this file to config/application.properties (next to this one; git ignores
+# it) and uncomment the lines you need. Spring Boot reads config/application.properties from the
+# folder the app is started in, and ./cms and ./htcms start it from the project folder.
+#
+# Order of precedence, highest first:
+#   1. command-line arguments            java -jar app.jar --server.port=9090
+#   2. environment variables             SERVER_PORT=9090 (dots become _, dashes are dropped, UPPER CASE;
+#                                        the usual way on servers and in Docker)
+#   3. config/application.properties     this file, copied
+#   4. the defaults inside the jar
+# A file in another folder: --spring.config.additional-location=/etc/hashtagcms/
+# Every key is explained in docs/04-config-reference.md.
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Server
+# ------------------------------------------------------------------------------
+# server.port=8082
+# server.servlet.context-path=/hashtag-cms
+# spring.servlet.multipart.max-file-size=50MB
+# spring.servlet.multipart.max-request-size=100MB
+# For local development: show SQL, and pick up edited templates without a restart.
+# spring.jpa.show-sql=true
+# spring.thymeleaf.cache=false
+
+# ------------------------------------------------------------------------------
+# 2. Database (MySQL, MariaDB, PostgreSQL or SQLite)
+# ------------------------------------------------------------------------------
+# The URL picks the database (and the driver):
+#   jdbc:mysql://localhost:3306/hashtagcms      jdbc:mariadb://localhost:3306/hashtagcms
+#   jdbc:postgresql://localhost:5432/hashtagcms jdbc:sqlite:./hashtagcms.db (one file, no server, no user/password)
+# spring.datasource.url=jdbc:mysql://localhost:3306/hashtagcms
+# spring.datasource.username=root
+# spring.datasource.password=
+# Apply new HashtagCMS migrations at every start (cms:install and cms:upgrade --migrate do it too).
+# htcms.db.migrate=false
+
+# ------------------------------------------------------------------------------
+# 3. Cache, Redis and background jobs
+# ------------------------------------------------------------------------------
+# The cache is in memory by default; true caches in Redis, e.g. so several instances share one cache.
+# htcms.redis.enabled=false
+# spring.data.redis.host=localhost
+# spring.data.redis.port=6379
+# spring.data.redis.password=
+# htcms.cache.enabled=true
+# Background jobs: database (default, no extra server), redis (needs htcms.redis.enabled=true), sqs, or sync.
+# htcms.jobs.driver=database
+# htcms.jobs.consume=true
+# htcms.jobs.sqs.queue-url=https://sqs.us-east-1.amazonaws.com/123456789012/hashtagcms-jobs
+# htcms.jobs.sqs.region=us-east-1
+# htcms.jobs.sqs.endpoint=
+# API answers carry an ETag; a matching If-None-Match gets 304 Not Modified.
+# htcms.api.etag.enabled=true
+
+# ------------------------------------------------------------------------------
+# 4. Threads and parallel work
+# ------------------------------------------------------------------------------
+# spring.threads.virtual.enabled=true
+# How many page modules load at once across the server.
+# htcms.executor.threads=8
+# Site clone and cms:exportdata copy tables in parallel (never on SQLite).
+# htcms.data.parallel=true
+# Fill the cache at startup (every site's home page in each language and platform).
+# htcms.cache.warmup.enabled=false
+# Password reset e-mails go out on a background thread.
+# htcms.mail.async=true
+
+# ------------------------------------------------------------------------------
+# 5. Asset versions (added as ?v=<version> to theme and admin asset URLs)
+# ------------------------------------------------------------------------------
+# ./htcms cms:version-bump writes these for you. Blank adds nothing.
+# htcms.frontend.version=
+# htcms.admin.version=071220261430
+
+# ------------------------------------------------------------------------------
+# 6. Paths and domains
+# ------------------------------------------------------------------------------
+# htcms.admin.prefix=/admin
+# htcms.api.route-prefix=api/hashtagcms
+# The admin panel's address when it runs on another server: staff go there after login.
+# htcms.admin.url=
+# The site's public URL, used by cms:importdata --update-domain.
+# htcms.admin.app-url=
+# Fixed host=context pairs, checked before the sites' own domains, e.g. www.example.com=my-site-context
+# htcms.frontend.domains=
+
+# ------------------------------------------------------------------------------
+# 7. Website data source (headless setups)
+# ------------------------------------------------------------------------------
+# database (default): the website reads the database itself. api: it calls a HashtagCMS API over HTTP.
+# ./htcms cms:setup-standalone writes these for you.
+# htcms.frontend.data.mode=database
+# Only for api mode: the API's base URL including its prefix, e.g. https://admin.example.com/hashtag-cms/api/hashtagcms
+# htcms.frontend.data.api-base-url=
+# Only for api mode: the site this website serves, unless every host is in htcms.frontend.domains
+# htcms.frontend.site=
+# Shared secret with the API (set the same value there); use https when the API is on another host.
+# htcms.api.internal-key=
+# How long the website keeps its copies of the site config and page data.
+# htcms.frontend.data.config-cache-ttl=60m
+# htcms.frontend.data.data-cache-ttl=30m
+# Against the PHP API: the theme asset path PHP writes into theme HTML (its ASSET_URL + base_path).
+# htcms.frontend.data.api-asset-path=/assets/hashtagcms/fe
+
+# ------------------------------------------------------------------------------
+# 8. Password reset and mail (SMTP)
+# ------------------------------------------------------------------------------
+# htcms.security.password-reset.expire-minutes=60
+# htcms.security.password-reset.from=no-reply@hashtagcms.local
+# Required in production (the public site URL incl. context path); blank only works on localhost.
+# htcms.security.password-reset.base-url=
+# Set these to e-mail reset links (without them, the link is written to the log):
+# spring.mail.host=smtp.example.com
+# spring.mail.port=587
+# spring.mail.username=apikey
+# spring.mail.password=secret
+# spring.mail.properties.mail.smtp.auth=true
+# spring.mail.properties.mail.smtp.starttls.enable=true
+
+# ------------------------------------------------------------------------------
+# 9. Media and file storage (local | s3 | minio | gcs)
+# ------------------------------------------------------------------------------
+# htcms.storage.driver=local
+# htcms.storage.local.upload-dir=uploads
+# htcms.storage.local.base-url=/uploads
+# URL path of the media library in the admin and on the website. With s3, minio or gcs, the bucket's
+# public URL plus /media, e.g. https://my-bucket.s3.us-east-1.amazonaws.com/media
+# htcms.frontend.media-path=/storage/media
+# htcms.admin.media-path=/storage/media
+# Amazon S3, MinIO or any S3-compatible storage
+# htcms.storage.s3.bucket=
+# htcms.storage.s3.region=us-east-1
+# htcms.storage.s3.access-key=
+# htcms.storage.s3.secret-key=
+# htcms.storage.s3.endpoint=
+# htcms.storage.s3.path-style-access=false
+# htcms.storage.s3.public-url-base=
+# Google Cloud Storage
+# htcms.storage.gcs.bucket=
+# htcms.storage.gcs.access-key=
+# htcms.storage.gcs.secret-key=
+# htcms.storage.gcs.public-url-base=
+
+# ------------------------------------------------------------------------------
+# 10. Logging and log shipping
+# ------------------------------------------------------------------------------
+# logging.level.org.springframework.web=INFO
+# logging.level.org.hashtagcms=INFO
+# Also send logs to Graylog or Last9 (off by default).
+# htcms.log-export.enabled=false
+# none | graylog | last9
+# htcms.log-export.driver=none
+# htcms.log-export.min-level=error
+# htcms.log-export.async=true
+# htcms.log-export.graylog.host=
+# htcms.log-export.graylog.port=12201
+# htcms.log-export.graylog.protocol=tcp
+# Last9 or any OTLP/HTTP logs endpoint, e.g. https://otlp.last9.io/v1/logs
+# htcms.log-export.last9.endpoint=
+# htcms.log-export.last9.auth-header=Authorization
+# htcms.log-export.last9.auth-value=
+
+# ------------------------------------------------------------------------------
+# 11. Security
+# ------------------------------------------------------------------------------
+# BCrypt cost factor (Laravel-compatible $2y$ hashes).
+# htcms.security.bcrypt-rounds=12
+# Signs remember-me cookies. Set it in production (generate one with: openssl rand -base64 32);
+# without it, remember-me cookies don't survive a restart.
+# htcms.security.remember-me-key=
+# Web installer (/install): open only until the first admin exists, and only for the browser that
+# opened it first. false removes it (install with ./htcms cms:install).
+# htcms.installer.enabled=true
+# htcms.installer.claim-minutes=30
+# Public sign-up on /register. false when only staff create accounts.
+# htcms.security.registration-enabled=true
+# Rate limits, each "<max requests>,<window minutes>".
+# htcms.security.rate-limit.enabled=true
+# htcms.security.rate-limit.login=10,1
+# htcms.security.rate-limit.register=5,1
+# htcms.security.rate-limit.password-reset=5,1
+# htcms.security.rate-limit.contact=2,1
+# htcms.security.rate-limit.comment=5,1
+# htcms.security.rate-limit.newsletter=2,1
+# htcms.security.rate-limit.kpi=100,1
+# htcms.security.rate-limit.profile=5,1
+# htcms.security.rate-limit.cache=60,1

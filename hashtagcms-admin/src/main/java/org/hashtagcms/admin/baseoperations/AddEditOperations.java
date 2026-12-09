@@ -47,6 +47,10 @@ public class AddEditOperations<T, ID> {
     @Autowired(required = false)
     private org.hashtagcms.admin.service.AuditLogger auditLogger;
 
+    /** Fires CmsDataChanged after a save or publish; optional so mock-built tests keep working. */
+    @Autowired(required = false)
+    private org.hashtagcms.admin.events.CmsEvents cmsEvents;
+
     /** The signed-in admin, for the audit entry of a save. */
     @Autowired(required = false)
     private UserOperations userOperations;
@@ -144,6 +148,15 @@ public class AddEditOperations<T, ID> {
                 }
                 f.set(entity, asFieldType(f.getType(), newStatus));
                 genericUpdateRepository.saveEntity(entity);
+                if (cmsEvents != null) {
+                    Map<String, Object> after = new LinkedHashMap<>();
+                    after.put("publish_status", newStatus);
+                    Map<String, Object> snap = org.hashtagcms.admin.events.CmsEvents.snapshot(entity);
+                    if (snap != null && snap.get("site_id") != null) after.put("site_id", snap.get("site_id"));
+                    cmsEvents.admin(newStatus == 1 ? org.hashtagcms.core.event.CmsDataChanged.PUBLISHED
+                                    : org.hashtagcms.core.event.CmsDataChanged.UNPUBLISHED,
+                            info.moduleName(), id, after, Map.of("publish_status", currentVal), info.dataSource());
+                }
                 if (auditLogger != null) {
                     auditLogger.log("publish", info.moduleName(),
                             Map.of("table", info.dataSourceClass().getSimpleName(), "id", String.valueOf(id)),
@@ -183,6 +196,8 @@ public class AddEditOperations<T, ID> {
                 throw new AccessDeniedException("You cannot save records to this site");
             }
         }
+        Map<String, Object> oldValues = (cmsEvents != null && id != null)
+                ? org.hashtagcms.admin.events.CmsEvents.snapshot(findEntity(info, id)) : null;
         ID savedId = (id != null)
                 ? genericUpdateRepository.saveDataAll(info.dataSourceClass(), data, langData, siteData, platformData, id)
                 : genericUpdateRepository.saveDataAll(info.dataSourceClass(), data, langData, siteData, platformData);
@@ -197,6 +212,15 @@ public class AddEditOperations<T, ID> {
             if (platformData != null) executed.put("platformData", platformData);
             auditLogger.log(id != null ? "update" : "insert", info.moduleName(), query, executed,
                     savedId != null ? savedId : id, userOperations != null ? userOperations.getUserId() : null);
+        }
+        if (cmsEvents != null) {
+            Map<String, Object> eventData = new LinkedHashMap<>();
+            if (data != null) eventData.putAll(data);
+            if (langData != null && !langData.isEmpty()) eventData.put("lang", langData);
+            cmsEvents.admin(id != null ? org.hashtagcms.core.event.CmsDataChanged.UPDATED
+                            : org.hashtagcms.core.event.CmsDataChanged.CREATED,
+                    info.moduleName(), savedId != null ? savedId : id, eventData,
+                    org.hashtagcms.admin.events.CmsEvents.changedBefore(oldValues, data), info.dataSource());
         }
         return savedId != null ? savedId : id;
     }

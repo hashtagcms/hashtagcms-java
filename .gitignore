@@ -38,6 +38,7 @@ build/
 .DS_Store
 
 ### Local settings (may hold passwords) ###
+/config/application.properties
 .env
 
 /public/node_modules

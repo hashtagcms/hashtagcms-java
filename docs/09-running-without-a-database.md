@@ -19,7 +19,7 @@ Two ways to run HashtagCMS with **no database server to set up**:
 Point the JDBC URL at a file. It is created on first use; there is no user name or password.
 
 ```bash
-export SPRING_DATASOURCE_URL="jdbc:sqlite:./hashtagcms.db"
+echo 'spring.datasource.url=jdbc:sqlite:./hashtagcms.db' >> config/application.properties
 ./htcms cms:install --admin-email you@example.com --admin-password 'choose-one'
 java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 ```

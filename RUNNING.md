@@ -33,6 +33,22 @@ it again.
 
 Without the script: `java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar`, or `mvn spring-boot:run -pl hashtagcms-app`.
 
+## Develop with hot reload
+
+```bash
+./cms dev          # foreground, Ctrl+C stops it; needs Maven
+```
+
+`./cms dev` runs the app from the source folders with the `dev` profile:
+
+- Templates, CSS, JS and images are read straight from each module's `src/main/resources`: save, then reload the page.
+- Java classes and other resources (properties, i18n): the changed module is recompiled and Spring Boot DevTools
+  restarts the app, usually within about 10 seconds.
+- Admin Vue components are compiled by npm: run `./cms assets watch` in a second terminal.
+
+It is for development only. The jar from `./cms build` (what `./cms run` and production use) has no DevTools and
+never turns the `dev` profile on.
+
 ## Where it runs
 
 | What | URL |
@@ -42,19 +58,22 @@ Without the script: `java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar`, 
 | REST API | `http://localhost:8082/hashtag-cms/api/hashtagcms/` |
 | Health check | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
 
-The port is `SERVER_PORT` (default 8082) and the path is `SERVER_SERVLET_CONTEXT_PATH` (default `/hashtag-cms`; set it
-to `/` to serve from the root). Docker uses the same port and path. `./cms` reads the same two settings, so it watches
-the port the app really uses. If 8082 is taken, `./cms stop` frees it, or `kill $(lsof -ti:8082)`.
+The port is `server.port` (default 8082) and the path is `server.servlet.context-path` (default `/hashtag-cms`; set
+it to `/` to serve from the root), in `config/application.properties` or as the environment variables `SERVER_PORT`
+and `SERVER_SERVLET_CONTEXT_PATH`. Docker uses the same port and path. `./cms` reads the same two settings, so it
+watches the port the app really uses. If 8082 is taken, `./cms stop` frees it, or `kill $(lsof -ti:8082)`.
 
 There are no default credentials: you sign in with the admin you created at install. To change a password:
 `./htcms cms:user-password you@example.com 'new-password'`.
 
 ## Configuration
 
-The settings are in `hashtagcms-app/src/main/resources/` (`application.properties` and `config/*.properties`). Every
-setting can be overridden from the environment; [`.env.example`](.env.example) lists them, and
-[docs/04](docs/04-config-reference.md) explains each one. The database is any of MySQL, MariaDB, PostgreSQL or SQLite:
-the `SPRING_DATASOURCE_URL` picks it.
+The defaults are inside the jar (`hashtagcms-app/src/main/resources/application.properties` and `config/*.properties`).
+Your own settings go in `config/application.properties` in the project folder: copy
+[`config/application.properties.example`](config/application.properties.example) and uncomment what you change; git
+ignores the copy. Environment variables (`SPRING_DATASOURCE_PASSWORD`, `SERVER_PORT`, ...) override the file, which
+is the usual way on servers and in Docker. [docs/04](docs/04-config-reference.md) explains each key. The database is
+any of MySQL, MariaDB, PostgreSQL or SQLite: `spring.datasource.url` picks it.
 
 ## Common commands
 

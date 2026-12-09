@@ -26,6 +26,7 @@ class StaffRulesTest {
     private final Map<Long, User> users = new HashMap<>();
     private final UserOperations userOps = mock(UserOperations.class);
     private StaffRules rules;
+    private UserRepository userRepository;
 
     private static final long SUPER = 1, ADMIN = 10, EDITOR = 20, EDITOR2 = 21, WIDE = 22, VISITOR = 30, OTHER_ADMIN = 40;
 
@@ -67,7 +68,7 @@ class StaffRulesTest {
         user(WIDE, UserType.Staff, List.of(3L), 1L, 2L);
         user(VISITOR, UserType.Visitor, List.of());
 
-        UserRepository userRepository = mock(UserRepository.class);
+        userRepository = mock(UserRepository.class);
         when(userRepository.findById(anyInt())).thenAnswer(inv -> Optional.ofNullable(users.get(((Integer) inv.getArgument(0)).longValue())));
         when(userRepository.findRoleIdsByUserId(anyLong())).thenAnswer(inv -> userRoles.getOrDefault((Long) inv.getArgument(0), List.of()));
         RoleRepository roleRepository = mock(RoleRepository.class);
@@ -110,8 +111,25 @@ class StaffRulesTest {
         assertThat(rules.userSaveDenied(ADMIN, null, null, "Staff")).isNull();
         assertThat(rules.userSaveDenied(ADMIN, List.of(1L), null, null)).contains("your own");
         assertThat(rules.userSaveDenied(ADMIN, null, null, "Visitor")).contains("your own");
+    }
+
+    @Test
+    void aSuperAdminChangesTheirOwnAccountButTheLastOneKeepsSuperAdmin() {
         signedInAs(SUPER);
-        assertThat(rules.userSaveDenied(SUPER, List.of(3L), null, null)).contains("your own");
+        when(userRepository.countOtherSuperAdmins(SUPER)).thenReturn(0L);
+        // Own sites, roles that keep super admin, own permissions: allowed.
+        assertThat(rules.userSaveDenied(SUPER, List.of(1L, 3L), List.of(1L, 2L), "Staff")).isNull();
+        assertThat(rules.userSaveDenied(SUPER, null, List.of(2L), null)).isNull();
+        assertThat(rules.modulePermissionsDenied(SUPER)).isNull();
+        // The last super admin can't drop the super admin role or become a visitor.
+        assertThat(rules.userSaveDenied(SUPER, List.of(3L), null, null)).startsWith("You are the only super admin");
+        assertThat(rules.userSaveDenied(SUPER, List.of(), null, null)).startsWith("You are the only super admin");
+        assertThat(rules.userSaveDenied(SUPER, null, null, "Visitor")).startsWith("You are the only super admin");
+        // With another super admin around, they can.
+        when(userRepository.countOtherSuperAdmins(SUPER)).thenReturn(1L);
+        assertThat(rules.userSaveDenied(SUPER, List.of(3L), null, "Visitor")).isNull();
+        // Still nobody deletes their own account.
+        assertThat(rules.userDeleteDenied(SUPER)).isEqualTo("You cannot delete your own account.");
     }
 
     @Test

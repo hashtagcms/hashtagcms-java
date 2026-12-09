@@ -198,25 +198,31 @@ public class LanguageController extends BaseController<Lang, Long> {
 
     /**
      * PHP-parity: after a language is created, queue a copy of every {@code *_langs}
-     * table from the first language into it, then refresh the active site's
+     * table from the site's default language (else the first language) into it, then refresh the active site's
      * {@code lang_count}. Failures are logged and never undo the saved language.
      */
     private void afterCreate(String isoCode) {
+        Long siteId = null;
+        try {
+            siteId = viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null;
+        } catch (Exception ignored) {
+            // no active site: copy from the first language
+        }
         try {
             java.util.List<Long> newIds = jdbcTemplate.queryForList(
                     "SELECT id FROM langs WHERE iso_code = ? ORDER BY id DESC LIMIT 1", Long.class, isoCode);
-            java.util.List<Long> firstIds = jdbcTemplate.queryForList(
-                    "SELECT id FROM langs ORDER BY id ASC LIMIT 1", Long.class);
-            if (!newIds.isEmpty() && !firstIds.isEmpty() && !newIds.get(0).equals(firstIds.get(0))) {
-                eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(
-                        firstIds.get(0), newIds.get(0), langDataCopier.langTables()));
+            if (!newIds.isEmpty()) {
+                Long source = copySourceLangId(siteId, newIds.get(0));
+                if (source != null) {
+                    eventPublisher.publishEvent(new org.hashtagcms.core.event.lang.CopyLangDataEvent(
+                            source, newIds.get(0), langDataCopier.langTables()));
+                }
             }
         } catch (Exception e) {
             org.slf4j.LoggerFactory.getLogger(LanguageController.class)
                     .error("Error adding language to queue: {}", e.getMessage());
         }
         try {
-            Long siteId = viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null;
             if (siteId != null) {
                 jdbcTemplate.update("UPDATE sites SET lang_count = (SELECT COUNT(*) FROM lang_site WHERE site_id = ?) WHERE id = ?",
                         siteId, siteId);
@@ -224,6 +230,22 @@ public class LanguageController extends BaseController<Lang, Long> {
         } catch (Exception ignored) {
             // PHP swallows lang_count refresh failures too.
         }
+    }
+
+    /**
+     * The language a new language's content is copied from (PHP {@code LanguageController::copySourceLangId}):
+     * the site's default language when it exists, otherwise the first language; null when there is no other.
+     */
+    Long copySourceLangId(Long siteId, Long newLangId) {
+        if (siteId != null) {
+            java.util.List<Long> siteLang = jdbcTemplate.queryForList(
+                    "SELECT l.id FROM sites s JOIN langs l ON l.id = s.lang_id WHERE s.id = ? AND l.id <> ?",
+                    Long.class, siteId, newLangId);
+            if (!siteLang.isEmpty() && siteLang.get(0) != null) return siteLang.get(0);
+        }
+        java.util.List<Long> first = jdbcTemplate.queryForList(
+                "SELECT id FROM langs WHERE id <> ? ORDER BY id ASC LIMIT 1", Long.class, newLangId);
+        return first.isEmpty() ? null : first.get(0);
     }
 
     /**

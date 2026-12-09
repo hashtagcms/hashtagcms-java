@@ -88,21 +88,31 @@ HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local 
 With the `local` driver, keep `uploads/` on a disk that survives a redeploy (the Docker setup mounts the
 `hashtagcms-uploads` volume there).
 
-## Environment overrides
-Any key can be overridden the usual Spring ways: put it in `config/application.properties`
-next to the jar, pass `--htcms.admin.site-label=…` on the command line, or set an environment
-variable. The shipped files name an environment variable for most keys (for example
-`HTCMS_API_PREFIX`, `HTCMS_FRONTEND_DATA_MODE`); for any other key Spring's own mapping applies,
-which drops the dashes (`htcms.admin.site-label` → `HTCMS_ADMIN_SITELABEL`). A template of the
-supported environment variables is [`.env.example`](../.env.example) at the repository root. Copy it to
-`.env`: `./cms` and `./htcms` load that file before starting Java, so the server and the CLI share it.
+## Your settings: `config/application.properties`
+Every key has a default inside the jar, so HashtagCMS runs with no settings file at all. To change a key,
+the standard Spring Boot way applies. Highest first:
 
-The datasource, Redis and server port come from the environment in `application.properties`:
-```ini
-SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/mycms
-SPRING_DATASOURCE_PASSWORD=secret
-SPRING_DATA_REDIS_PASSWORD=secret
+1. **Command line**: `java -jar app.jar --server.port=9090`.
+2. **Environment variables**, the usual way on servers and in Docker. The name is the key in upper case,
+   with `.` as `_` and the dashes dropped (`spring.datasource.password` becomes `SPRING_DATASOURCE_PASSWORD`,
+   `htcms.admin.site-label` becomes `HTCMS_ADMIN_SITELABEL`). The shipped files also name a short variable for
+   some keys, for example `HTCMS_API_PREFIX` or `REDIS_ENABLED`.
+3. **`config/application.properties`**: your file, next to the jar (the project folder for the bundle). Copy
+   [`config/application.properties.example`](../config/application.properties.example), which lists the common
+   keys with their defaults, and uncomment what you change. Git ignores the copy.
+4. **The defaults** in the jar.
+
+```properties
+# config/application.properties
+spring.datasource.url=jdbc:mysql://localhost:3306/mycms
+spring.datasource.username=mycms
+spring.datasource.password=secret
+server.port=8080
 ```
+
+Spring Boot reads `config/application.properties` from the folder the app starts in; `./cms` and `./htcms`
+point Java at the project's `config/` folder, so they read it from any folder. A file elsewhere works with
+`--spring.config.additional-location=/etc/hashtagcms/`. HashtagCMS does not read a `.env` file.
 
 Redis is optional and off by default (`REDIS_ENABLED=false`): the cache is then in memory and nothing connects to
 Redis. With `REDIS_ENABLED=true`, a Redis that is down or unreachable does not take the site down: startup logs an
@@ -116,8 +126,9 @@ calls give up after 2 seconds (`spring.data.redis.connect-timeout` / `spring.dat
   Hibernate dialect and the migration folder (`db/hashtagcms/mysql`, `postgresql` or `sqlite`); all four
   drivers ship in `hashtagcms-core`. SQLite is for one server (a demo, local work or a small site); see
   [Running Without a Database Server](09-running-without-a-database.md#sqlite--a-single-file-database).
-- **Defaults:** `jdbc:mysql://localhost:3306/hashtagcms`, user `root`, no password. `SPRING_DATASOURCE_*`
-  or the shorter `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` change them.
+- **Defaults:** `jdbc:mysql://localhost:3306/hashtagcms`, user `root`, no password. Change them with
+  `spring.datasource.url`, `username` and `password` in `config/application.properties`, or the environment
+  variables `SPRING_DATASOURCE_*` (or the shorter `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`).
 - **No session held open while a page is drawn:** `spring.jpa.open-in-view=false` (env
   `SPRING_JPA_OPEN_IN_VIEW`). Each request gives its connection back as soon as the controller is done,
   and pages load what they show in the controller or service. If you add a template that reads a lazy

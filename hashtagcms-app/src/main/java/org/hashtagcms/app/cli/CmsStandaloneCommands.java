@@ -1,6 +1,6 @@
 package org.hashtagcms.app.cli;
 
-import org.hashtagcms.app.install.EnvFile;
+import org.hashtagcms.app.install.PropertiesFile;
 import org.springframework.shell.core.command.annotation.Command;
 import org.springframework.shell.core.command.annotation.Option;
 import org.springframework.stereotype.Component;
@@ -24,15 +24,15 @@ public class CmsStandaloneCommands {
     /**
      * PHP: {@code cms:setup-standalone}. Points this install's frontend at a remote
      * HashtagCMS API (frontend-only deployment) by writing the
-     * {@code HTCMS_FRONTEND_DATA_*} keys into {@code .env}, which the {@code cms} launcher
-     * loads. Views and assets ship inside the jars, so unlike PHP nothing is published:
+     * {@code htcms.frontend.data.*} keys into {@code config/application.properties}, which the
+     * app reads at start-up. Views and assets ship inside the jars, so unlike PHP nothing is published:
      * override a template by putting a file with the same path on the classpath.
      */
     @Command(name = "cms:setup-standalone", description = "[#CMS]: Configure a standalone frontend that reads from a remote HashtagCMS API", group = "HashtagCMS")
     public String setupStandalone(
             @Option(longName = "api-url", description = "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api/hashtagcms") String apiUrl,
             @Option(longName = "internal-key", description = "Shared secret matching the API's htcms.api.internal-key (optional)") String internalKey,
-            @Option(longName = "env-file", description = "The .env file to update", defaultValue = ".env") String envFile,
+            @Option(longName = "config-file", description = "The properties file to update (default: config/application.properties)") String configFile,
             @Option(longName = "force", description = "Overwrite keys that are already set", defaultValue = "false") boolean force) {
         if (apiUrl == null || apiUrl.isBlank()) {
             return "Please pass --api-url, e.g. ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms";
@@ -41,32 +41,32 @@ public class CmsStandaloneCommands {
         if (!url.matches("https?://\\S+")) {
             return "--api-url must start with http:// or https://";
         }
-        Path env = Path.of(envFile);
+        Path env = configFile == null || configFile.isBlank() ? PropertiesFile.defaultFile() : Path.of(configFile);
         Map<String, String> values = new LinkedHashMap<>();
-        values.put("HTCMS_FRONTEND_DATA_MODE", "api");
-        values.put("HTCMS_FRONTEND_DATA_API_BASE_URL", url);
+        values.put("htcms.frontend.data.mode", "api");
+        values.put("htcms.frontend.data.api-base-url", url);
         if (internalKey != null && !internalKey.isBlank()) {
-            values.put("HTCMS_API_INTERNAL_KEY", internalKey.trim());
+            values.put("htcms.api.internal-key", internalKey.trim());
         }
         try {
             if (Files.exists(env) && !force) {
                 String content = Files.readString(env);
                 List<String> already = new ArrayList<>();
                 for (String key : values.keySet()) {
-                    if (content.matches("(?s).*(^|\\n)\\s*" + key + "\\s*=.*")) already.add(key);
+                    if (PropertiesFile.contains(content, key)) already.add(key);
                 }
                 if (!already.isEmpty()) {
                     return env + " already sets " + String.join(", ", already) + ". Re-run with --force to overwrite.";
                 }
             }
-            EnvFile.update(env, values);
+            PropertiesFile.update(env, values);
         } catch (Exception e) {
             return "Could not update " + env + ": " + e.getMessage();
         }
         return "Updated " + env.toAbsolutePath() + ":\n"
-                + "  HTCMS_FRONTEND_DATA_MODE=api\n"
-                + "  HTCMS_FRONTEND_DATA_API_BASE_URL=" + url + "\n"
-                + (values.containsKey("HTCMS_API_INTERNAL_KEY") ? "  HTCMS_API_INTERNAL_KEY=(set)\n" : "")
+                + "  htcms.frontend.data.mode=api\n"
+                + "  htcms.frontend.data.api-base-url=" + url + "\n"
+                + (values.containsKey("htcms.api.internal-key") ? "  htcms.api.internal-key=(set)\n" : "")
                 + "Restart with ./cms restart. Make sure the API has a site whose domain matches this frontend.";
     }
 

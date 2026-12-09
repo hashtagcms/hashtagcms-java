@@ -712,30 +712,37 @@ public class SiteController extends BaseController<Site, Long> {
 
     // ── Clone site ────────────────────────────────────────────────────────────────
 
+    /**
+     * The Site Cloner screen calls this (PHP parity: SiteController::cloneSite goes through cloneSiteAsync).
+     * The clone is the durable "site-clone" background job: with the sync job driver it has finished when this
+     * answers and the results come back; otherwise one {success, message} row says it started, so a large
+     * site never times out the request. Errors keep their status and message.
+     */
     @PostMapping("/cloneSite")
     public ResponseEntity<?> cloneSite(
             @RequestParam(required = false) Map<String, Object> formParams,
             @RequestBody(required = false) Map<String, Object> bodyParams) {
-        Map<String, Object> req = (bodyParams != null && !bodyParams.isEmpty()) ? bodyParams : (formParams != null ? formParams : Map.of());
-        Object sId = req.get("sourceSiteId") != null ? req.get("sourceSiteId") : req.get("source_site_id");
-        Object tId = req.get("tagetSiteId") != null ? req.get("tagetSiteId") : (req.get("targetSiteId") != null ? req.get("targetSiteId") : req.get("target_site_id"));
-        if (sId == null || tId == null) {
-            return ResponseEntity.badRequest().body(Map.of("status", 400, "title", "Alert", "message", "Source and target site IDs are required"));
+        ResponseEntity<?> started = cloneSiteAsync(formParams, bodyParams);
+        if (started.getStatusCode().value() != 202 || !(started.getBody() instanceof Map<?, ?> info)) {
+            return started;
         }
-        try {
-            Long sourceSiteId = Long.valueOf(sId.toString());
-            Long targetSiteId = Long.valueOf(tId.toString());
-            if (!canManageSites(sourceSiteId, targetSiteId)) {
-                return ResponseEntity.status(403).body(Map.of("status", 403, "title", "Alert", "message", "You cannot clone between these sites"));
-            }
-            Long userId = userOperations != null ? userOperations.getUserId() : 1L;
-            List<Map<String, Object>> results = siteClonerService.cloneSite(sourceSiteId, targetSiteId, userId);
+        String jobId = String.valueOf(info.get("job_id"));
+        Map<String, Object> status = backgroundJobs.status(jobId, org.hashtagcms.admin.jobs.SiteCloneJobHandler.TYPE).orElse(Map.of());
+        Object state = status.get("status");
+        if ("completed".equals(state) && status.get("results") instanceof List<?> results) {
             return ResponseEntity.ok(results);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("status", 400, "title", "Alert", "message", e.getMessage()));
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body(Map.of("status", 500, "title", "Error", "message", "Failed to clone site: " + e.getMessage()));
         }
+        if ("failed".equals(state)) {
+            return ResponseEntity.internalServerError().body(Map.of("status", 500, "title", "Error",
+                    "message", "Failed to clone site: " + status.getOrDefault("message", "unknown error")));
+        }
+        Map<String, Object> row = new java.util.LinkedHashMap<>();
+        row.put("success", true);
+        row.put("component", "queue");
+        row.put("job_id", jobId);
+        row.put("message", "Cloning has started in the background (job " + jobId + "). "
+                + "Check the target site's settings in a few minutes. Status: " + info.get("polling_url"));
+        return ResponseEntity.ok(List.of(row));
     }
 
     // ── Async clone site (PHP: AsyncSiteCloning trait) ──────────────────────────────

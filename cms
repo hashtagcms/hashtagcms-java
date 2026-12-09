@@ -9,26 +9,50 @@
 set -e
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "${PROJECT_ROOT}/.env" ]; then
-    set -a
-    source "${PROJECT_ROOT}/.env"
-    set +a
-fi
+# Your settings: config/application.properties (copy config/application.properties.example). Spring Boot reads
+# it; this script only looks up the port, context path and database in it, for the URLs and status it prints.
+CONFIG_FILE="${PROJECT_ROOT}/config/application.properties"
+# The last uncommented "key=value" (or "key: value") line for a key, or nothing.
+read_prop() {
+    [ -f "$CONFIG_FILE" ] || return 0
+    grep -E "^[[:space:]]*${1//./\\.}[[:space:]]*[=:]" "$CONFIG_FILE" | tail -n 1 \
+        | sed -E 's/^[^=:]*[=:][[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r'
+}
+# Whether the file sets the key at all (a blank value counts).
+has_prop() {
+    [ -f "$CONFIG_FILE" ] && grep -qE "^[[:space:]]*${1//./\\.}[[:space:]]*[=:]" "$CONFIG_FILE"
+}
+# Java is pointed at the file explicitly, so it is read whatever folder ./cms is started from.
+JAVA_CONFIG_OPTS=("-Dspring.config.additional-location=optional:file:${PROJECT_ROOT}/config/"
+                  "-Dhtcms.config-file=${CONFIG_FILE}")
 APP_JAR="$(ls -t "${PROJECT_ROOT}/hashtagcms-app/target"/hashtagcms-app-*.jar 2>/dev/null | grep -v '\-sources' | grep -v '\-javadoc' | head -n 1 || true)"
 if [ -z "$APP_JAR" ] || [ ! -f "$APP_JAR" ]; then
   APP_JAR="${PROJECT_ROOT}/hashtagcms-app/target/hashtagcms-app-1.0.0.jar"
 fi
-# The same settings the app reads (SERVER_PORT / PORT and SERVER_SERVLET_CONTEXT_PATH, as in .env), so the
-# script watches the port the app really uses. APP_PORT / CONTEXT_PATH still work as older names.
-APP_PORT="${APP_PORT:-${SERVER_PORT:-${PORT:-8082}}}"
-CONTEXT_PATH="${CONTEXT_PATH:-${SERVER_SERVLET_CONTEXT_PATH:-/hashtag-cms}}"
-export SERVER_PORT="$APP_PORT"
-export SERVER_SERVLET_CONTEXT_PATH="$CONTEXT_PATH"
+# The port and context path the app will use, in Spring Boot's order: environment variable, then
+# config/application.properties, then the default in the jar.
+APP_PORT="${PORT:-${SERVER_PORT:-$(read_prop server.port)}}"
+APP_PORT="${APP_PORT:-8082}"
+if [ -n "${SERVER_SERVLET_CONTEXT_PATH+set}" ]; then
+    CONTEXT_PATH="$SERVER_SERVLET_CONTEXT_PATH"
+elif has_prop server.servlet.context-path; then
+    CONTEXT_PATH="$(read_prop server.servlet.context-path)"
+else
+    CONTEXT_PATH="/hashtag-cms"
+fi
+ADMIN_PREFIX="${HTCMS_ADMIN_PREFIX:-$(read_prop htcms.admin.prefix)}"
+if [ -n "${HTCMS_API_PREFIX+set}" ]; then
+    API_PREFIX="$HTCMS_API_PREFIX"
+elif has_prop htcms.api.route-prefix; then
+    API_PREFIX="$(read_prop htcms.api.route-prefix)"   # blank = the API at the root
+else
+    API_PREFIX="api/hashtagcms"
+fi
 # Paths for the URLs this script prints: no trailing slash on the context path ("/" becomes ""), and the
 # admin and API prefixes as the app reads them (HTCMS_ADMIN_PREFIX, HTCMS_API_PREFIX; blank API prefix = root).
 URL_BASE="http://localhost:${APP_PORT}${CONTEXT_PATH%/}"
-ADMIN_PATH="$(printf '%s' "${HTCMS_ADMIN_PREFIX:-/admin}" | sed -e 's#^/*#/#' -e 's#/*$##')"
-API_PATH="$(printf '%s' "${HTCMS_API_PREFIX-api/hashtagcms}" | sed -e 's#^/*##' -e 's#/*$##')"
+ADMIN_PATH="$(printf '%s' "${ADMIN_PREFIX:-/admin}" | sed -e 's#^/*#/#' -e 's#/*$##')"
+API_PATH="$(printf '%s' "$API_PREFIX" | sed -e 's#^/*##' -e 's#/*$##')"
 ADMIN_URL="${URL_BASE}${ADMIN_PATH}/dashboard"
 API_URL="${URL_BASE}/${API_PATH}${API_PATH:+/}"
 LOG_FILE="${PROJECT_ROOT}/hashtagcms-app.log"
@@ -87,8 +111,10 @@ cmd_status() {
         echo -e "  App Server:    ${RED}○ STOPPED${NC} (Port ${APP_PORT} is free)"
     fi
 
-    # Check the database named by SPRING_DATASOURCE_URL (from .env), not a fixed MySQL port
-    local db_url="${SPRING_DATASOURCE_URL:-jdbc:mysql://localhost:3306/hashtagcms}"
+    # Check the database the app will use (SPRING_DATASOURCE_URL, else spring.datasource.url in
+    # config/application.properties, else the default), not a fixed MySQL port
+    local db_url="${SPRING_DATASOURCE_URL:-$(read_prop spring.datasource.url)}"
+    db_url="${db_url:-jdbc:mysql://localhost:3306/hashtagcms}"
     case "$db_url" in
         jdbc:sqlite:*)
             local db_file="${db_url#jdbc:sqlite:}"
@@ -214,9 +240,9 @@ cmd_run() {
 
     if [ "$mode" == "fg" ] || [ "$mode" == "foreground" ]; then
         echo -e "${GREEN}Running in foreground (press Ctrl+C to stop)...${NC}"
-        java -jar "$APP_JAR"
+        java "${JAVA_CONFIG_OPTS[@]}" -jar "$APP_JAR"
     else
-        nohup java -jar "$APP_JAR" > "$LOG_FILE" 2>&1 &
+        nohup java "${JAVA_CONFIG_OPTS[@]}" -jar "$APP_JAR" > "$LOG_FILE" 2>&1 &
         local new_pid=$!
         echo "$new_pid" > "$PID_FILE"
 
@@ -252,6 +278,64 @@ cmd_run() {
     fi
 }
 
+# ./cms dev: run from the source folders with hot reload. Development only: it needs Maven and the source tree,
+# and the packaged jar (./cms run) never has DevTools or the dev profile in it.
+#  - templates and static files: read straight from src/main/resources, so an edit shows on the next page load;
+#  - Java classes and other resources: the changed module is recompiled and DevTools restarts the app in seconds.
+cmd_dev() {
+    if ! command -v mvn >/dev/null 2>&1; then
+        echo -e "${RED}./cms dev needs Maven (mvn) on the PATH.${NC}"
+        exit 1
+    fi
+    local existing_pid=$(get_pid)
+    if [ -n "$existing_pid" ]; then
+        echo -e "${YELLOW}Port ${APP_PORT} is in use by PID ${existing_pid}. Stopping it first...${NC}"
+        cmd_stop
+        sleep 1
+    fi
+    print_banner
+    cd "$PROJECT_ROOT"
+    local mvn_flags=(-q -Dskip.npm -Dskip.installnodenpm)
+    echo -e "${CYAN}Compiling the modules (first run takes a while)...${NC}"
+    mvn "${mvn_flags[@]}" -pl hashtagcms-app -am compile dependency:build-classpath \
+        -Dmdep.outputFile=target/dev-classpath.txt -Dmdep.includeScope=runtime
+    local cp="${PROJECT_ROOT}/hashtagcms-app/target/classes:$(cat "${PROJECT_ROOT}/hashtagcms-app/target/dev-classpath.txt")"
+
+    dev_watch "${mvn_flags[@]}" &
+    local watcher=$!
+    trap "kill $watcher 2>/dev/null; exit 0" INT TERM EXIT
+
+    echo -e "${GREEN}${BOLD}Dev mode with hot reload${NC} (Ctrl+C to stop)"
+    echo -e "  Templates, CSS, JS, images: saved edits show on the next page load."
+    echo -e "  Java and other files: the module is recompiled and the app restarts by itself."
+    echo -e "  Admin Vue components: run ${GREEN}./cms assets watch${NC} in another terminal."
+    echo -e "  Site: ${CYAN}${URL_BASE}/${NC}   Admin: ${CYAN}${ADMIN_URL}${NC}"
+    echo "--------------------------------------------------"
+    java "${JAVA_CONFIG_OPTS[@]}" -Dspring.profiles.active=dev -Dhtcms.dev.source-root="${PROJECT_ROOT}" \
+        -cp "$cp" org.hashtagcms.app.CMSApplication
+}
+
+# Recompiles the modules whose Java or resource files change (templates and static files need no compile).
+dev_watch() {
+    local stamp="${PROJECT_ROOT}/hashtagcms-app/target/.dev-stamp"
+    touch "$stamp"
+    while true; do
+        sleep 1
+        local changed
+        changed=$(find "${PROJECT_ROOT}"/hashtagcms-*/src/main -type f -newer "$stamp" \
+                    ! -path '*/resources/templates/*' ! -path '*/resources/static/*' 2>/dev/null \
+                  | sed -E "s#^${PROJECT_ROOT}/([^/]+)/.*#\1#" | sort -u | paste -sd, -)
+        [ -z "$changed" ] && continue
+        touch "$stamp"
+        echo -e "${CYAN}[dev] ${changed} changed, compiling...${NC}"
+        if mvn "$@" -pl "$changed" -am compile; then
+            echo -e "${GREEN}[dev] compiled, the app restarts now.${NC}"
+        else
+            echo -e "${RED}[dev] compile failed, fix the error and save again.${NC}"
+        fi
+    done
+}
+
 cmd_restart() {
     echo -e "${CYAN}Restarting HashtagCMS Java...${NC}"
     cmd_stop
@@ -279,7 +363,8 @@ cmd_help() {
     echo ""
     echo -e "${BOLD}Commands:${NC}"
     echo -e "  ${GREEN}build${NC}                 Compile npm assets and build all Maven modules"
-    echo -e "  ${GREEN}run | dev | start${NC}     Start the application daemon on port ${APP_PORT}"
+    echo -e "  ${GREEN}run | start${NC}           Start the application daemon on port ${APP_PORT}"
+    echo -e "  ${GREEN}dev${NC}                   Development: run from the sources with hot reload (needs Maven)"
     echo -e "  ${GREEN}run fg${NC}                Start the application in foreground"
     echo -e "  ${GREEN}stop${NC}                  Stop the running application"
     echo -e "  ${GREEN}restart${NC}               Restart the application"
@@ -293,6 +378,7 @@ cmd_help() {
     echo -e "${BOLD}Examples:${NC}"
     echo -e "  ./cms build           # Full production build"
     echo -e "  ./cms run             # Start server at ${URL_BASE}/"
+    echo -e "  ./cms dev             # Same, with hot reload while you develop"
     echo -e "  ./cms assets be       # Rebuild modern admin assets"
     echo -e "  ./cms status          # Check health of app and MySQL"
     echo ""
@@ -305,8 +391,11 @@ case "${1:-help}" in
     build)
         cmd_build
         ;;
-    run|dev|start)
+    run|start)
         cmd_run "$2"
+        ;;
+    dev)
+        cmd_dev
         ;;
     stop)
         cmd_stop

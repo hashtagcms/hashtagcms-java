@@ -38,6 +38,12 @@ public interface UserRepository extends JpaRepository<User, Integer> {
     @Query("SELECT r.id FROM User u JOIN u.roles r WHERE u.id = :userId")
     List<Long> findRoleIdsByUserId(@Param("userId") Long userId);
 
+    /** Staff accounts other than this one that hold a super admin role (role id 1, super-admin or super-duper-admin). */
+    @Query("SELECT COUNT(DISTINCT u.id) FROM User u JOIN u.roles r WHERE u.id <> :userId AND u.deletedAt IS NULL"
+            + " AND u.userType = org.hashtagcms.core.config.UserType.Staff"
+            + " AND (r.id = 1 OR LOWER(r.name) IN ('super-admin', 'super-duper-admin'))")
+    long countOtherSuperAdmins(@Param("userId") Long userId);
+
     @Query("SELECT r.name FROM User u JOIN u.roles r WHERE u.id = :userId")
     List<String> findRoleNamesByUserId(@Param("userId") Long userId);
 

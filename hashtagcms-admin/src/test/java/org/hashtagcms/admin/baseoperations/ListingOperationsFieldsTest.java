@@ -53,6 +53,14 @@ class ListingOperationsFieldsTest {
     }
 
     @Test
+    void selectColumnsDropTheHeadingAlias() {
+        // City list: the Zone column reads row.zone.name, so the SELECT must not rename it.
+        List<String> cols = ListingOperations.extractSelectColumns(
+                List.of("id", "name", "country.name", "zone.name as Zone", "category.link_rewrite AS category"));
+        assertThat(cols).containsExactly("id", "name", "country.name", "zone.name", "category.link_rewrite");
+    }
+
+    @Test
     void testDataFieldBuilderAndSerialization() throws Exception {
         DataField img = DataField.image("image", "path", "50");
         assertThat(img.getLabel()).isEqualTo("image");

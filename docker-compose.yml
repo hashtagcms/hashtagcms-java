@@ -2,8 +2,9 @@
 # Then open http://localhost:8082/hashtag-cms/install (or run cms:install inside the container, see the README).
 # To use a database you already run (for example Orbit's), delete the db service and point
 # SPRING_DATASOURCE_URL at it.
-# Passwords: set DB_PASSWORD and DB_ROOT_PASSWORD in your shell or in a .env file next to this file
-# (Docker Compose reads it) before the first start; the defaults are only for a local try-out.
+# Passwords: export DB_PASSWORD and DB_ROOT_PASSWORD in your shell before the first start; the defaults
+# are only for a local try-out. The app's other settings are environment variables below (Spring Boot's
+# names: spring.datasource.url is SPRING_DATASOURCE_URL), or mount a config/application.properties.
 services:
   db:
     image: mysql:8.4

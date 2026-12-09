@@ -29,10 +29,11 @@ edition uses the same data model, so the PHP concept pages apply.
 8. [Overriding a Shipped Admin Controller](08-overriding-admin-controllers.md) — the bean-name rule, precedence/back-off mechanism, class-naming, pitfalls, and how it's verified.
 17. [Admin Permissions and Adding Your Own](17-admin-permissions.md) — how admin checks work, and adding a permission such as `export`: `@AdminAction`, `can()` / `authorize()`, `@cms.can()` in templates, read-only grants, `ModulePolicy`.
 18. [Query Modules on Another Database](18-multiple-databases.md) — declare extra databases under `htcms.datasources.<name>` and name one in a Query module's Description.
+19. [Events and Webhooks](19-events-and-webhooks.md) — `CmsDataChanged` after every admin save, delete, publish and sort; listen in your code or send signed webhooks (`htcms.events.webhooks`).
 11. [Frontend Rendering](11-frontend-rendering.md) — step by step how a URL becomes a page: site/category resolution → load-data → theme skeleton + hooks + module views → HTML (with status codes, module types, events, and forms).
 
 ### Deployment & Maintenance
-3. [Configuration](03-configuration.md) — configuration files, `.env` and environment overrides, databases, storage, background jobs (database, Redis, SQS), log shipping, persistent login, password reset mail, schema/seed.
+3. [Configuration](03-configuration.md) — configuration files, your `config/application.properties` and environment overrides, databases, storage, background jobs (database, Redis, SQS), log shipping, persistent login, password reset mail, schema/seed.
 14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, upgrading with `cms:upgrade`, and the security hardening status.
 
 ### Reference

@@ -140,6 +140,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
             return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", false, "error", true,
                     "message", String.valueOf(e.getMessage())));
         }
+        fireSorted(rawData);
         return org.springframework.http.ResponseEntity.ok(Map.of("isSaved", true, "indexUpdated", count, "affected", count));
     }
 

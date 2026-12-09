@@ -1,5 +1,6 @@
 <admin-modules th:fragment="sidebar" class="sidebar" th:data-is-admin="${isAdmin != null and isAdmin ? 1 : 0}"
     th:data-list="${json.encode(adminModules != null ? adminModules : allModules)}"
     th:data-controller-name="${activeController != null ? activeController : (controllerName != null ? controllerName : '')}"
-    th:data-hashtagcms-version="${cmsVersion != null ? cmsVersion : (adminVersion != null ? adminVersion : '')}">
+    th:data-hashtagcms-version="${cmsVersion != null ? cmsVersion : (adminVersion != null ? adminVersion : '')}"
+    data-hashtagcms-name="HashtagCMS Java">
 </admin-modules>

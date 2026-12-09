@@ -26,9 +26,11 @@ import java.util.Set;
  * {@link UserOperations}, role id 1 also counts as super admin and role id 2 as admin.</p>
  *
  * <ul>
- *   <li>A super admin manages everyone and every role, but nobody may delete their own account or change their
- *       own roles, sites or module permissions (so the last super admin can never lock everyone out), and the
- *       super admin roles can be neither deleted nor renamed.</li>
+ *   <li>A super admin manages everyone and every role, themselves included: they may change their own roles,
+ *       sites, user type and module permissions. The one exception keeps the panel reachable: the last super
+ *       admin cannot give up their own super admin role or Staff type. Nobody may delete their own account, and
+ *       the super admin roles can be neither deleted nor renamed.</li>
+ *   <li>Everyone else may not change their own roles, sites, user type or module permissions.</li>
  *   <li>Anyone else may manage a person only when that person's rank, before and after the change, is below
  *       their own, and every site of that person is a site they manage. They may give only roles ranked below
  *       their own, and only sites they manage.</li>
@@ -105,14 +107,18 @@ public class StaffRules {
         Long me = me();
         if (me == null) return "Unauthenticated.";
         User target = targetId == null ? null : userRepository.findById(targetId.intValue()).orElse(null);
+        int myRank = userRank(me);
         if (target != null && Objects.equals(targetId, me)) {
             String currentType = target.getUserType() == null ? null : target.getUserType().name();
-            if (roleIds != null || siteIds != null || (userType != null && !userType.equals(currentType))) {
+            boolean typeChanges = userType != null && !userType.equals(currentType);
+            if (myRank == RANK_SUPER) {
+                return lastSuperAdminDenied(me, roleIds, typeChanges ? userType : currentType);
+            }
+            if (roleIds != null || siteIds != null || typeChanges) {
                 return "You cannot change your own roles, sites or user type.";
             }
             return null;
         }
-        int myRank = userRank(me);
         if (myRank == RANK_SUPER) return null;
 
         if (target != null) {
@@ -159,9 +165,24 @@ public class StaffRules {
     public String modulePermissionsDenied(Long targetId) {
         Long me = me();
         if (me == null) return "Unauthenticated.";
-        if (Objects.equals(targetId, me)) return "You cannot change your own permissions.";
         int myRank = userRank(me);
-        return myRank == RANK_SUPER ? null : manageDenied(myRank, targetId);
+        if (myRank == RANK_SUPER) return null;
+        if (Objects.equals(targetId, me)) return "You cannot change your own permissions.";
+        return manageDenied(myRank, targetId);
+    }
+
+    /**
+     * A super admin editing their own account: refused only when they are the last super admin and the change
+     * would take away their super admin role or their Staff type, which would leave nobody able to run the panel.
+     */
+    private String lastSuperAdminDenied(Long me, List<Long> roleIds, String newType) {
+        boolean keepsSuperRole = roleIds == null
+                || rankOfRoles(roleIds.isEmpty() ? List.of() : roleRepository.findAllById(roleIds)) == RANK_SUPER;
+        boolean staysStaff = newType == null || "Staff".equals(newType);
+        if (keepsSuperRole && staysStaff) return null;
+        if (userRepository.countOtherSuperAdmins(me) > 0) return null;
+        return "You are the only super admin, so you cannot remove your own super admin role or Staff type."
+                + " Make someone else a super admin first.";
     }
 
     /** Why the signed-in user may not create ({@code existing} null) or save this role as {@code newName}. */
