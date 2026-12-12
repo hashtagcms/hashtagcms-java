@@ -157,7 +157,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
                 "SELECT DISTINCT group_name FROM galleries WHERE site_id = ? " +
-                "AND group_name IS NOT NULL AND group_name != '' AND group_name LIKE ? ORDER BY group_name",
+                "AND group_name IS NOT NULL AND group_name != '' AND group_name LIKE ? AND deleted_at IS NULL ORDER BY group_name",
                 (rs, rowNum) -> Map.of("group_name", rs.getString(1)), site, term);
     }
 
@@ -174,7 +174,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
                 "SELECT DISTINCT media_type FROM galleries WHERE site_id = ? " +
-                "AND media_type IS NOT NULL AND media_type != '' AND media_type LIKE ? ORDER BY media_type",
+                "AND media_type IS NOT NULL AND media_type != '' AND media_type LIKE ? AND deleted_at IS NULL ORDER BY media_type",
                 (rs, rowNum) -> Map.of("media_type", rs.getString(1)), site, term);
     }
 

@@ -98,7 +98,7 @@ class PageRendererLayoutTest {
     void aThemeWithoutALayoutKeepsTheBuiltInDocument() {
         String html = flat(renderer.render(page("plaintheme")));
 
-        assertTrue(html.startsWith("<!DOCTYPE html><html lang=\"en\">"), html);
+        assertTrue(html.startsWith("<!DOCTYPE html><html lang=\"en\" dir=\"ltr\">"), html);
         assertTrue(html.contains("<main><p class=\"hello\">world</p></main>"), "no contributor greeting is invented for a module that does not use it: " + html);
         assertTrue(html.contains("href=\"/assets/fe/plaintheme/css/app.css\""), html);
     }
@@ -163,4 +163,17 @@ class PageRendererLayoutTest {
         assertTrue(html.contains("<style id=\"seo\"></style>"), html);
         assertTrue(html.contains("<script id=\"seo-js\"></script>"), html);
     }
+
+    @Test
+    void theTextDirectionFollowsTheLanguage() {
+        MetaData meta = new MetaData();
+        LangData lang = new LangData();
+        lang.setIsRtl((byte) 1);
+        meta.setLang(lang);
+        assertEquals("rtl", PageRenderer.textDirection(meta));
+        lang.setIsRtl((byte) 0);
+        assertEquals("ltr", PageRenderer.textDirection(meta));
+        assertEquals("ltr", PageRenderer.textDirection(new MetaData()));
+    }
+
 }

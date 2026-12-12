@@ -21,6 +21,7 @@ public class CurrencySite implements Serializable {
 
     @OneToOne
     @JoinColumn(name = "currency_id", insertable = false, updatable = false)
+    @org.hibernate.annotations.NotFound(action = org.hibernate.annotations.NotFoundAction.IGNORE) // soft-deleted: null, not an error
     private Currency currency;
 
     @Embeddable

@@ -21,7 +21,7 @@ import java.nio.file.Path;
 import java.util.stream.Stream;
 
 /**
- * Dev profile only ({@code ./cms dev}): every module's {@code src/main/resources/templates} folder becomes a
+ * Dev profile only ({@code ./htcms dev}): every module's {@code src/main/resources/templates} folder becomes a
  * template source, ahead of the classpath, with caching off. An edited template shows on the next page load,
  * with no build and no restart. A template that is not in a source folder still comes from the classpath.
  */

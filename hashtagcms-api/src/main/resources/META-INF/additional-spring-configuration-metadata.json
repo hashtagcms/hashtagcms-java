@@ -17,6 +17,30 @@
       "type": "java.lang.String",
       "description": "Environment identifier for caching and asset generation (e.g. 'dev', 'prod').",
       "defaultValue": "dev"
+    },
+    {
+      "name": "htcms.seo.hreflang",
+      "type": "java.lang.Boolean",
+      "description": "hreflang links in load-data meta.alternates.",
+      "defaultValue": true
+    },
+    {
+      "name": "htcms.seo.sitemap-cache-ttl",
+      "type": "java.time.Duration",
+      "description": "How long a site's sitemap data (sites/v1/sitemap, /sitemap.xml) is kept; 0 builds it on every request. Any admin save clears it.",
+      "defaultValue": "60m"
+    },
+    {
+      "name": "htcms.cache.ttl",
+      "type": "java.time.Duration",
+      "defaultValue": "4h",
+      "description": "How long caches other than page data and site configs keep an entry (memory or Redis). 0 = no expiry."
+    },
+    {
+      "name": "htcms.cache.max-entries",
+      "type": "java.lang.Long",
+      "defaultValue": 10000,
+      "description": "In-memory (Caffeine) cache: the most entries each cache holds."
     }
   ]
 }

@@ -10,6 +10,30 @@
       "name": "htcms.frontend.data.api-base-url",
       "type": "java.lang.String",
       "description": "Base URL of the HashtagCMS API including its prefix, e.g. https://admin.example.com/hashtag-cms/api/hashtagcms. Required when htcms.frontend.data.mode is 'api'."
+    },
+    {
+      "name": "htcms.frontend.google-tag-manager-key",
+      "type": "java.lang.String",
+      "description": "Google Tag Manager / gtag id (env GOOGLE_TAG_MANAGER_KEY, as in PHP). When set, the modern layout adds the gtag script and a pageView event. Blank adds nothing.",
+      "defaultValue": ""
+    },
+    {
+      "name": "htcms.seo.redirect-default-prefix",
+      "type": "java.lang.Boolean",
+      "description": "301 any other spelling of a page's language/platform prefix (/en/web/x, /web/x, /hi/x) and a trailing slash to its canonical address. GET and HEAD only.",
+      "defaultValue": true
+    },
+    {
+      "name": "htcms.seo.hreflang",
+      "type": "java.lang.Boolean",
+      "description": "Print hreflang and x-default links (pages, load-data meta.alternates, sitemap) when the site has more than one language.",
+      "defaultValue": true
+    },
+    {
+      "name": "htcms.seo.sitemap",
+      "type": "java.lang.Boolean",
+      "description": "Serve /sitemap.xml with the site's canonical URLs.",
+      "defaultValue": true
     }
   ],
   "hints": [

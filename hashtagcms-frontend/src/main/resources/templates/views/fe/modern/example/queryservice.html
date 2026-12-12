@@ -1,10 +1,53 @@
-<section xmlns:th="http://www.thymeleaf.org" class="py-16 bg-white border-t border-slate-100">
+<section xmlns:th="http://www.thymeleaf.org" class="mt-10 mb-10 p-10 bg-modern-bg"
+         th:with="serviceData=${data}, queryData=${module.queryData}">
     <div class="container mx-auto px-4 lg:px-12">
-        <div class="modern-card bg-white border-slate-100 shadow-sm p-10">
-            <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-3">Example</p>
-            <h2 class="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Query + Service</h2>
-            <p class="text-slate-500 text-sm mb-6" th:text="${h.trans('hashtagcms::messages.query_service_desc','Combines a query with a service call.')}">Combines a query with a service call.</p>
-            <pre class="bg-slate-50 border border-slate-100 rounded-lg p-4 text-xs text-slate-600 overflow-x-auto" th:text="${data != null ? data : (serviceData != null ? serviceData : h.trans('hashtagcms::messages.no_data','No data'))}">data</pre>
+        <div class="modern-card p-10">
+            <h2 class="text-xl font-bold text-modern-blue bg-blue-50/50 px-5 py-2.5 rounded-xl mb-6 inline-block tracking-tight" th:text="${module.dataType + ' ' + h.trans('hashtagcms::messages.module', 'Module')}">Custom Module</h2>
+            <p class="text-lg text-slate-600 mb-8 leading-relaxed font-medium">
+                <span th:text="${h.trans('hashtagcms::messages.query_service_desc')}">Query and service.</span> <br />
+                <span th:utext="${h.transHtml('hashtagcms::messages.query_service_props', null, {data: '&lt;code class=&quot;bg-blue-50 text-modern-blue px-2 py-0.5 rounded&quot;&gt;data&lt;/code&gt;', queryData: '&lt;code class=&quot;bg-blue-50 text-modern-blue px-2 py-0.5 rounded&quot;&gt;queryData&lt;/code&gt;'})}">data and queryData</span>
+            </p>
+
+            <div class="space-y-4 mb-12">
+                <div class="bg-modern-navy text-blue-400 font-mono p-5 rounded-2xl overflow-x-auto text-sm border border-white/5 shadow-inner">
+                    <strong class="text-slate-400" th:text="${h.trans('hashtagcms::messages.service_url')}">Service URL:</strong> <span class="ml-2">https://picsum.photos/v2/list?page=2&amp;limit=4</span>
+                </div>
+                <div class="bg-modern-navy text-emerald-400 font-mono p-5 rounded-2xl overflow-x-auto text-sm border border-white/5 shadow-inner">
+                    <strong class="text-slate-400" th:text="${h.trans('hashtagcms::messages.query_label')}">Query:</strong> <span class="ml-2">select * from site_props where site_id=:site_id and group_name="SocialLinks" and is_public=1 and deleted_at is null;</span>
+                </div>
+            </div>
+
+            <div class="mb-12">
+                <h3 class="text-2xl font-bold text-modern-navy mb-8 flex items-center gap-3">
+                    <span class="w-8 h-1 bg-modern-blue rounded-full"></span>
+                    <span th:text="${h.trans('hashtagcms::messages.service_data')}">Service data</span>
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div th:if="${serviceData == null or #lists.isEmpty(serviceData)}" class="col-span-full bg-red-50 text-red-600 p-6 rounded-2xl border border-red-100 flex items-center gap-3">
+                        <i class="fa fa-exclamation-triangle"></i>
+                        <span th:text="${h.trans('hashtagcms::messages.service_error')}">The service did not answer.</span>
+                    </div>
+                    <th:block th:unless="${serviceData == null or #lists.isEmpty(serviceData)}">
+                        <div th:each="pic : ${serviceData}" class="group relative overflow-hidden rounded-2xl shadow-sm hover:shadow-xl transition-all duration-500 bg-slate-100">
+                            <img class="w-full h-48 object-cover transform group-hover:scale-110 transition-transform duration-700" loading="lazy"
+                                 th:src="${pic['download_url']}" th:alt="${h.trans('hashtagcms::messages.photo_by') + ' ' + pic['author']}" src="" alt="">
+                            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-modern-navy/90 to-transparent p-6 pt-12">
+                                <span class="text-white font-bold truncate block tracking-tight" th:text="${pic['author']}">Author</span>
+                            </div>
+                        </div>
+                    </th:block>
+                </div>
+            </div>
+
+            <div>
+                <h3 class="text-2xl font-bold text-modern-navy mb-8 flex items-center gap-3">
+                    <span class="w-8 h-1 bg-modern-blue rounded-full"></span>
+                    <span th:text="${h.trans('hashtagcms::messages.query_data')}">Query data</span>
+                </h3>
+                <div class="bg-slate-50 p-8 rounded-2xl border border-slate-100 overflow-x-auto shadow-inner">
+                    <pre class="text-sm text-slate-700 font-mono" th:text="${h.prettyJson(queryData)}">[]</pre>
+                </div>
+            </div>
         </div>
     </div>
 </section>

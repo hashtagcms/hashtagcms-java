@@ -1,5 +1,6 @@
 package org.hashtagcms.core.model;
 
+import org.hibernate.annotations.SQLRestriction;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -10,6 +11,7 @@ import java.io.Serializable;
 
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SQLRestriction("deleted_at IS NULL") // soft-deleted rows are hidden everywhere, like PHP SoftDeletes
 @Table(name = "module_prop_langs")
 @Builder
 @AllArgsConstructor

@@ -48,6 +48,14 @@
             <version>4.5.14</version>
         </dependency>
 
+        <!-- Licence test helpers (FakeLicenseEnforcer, TestLicenseKeys) for licensed add-ons.
+             Optional: a licensed add-on brings the library. -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>license-client-jvm</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

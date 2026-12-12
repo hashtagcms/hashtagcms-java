@@ -64,4 +64,16 @@ public interface LoadDataProvider {
                                          Map<String, Object> queryParameters, List<String> aliases) throws Exception {
         return List.of();
     }
+
+    /**
+     * What the site's {@code /sitemap.xml} lists (PHP {@code SitemapLoader}). The default has none, and the frontend
+     * then answers 404 for the sitemap.
+     *
+     * @param site        the site context
+     * @param isCacheDown fetch it fresh
+     * @return the sitemap data, or {@code null} when this provider has none
+     */
+    default org.hashtagcms.api.dto.SitemapData sitemap(String site, boolean isCacheDown) throws Exception {
+        return null;
+    }
 }

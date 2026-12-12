@@ -21,7 +21,7 @@
             <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Site Environment Setting</h3>
         </div>
 
-        <form th:action="@{/admin/site/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+        <form th:action="@{${adminPrefix} + '/site/save'}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-10">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
                 <input type="hidden" name="backURL" th:value="${backURL}" />

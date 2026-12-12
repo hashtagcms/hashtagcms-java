@@ -1,10 +1,105 @@
-<section xmlns:th="http://www.thymeleaf.org" class="py-16 bg-white border-t border-slate-100">
+<section xmlns:th="http://www.thymeleaf.org" class="mt-10 mb-10 p-10 bg-modern-bg">
     <div class="container mx-auto px-4 lg:px-12">
-        <div class="modern-card bg-white border-slate-100 shadow-sm p-10">
-            <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-3">Example</p>
-            <h2 class="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Service (Lazy)</h2>
-            <p class="text-slate-500 text-sm mb-6" th:text="${h.trans('hashtagcms::messages.service_later_desc','Data loaded lazily after initial render.')}">Data loaded lazily after initial render.</p>
-            <pre class="bg-slate-50 border border-slate-100 rounded-lg p-4 text-xs text-slate-600 overflow-x-auto" th:text="${data != null ? data : (serviceData != null ? serviceData : h.trans('hashtagcms::messages.no_data','No data'))}">data</pre>
+        <div class="modern-card p-10">
+            <h2 class="text-xl font-bold text-modern-blue bg-blue-50/50 px-5 py-2.5 rounded-xl mb-6 inline-block tracking-tight" th:text="${module.dataType + ' ' + h.trans('hashtagcms::messages.module', 'Module')}">Custom Module</h2>
+            <p class="text-lg text-slate-600 mb-8 leading-relaxed font-medium">
+                <span th:text="${h.trans('hashtagcms::messages.service_later_desc')}">Loaded when you ask for it.</span> <br>
+                <code class="text-sm bg-blue-50 text-modern-blue px-3 py-1 rounded-lg border border-blue-100/50 mt-2 inline-block font-mono" th:text="${module.dataHandler}">https://</code>
+            </p>
+
+            <button type="button" th:id="${'serviceLater_' + module.id}" class="modern-button !px-10 !py-4 shadow-lg shadow-modern-blue/10 hover:shadow-modern-blue/20"
+                    th:attr="data-url=${module.dataHandler}">
+                <i class="fa fa-cloud-download"></i>
+                <span th:text="${h.trans('hashtagcms::messages.click_to_load')}">Click to load</span>
+            </button>
+
+            <div th:id="${'serviceLaterWrapper_' + module.id}" class="hidden mt-12 transition-all duration-700 transform translate-y-4 opacity-0">
+                <div class="relative group bg-slate-900 rounded-[2rem] shadow-2xl overflow-hidden border border-slate-800">
+                    <div class="bg-slate-800/50 backdrop-blur-md px-6 py-4 border-b border-slate-700/50 flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3.5 h-3.5 rounded-full bg-rose-500/80 shadow-sm shadow-rose-500/20"></div>
+                            <div class="w-3.5 h-3.5 rounded-full bg-amber-500/80 shadow-sm shadow-amber-500/20"></div>
+                            <div class="w-3.5 h-3.5 rounded-full bg-emerald-500/80 shadow-sm shadow-emerald-500/20"></div>
+                        </div>
+                        <div class="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] select-none">Module Response</div>
+                        <div class="w-12"></div>
+                    </div>
+                    <div class="relative p-8 lg:p-10 overflow-x-auto custom-scrollbar">
+                        <pre class="relative focus:outline-none"><code data-role="content" class="block text-slate-300 font-mono text-sm leading-relaxed whitespace-pre font-medium"></code></pre>
+                        <div class="absolute top-0 right-0 p-8 pointer-events-none opacity-10">
+                            <i class="fa fa-code text-8xl text-blue-400 rotate-12"></i>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900/50 px-6 py-3 border-t border-slate-800/50 flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <span class="flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            <span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest" th:text="${'Response from: ' + module.dataHandler}">Response from:</span>
+                        </div>
+                        <div data-role="stats" class="text-[9px] font-bold text-slate-600 uppercase tracking-widest"></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.1); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(51, 65, 85, 0.5); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(51, 65, 85, 0.8); }
+    </style>
+
+    <script th:inline="javascript">
+    (function () {
+        const id = /*[[${module.id}]]*/ 0;
+        const t = {
+            wait: /*[[${h.trans('hashtagcms::messages.please_wait')}]]*/ 'Please wait',
+            done: /*[[${h.trans('hashtagcms::messages.loaded_successfully')}]]*/ 'Loaded',
+            again: /*[[${h.trans('hashtagcms::messages.click_to_load_again')}]]*/ 'Click to load again',
+            failed: /*[[${h.trans('hashtagcms::messages.service_error')}]]*/ 'The service did not answer.'
+        };
+        const btn = document.getElementById('serviceLater_' + id);
+        const wrapper = document.getElementById('serviceLaterWrapper_' + id);
+        if (!btn || !wrapper) return;
+        const content = wrapper.querySelector('[data-role="content"]');
+        const stats = wrapper.querySelector('[data-role="stats"]');
+
+        function setLabel(icon, text) {
+            btn.innerHTML = '';
+            const i = document.createElement('i');
+            i.className = 'fa ' + icon;
+            const s = document.createElement('span');
+            s.textContent = text;
+            btn.append(i, s);
+        }
+
+        btn.addEventListener('click', function () {
+            const url = btn.getAttribute('data-url') || '';
+            setLabel('fa-spinner fa-spin', t.wait);
+            btn.classList.add('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+            content.textContent = '';
+
+            fetch(url).then(function (r) { return r.text(); }).then(function (response) {
+                try { response = JSON.stringify(JSON.parse(response), null, 4); } catch (e) { /* not JSON */ }
+                content.textContent = response;
+                wrapper.classList.remove('hidden', 'translate-y-4', 'opacity-0');
+                wrapper.classList.add('translate-y-0', 'opacity-100');
+                stats.textContent = 'Size: ' + (new Blob([response]).size / 1024).toFixed(2) + ' KB | Length: ' + response.length;
+                setLabel('fa-check', t.done);
+                btn.classList.add('bg-emerald-500', 'hover:bg-emerald-600');
+            }).catch(function () {
+                content.textContent = t.failed;
+                wrapper.classList.remove('hidden', 'translate-y-4', 'opacity-0');
+                wrapper.classList.add('translate-y-0', 'opacity-100');
+                setLabel('fa-exclamation-triangle', t.failed);
+            }).finally(function () {
+                btn.classList.remove('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+                setTimeout(function () {
+                    btn.classList.remove('bg-emerald-500', 'hover:bg-emerald-600');
+                    setLabel('fa-cloud-download', t.again);
+                }, 3000);
+            });
+        });
+    })();
+    </script>
 </section>

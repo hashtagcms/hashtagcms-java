@@ -48,6 +48,22 @@ public class FrontendHelper {
         this.mediaPath = mediaPath == null || mediaPath.isBlank() ? "/storage/media" : mediaPath.trim();
     }
 
+    /** Where uploads are stored on disk (PHP {@code hashtagcms.media.upload_path}), for page scripts. */
+    private String uploadDir = "uploads";
+
+    @Value("${htcms.storage.local.upload-dir:uploads}")
+    void setUploadDir(String uploadDir) {
+        this.uploadDir = uploadDir == null || uploadDir.isBlank() ? "uploads" : uploadDir.trim();
+    }
+
+    /** Google Tag Manager / gtag id (PHP env {@code GOOGLE_TAG_MANAGER_KEY}); blank adds no tag. */
+    private String googleTagManagerKey = "";
+
+    @Value("${htcms.frontend.google-tag-manager-key:${GOOGLE_TAG_MANAGER_KEY:}}")
+    void setGoogleTagManagerKey(String key) {
+        this.googleTagManagerKey = key == null ? "" : key.trim();
+    }
+
     /**
      * Where theme assets are served from (PHP {@code hashtagcms.info.assets_path.base_url}, env {@code ASSET_URL}):
      * blank serves them from this app; a URL such as {@code https://cdn.example.com} serves them from a CDN.
@@ -108,6 +124,13 @@ public class FrontendHelper {
      */
     private String urlPrefix;
 
+    /** The site's URL builder for this render, and the page's language and platform (null: links as before). */
+    private org.hashtagcms.support.web.CanonicalUrl canonical;
+    private String canonicalLang;
+    private String canonicalPlatform;
+    /** The page being viewed, without language and platform (blog/my-post), for the language switcher. */
+    private String canonicalPath;
+
     /** Default constructor for the Spring-managed bean ({@code @Value} field injection). */
     public FrontendHelper() {
     }
@@ -117,6 +140,8 @@ public class FrontendHelper {
         FrontendHelper c = new FrontendHelper();
         c.contextPath = contextPath;
         c.mediaPath = mediaPath;
+        c.uploadDir = uploadDir;
+        c.googleTagManagerKey = googleTagManagerKey;
         c.version = version;
         c.themeAssets = themeAssets;
         c.adminPrefix = adminPrefix;
@@ -128,6 +153,10 @@ public class FrontendHelper {
         c.assetsBaseUrlByDomain = assetsBaseUrlByDomain;
         c.host = host;
         c.page = page;
+        c.canonical = canonical;
+        c.canonicalLang = canonicalLang;
+        c.canonicalPlatform = canonicalPlatform;
+        c.canonicalPath = canonicalPath;
         return c;
     }
 
@@ -164,6 +193,24 @@ public class FrontendHelper {
         return c;
     }
 
+    /**
+     * Per-render copy that builds links at each page's canonical address (PHP {@code htcms_get_path}): no language
+     * or platform in the link when both are the site's defaults, both when either is not.
+     */
+    public FrontendHelper withCanonical(org.hashtagcms.support.web.CanonicalUrl builder, String lang, String platform) {
+        return withCanonical(builder, lang, platform, null);
+    }
+
+    /** As {@link #withCanonical(org.hashtagcms.support.web.CanonicalUrl, String, String)}, plus the page's own path. */
+    public FrontendHelper withCanonical(org.hashtagcms.support.web.CanonicalUrl builder, String lang, String platform, String pagePath) {
+        FrontendHelper c = copy();
+        c.canonicalPath = pagePath;
+        c.canonical = builder;
+        c.canonicalLang = lang;
+        c.canonicalPlatform = platform;
+        return c;
+    }
+
     /** Per-render copy for a request host, which picks the per-domain asset address ({@link #assetBase()}). */
     public FrontendHelper withHost(String requestHost) {
         FrontendHelper c = copy();
@@ -193,6 +240,14 @@ public class FrontendHelper {
         u = u.startsWith("/") ? u.substring(1) : u;   // strip a single leading slash
         if ("/".equals(url)) {
             u = "";                                    // home
+        }
+        if (canonical != null) {
+            String prefix = canonical.prefix(canonicalLang, canonicalPlatform, u.split("[?#]", 2)[0]);
+            String full = (prefix + "/" + u).replaceAll("/{2,}", "/");
+            if (full.length() > 1 && full.endsWith("/")) {
+                full = full.substring(0, full.length() - 1); // no trailing slash: it would be redirected
+            }
+            return contextPath + full;
         }
         if (urlPrefix != null && !urlPrefix.isBlank()) {
             String full = u.isEmpty() ? urlPrefix + "/" : urlPrefix + "/" + u;
@@ -325,6 +380,40 @@ public class FrontendHelper {
         return fallback != null ? fallback : key;
     }
 
+    /**
+     * Translation with {@code :name} placeholders (PHP {@code trans($key, $replace)}), for {@code th:utext}: the
+     * translated text is HTML-escaped, then each {@code :name} gets its value as given, so a value may carry markup
+     * such as {@code <code>data</code>}. Longer names are replaced first, so {@code :data} leaves {@code :dataKey} alone.
+     */
+    public String transHtml(String key, String fallback, Map<String, ?> replace) {
+        String text = org.springframework.web.util.HtmlUtils.htmlEscape(trans(key, fallback));
+        if (replace == null || replace.isEmpty()) {
+            return text;
+        }
+        List<String> names = new ArrayList<>(replace.keySet());
+        names.sort((a, b) -> b.length() - a.length());
+        for (String name : names) {
+            Object v = replace.get(name);
+            text = text.replace(":" + name, v == null ? "" : v.toString());
+        }
+        return text;
+    }
+
+    private static final tools.jackson.databind.ObjectMapper PRETTY_JSON = tools.jackson.databind.json.JsonMapper.builder()
+            .enable(tools.jackson.databind.SerializationFeature.INDENT_OUTPUT).build();
+
+    /** PHP {@code json_encode($value, JSON_PRETTY_PRINT)}: {@code null} prints as {@code []}, as PHP's empty array would. */
+    public String prettyJson(Object value) {
+        if (value == null) {
+            return "[]";
+        }
+        try {
+            return PRETTY_JSON.writeValueAsString(value);
+        } catch (Exception e) {
+            return String.valueOf(value);
+        }
+    }
+
     /** Single-arg translation (PHP {@code __('group.key')}); the key is its own fallback. */
     public String trans(String key) {
         return trans(key, null);
@@ -375,13 +464,70 @@ public class FrontendHelper {
     public String languageUrl(String isoCode, String path) {
         String platform = page != null && page.meta() != null && page.meta().getPlatform() != null
                 ? page.meta().getPlatform().getLinkRewrite() : null;
+        if (path == null && canonical != null && isoCode != null && platform != null
+                && canonicalPath != null && !canonicalPath.isBlank()) {
+            // The page being viewed (blog/my-post, not just blog), so the switcher keeps the visitor on it (PHP too).
+            return contextPath + canonical.path(isoCode, platform, canonicalPath);
+        }
         String p = path;
         if (p == null && page != null && page.meta() != null && page.meta().getCategory() != null) {
             p = page.meta().getCategory().getLinkRewrite();
         }
+        if (canonical != null && isoCode != null && platform != null) {
+            String rest = p == null || "/".equals(p) ? "" : p.replaceAll("^/+", "");
+            String full = (canonical.prefix(isoCode, platform, rest) + "/" + rest).replaceAll("/{2,}", "/");
+            if (full.length() > 1 && full.endsWith("/")) {
+                full = full.substring(0, full.length() - 1);
+            }
+            return contextPath + full;
+        }
         String full = (isoCode == null ? "" : isoCode) + "/" + (platform == null ? "" : platform) + "/" + (p == null || "/".equals(p) ? "" : p);
         full = trimSlashes(full.replaceAll("/{2,}", "/"));
         return contextPath + "/" + full;
+    }
+
+    /**
+     * PHP {@code lottie.blade.php}: a {@code <dotlottie-player>} tag. In {@code attributes}, {@code true} is a bare
+     * attribute, {@code false} is left out, any other value is {@code key="value"}; {@code styles} become the style
+     * attribute (camelCase keys as CSS names, so zIndex is z-index), skipping empty values.
+     */
+    public String lottiePlayer(String id, String src, Map<?, ?> attributes, Map<?, ?> styles) {
+        StringBuilder b = new StringBuilder("<dotlottie-player id=\"").append(attr(id)).append("\" src=\"").append(attr(src)).append('"');
+        if (attributes != null) {
+            attributes.forEach((k, v) -> {
+                String key = String.valueOf(k);
+                if (!key.matches("[A-Za-z_:][-A-Za-z0-9_:.]*")) return;
+                if (v instanceof Boolean flag) {
+                    if (flag) b.append(' ').append(key);
+                } else if (v != null && !String.valueOf(v).isEmpty()) {
+                    b.append(' ').append(key).append("=\"").append(attr(String.valueOf(v))).append('"');
+                }
+            });
+        }
+        StringBuilder css = new StringBuilder();
+        if (styles != null) {
+            styles.forEach((k, v) -> {
+                if (v == null || String.valueOf(v).isEmpty()) return;
+                css.append(String.valueOf(k).replaceAll("([a-z])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT))
+                        .append(':').append(v).append(';');
+            });
+        }
+        return b.append(" style=\"").append(attr(css.toString())).append("\"></dotlottie-player>").toString();
+    }
+
+
+    /** PHP {@code config('hashtagcms.media')} for page scripts ({@code window.HashtagCms.configData.media}). */
+    public Map<String, Object> mediaConfig() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("upload_path", uploadDir);
+        m.put("http_path", mediaPath.matches("(?i)^[a-z][a-z0-9+.-]*://.*") ? mediaPath
+                : (contextPath + "/" + mediaPath.replaceAll("^/+", "")).replaceAll("/{2,}", "/"));
+        return m;
+    }
+
+    /** The Google Tag Manager / gtag id, or blank (PHP env {@code GOOGLE_TAG_MANAGER_KEY}). */
+    public String googleTagManagerKey() {
+        return googleTagManagerKey;
     }
 
     /**

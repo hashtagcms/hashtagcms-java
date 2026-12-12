@@ -16,7 +16,7 @@ public interface LangRepository extends JpaRepository<Lang, Long> {
 
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
-    @Query(value = "select * from langs where langs.iso_code = :isoCode", nativeQuery = true)
+    @Query(value = "select * from langs where langs.iso_code = :isoCode and langs.deleted_at is null", nativeQuery = true)
     Lang findByIsoCodeCached(String isoCode);
 
     List<Lang> findAll();

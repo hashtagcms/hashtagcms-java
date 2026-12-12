@@ -871,6 +871,8 @@ CREATE INDEX "permission_role_role_id_foreign" ON "permission_role" ("role_id");
 CREATE UNIQUE INDEX "personal_access_tokens_token_unique" ON "personal_access_tokens" ("token");
 CREATE INDEX "personal_access_tokens_tokenable_type_tokenable_id_index" ON "personal_access_tokens" ("tokenable_type", "tokenable_id");
 CREATE INDEX "platform_site_site_id_foreign" ON "platform_site" ("site_id");
+CREATE INDEX "site_user_site_id_foreign" ON "site_user" ("site_id");
+CREATE INDEX "galleries_site_id_foreign" ON "galleries" ("site_id");
 CREATE INDEX "role_user_user_id_foreign" ON "role_user" ("user_id");
 CREATE INDEX "sessions_user_id_index" ON "sessions" ("user_id");
 CREATE INDEX "sessions_last_activity_index" ON "sessions" ("last_activity");
@@ -948,6 +950,8 @@ ALTER TABLE "role_user" ADD CONSTRAINT "role_user_user_id_foreign" FOREIGN KEY (
 ALTER TABLE "site_langs" ADD CONSTRAINT "site_langs_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "site_props" ADD CONSTRAINT "site_props_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "site_zone" ADD CONSTRAINT "site_zone_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "site_user" ADD CONSTRAINT "site_user_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "galleries" ADD CONSTRAINT "galleries_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "site_zone" ADD CONSTRAINT "site_zone_zone_id_foreign" FOREIGN KEY ("zone_id") REFERENCES "zones" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "static_module_content_langs" ADD CONSTRAINT "static_module_content_langs_static_module_content_id_foreign" FOREIGN KEY ("static_module_content_id") REFERENCES "static_module_contents" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;
 ALTER TABLE "static_module_contents" ADD CONSTRAINT "static_module_contents_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY IMMEDIATE;

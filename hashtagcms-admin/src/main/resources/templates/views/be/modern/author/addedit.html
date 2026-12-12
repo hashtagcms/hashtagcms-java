@@ -20,7 +20,7 @@
             <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Author Authentication &amp; Roles</h3>
         </div>
 
-        <form th:action="@{/admin/author/save}" method="post" id="addEditForm">
+        <form th:action="@{${adminPrefix} + '/author/save'}" method="post" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-6">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
                 <input type="hidden" name="backURL" th:value="${backURL}" />

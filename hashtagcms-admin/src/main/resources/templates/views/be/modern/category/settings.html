@@ -10,7 +10,7 @@
 <body>
 <div layout:fragment="content">
     <title-bar th:attr="data-title=(${moduleInfo != null ? moduleInfo.name : 'Category'} + ' - Settings'),
-                       data-back-url=@{/admin/category}"
+                       data-back-url=@{${adminPrefix} + '/category'}"
                data-show-copy="false" data-show-paste="false"></title-bar>
 
     <category-settings

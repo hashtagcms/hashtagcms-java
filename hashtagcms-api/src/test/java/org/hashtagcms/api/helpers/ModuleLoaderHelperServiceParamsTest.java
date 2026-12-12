@@ -53,21 +53,23 @@ class ModuleLoaderHelperServiceParamsTest {
     @Test
     void getSendsServiceParamsInTheQueryString() throws Exception {
         call("GET", "limit=5&tag=top%20stories");
-        verify(executor).execute(anyString(), eq(HttpMethod.GET), eq("https://svc.test/news?lang=en"), isNull(),
-                eq(Map.of("limit", "5", "tag", "top stories")), isNull(), any());
+        verify(executor).execute(anyString(), eq(HttpMethod.GET), eq("https://svc.test/news"), isNull(),
+                eq(Map.of("lang", "en", "limit", "5", "tag", "top stories")), isNull(), any());
     }
 
     @Test
     void postSendsServiceParamsAsTheBody() throws Exception {
         call("POST", "limit=5");
-        verify(executor).execute(anyString(), eq(HttpMethod.POST), anyString(), isNull(), isNull(),
-                eq(Map.of("limit", "5")), any());
+        // PHP Http::post($url, $args): the URL's own query goes into the body too.
+        verify(executor).execute(anyString(), eq(HttpMethod.POST), eq("https://svc.test/news"), isNull(), isNull(),
+                eq(Map.of("lang", "en", "limit", "5")), any());
     }
 
     @Test
-    void noServiceParamsSendsNothingExtra() throws Exception {
+    void noServiceParamsSendsOnlyTheUrlsQuery() throws Exception {
         call("GET", "  ");
-        verify(executor).execute(anyString(), eq(HttpMethod.GET), anyString(), isNull(), isNull(), isNull(), any());
+        verify(executor).execute(anyString(), eq(HttpMethod.GET), eq("https://svc.test/news"), isNull(),
+                eq(Map.of("lang", "en")), isNull(), any());
     }
 
     @Test

@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 
@@ -26,14 +27,29 @@ public class AnalyticsController {
 
     @PostMapping({"/analytics/publish", "/kpi/publish"})
     @ResponseBody
-    public ResponseEntity<?> publish(@RequestParam(name = "categoryId", required = false) Long categoryId,
-                                     @RequestParam(name = "pageId", required = false) Long pageId) {
-        if (categoryId != null && categoryId > 0) {
-            interactionGateway.recordView("category", categoryId);
+    public ResponseEntity<?> publish(@RequestParam(name = "categoryId", required = false) String categoryId,
+                                     @RequestParam(name = "pageId", required = false) String pageId,
+                                     @RequestBody(required = false) Map<String, Object> body) {
+        // The SDK (HashtagCms.Analytics.trackCmsPage) posts JSON; a form post or query string works too.
+        Long cId = id(categoryId != null ? categoryId : body != null ? body.get("categoryId") : null);
+        Long pId = id(pageId != null ? pageId : body != null ? body.get("pageId") : null);
+        if (cId != null && cId > 0) {
+            interactionGateway.recordView("category", cId);
         }
-        if (pageId != null && pageId > 0) {
-            interactionGateway.recordView("page", pageId);
+        if (pId != null && pId > 0) {
+            interactionGateway.recordView("page", pId);
         }
         return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    private static Long id(Object value) {
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            return value == null || String.valueOf(value).isBlank() ? null : Long.valueOf(String.valueOf(value).trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

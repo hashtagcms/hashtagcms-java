@@ -94,24 +94,23 @@ public class CategoryController extends BaseController<Category, Long> {
                            @RequestParam(value = "platform_id", defaultValue = "1") Long platformId,
                            @RequestParam(value = "microsite_id", defaultValue = "0") Long micrositeId,
                            Model model) {
-        Long siteId = siteIdParam != null ? siteIdParam : 1L;
-        if (siteIdParam == null && siteRepository != null) {
-            var allSites = siteRepository.findAll();
-            if (!allSites.isEmpty()) {
-                siteId = allSites.get(0).getId();
-            }
-        }
+        // PHP: $request['site_id'] ?? htcms_get_siteId_for_admin(), the site picked in the admin.
+        Long siteId = siteIdParam != null ? siteIdParam
+                : (viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : 1L);
 
         Map<String, Object> viewData = new HashMap<>();
         viewData.put("currentUserSite", siteId);
         viewData.put("site_id", siteId);
         viewData.put("platform_id", platformId);
         viewData.put("microsite_id", micrositeId);
-
-        List<?> sitePlatforms = platformRepository != null ? platformRepository.findAll() : List.of();
+        //List<?> sitePlatforms = platformRepository != null ? platformRepository.findAll() : List.of();
+        List<?> sitePlatforms = jdbcTemplate.queryForList(
+                "SELECT p.id, p.name, p.link_rewrite FROM platforms p JOIN platform_site ps ON ps.platform_id = p.id "
+                        + "WHERE ps.site_id = ? AND p.deleted_at IS NULL ORDER BY p.id", siteId);
         viewData.put("sitePlatforms", sitePlatforms);
 
-        List<?> siteThemes = themeRepository != null ? themeRepository.findAll() : List.of();
+        List<?> siteThemes = jdbcTemplate.queryForList(
+                "SELECT id, site_id, name FROM themes WHERE site_id = ? AND deleted_at IS NULL ORDER BY id", siteId);
         viewData.put("siteThemes", siteThemes);
 
         List<Map<String, Object>> microsites = List.of();
@@ -145,13 +144,14 @@ public class CategoryController extends BaseController<Category, Long> {
                     "SELECT c.id as id, c.id as category_id, COALESCE(cl.name, c.link_rewrite) as name, COALESCE(cl.name, c.link_rewrite) as category_name " +
                     "FROM categories c " +
                     "LEFT JOIN category_langs cl ON c.id = cl.category_id AND cl.lang_id = ? " +
-                    "WHERE c.deleted_at IS NULL " +
+                    // PHP: the site's own categories only ($site->category).
+                    "WHERE c.site_id = ? AND c.deleted_at IS NULL " +
                     "ORDER BY c.id ASC",
-                    langId
+                    langId, siteId
             );
         } catch (Exception e) {
             try {
-                siteCategories = jdbcTemplate.queryForList("SELECT id, id as category_id, link_rewrite as name, link_rewrite as category_name FROM categories WHERE deleted_at IS NULL ORDER BY id ASC");
+                siteCategories = jdbcTemplate.queryForList("SELECT id, id as category_id, link_rewrite as name, link_rewrite as category_name FROM categories WHERE site_id = ? AND deleted_at IS NULL ORDER BY id ASC", siteId);
             } catch (Exception ignored) {}
         }
         viewData.put("siteCategories", siteCategories);

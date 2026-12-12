@@ -1,5 +1,6 @@
 package org.hashtagcms.core.model;
 
+import org.hibernate.annotations.SQLRestriction;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.*;
@@ -9,6 +10,7 @@ import java.util.List;
 
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SQLRestriction("deleted_at IS NULL") // soft-deleted rows are hidden everywhere, like PHP SoftDeletes
 @Table(name = "countries")
 @Builder
 @AllArgsConstructor
@@ -33,10 +35,12 @@ public class Country extends CrudTimeProp implements Serializable {
 
     @ManyToOne
     @JoinColumn(name = "zone_id", nullable = false)
+    @org.hibernate.annotations.NotFound(action = org.hibernate.annotations.NotFoundAction.IGNORE) // soft-deleted: null, not an error
     private Zone zone;
 
     @ManyToOne
     @JoinColumn(name = "currency_id")
+    @org.hibernate.annotations.NotFound(action = org.hibernate.annotations.NotFoundAction.IGNORE) // soft-deleted: null, not an error
     private Currency currency;
 
     @ManyToMany

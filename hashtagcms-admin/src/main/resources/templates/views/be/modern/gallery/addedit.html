@@ -20,7 +20,7 @@
             <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Media Asset Management</h3>
         </div>
 
-        <form th:action="@{/admin/gallery/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+        <form th:action="@{${adminPrefix} + '/gallery/save'}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-8">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
                 <input type="hidden" name="site_id" th:value="${data != null && data.siteId != null ? data.siteId : (currentUserSite != null ? currentUserSite : 1)}" />
@@ -36,7 +36,7 @@
                             <label for="media_type" th:class="${labelCls}">Media Type (Category)</label>
                             <hc-auto-suggest name="media_type" placeholder="e.g. image, video, document, audio"
                                              th:value="${data != null ? data.mediaType : 'image'}"
-                                             th:endpoint="@{/admin/gallery/getGalleryType}"
+                                             th:endpoint="@{${adminPrefix} + '/gallery/getGalleryType'}"
                                              display-field="media_type" min-chars="0"></hc-auto-suggest>
                         </div>
                     </div>
@@ -51,7 +51,7 @@
                             <label for="group_name" th:class="${labelCls}">Group Name</label>
                             <hc-auto-suggest name="group_name" placeholder="Enter Group Name (e.g. banners, icons, products)"
                                              th:value="${data != null ? data.groupName : ''}"
-                                             th:endpoint="@{/admin/gallery/getGalleryGroup}"
+                                             th:endpoint="@{${adminPrefix} + '/gallery/getGalleryGroup'}"
                                              display-field="group_name" min-chars="0"></hc-auto-suggest>
                         </div>
                     </div>

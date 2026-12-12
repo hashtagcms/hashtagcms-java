@@ -225,38 +225,38 @@ public class SiteController extends BaseController<Site, Long> {
                 allData.put("label", "Platforms");
                 allData.put("data", platformRepository.findAll());
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT p.id, p.name FROM platforms p JOIN platform_site ps ON p.id = ps.platform_id WHERE ps.site_id = ?", id);
+                        "SELECT p.id, p.name FROM platforms p JOIN platform_site ps ON p.id = ps.platform_id WHERE ps.site_id = ? AND p.deleted_at IS NULL", id);
             }
             case "hooks" -> {
                 allData.put("label", "Hooks");
                 allData.put("data", hookRepository.findAll());
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT h.id, h.name FROM hooks h JOIN hook_site hs ON h.id = hs.hook_id WHERE hs.site_id = ?", id);
+                        "SELECT h.id, h.name FROM hooks h JOIN hook_site hs ON h.id = hs.hook_id WHERE hs.site_id = ? AND h.deleted_at IS NULL", id);
             }
             case "languages" -> {
                 allData.put("label", "Languages");
                 allData.put("data", langRepository.findAll());
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT l.id, l.name FROM langs l JOIN lang_site ls ON l.id = ls.lang_id WHERE ls.site_id = ?", id);
+                        "SELECT l.id, l.name FROM langs l JOIN lang_site ls ON l.id = ls.lang_id WHERE ls.site_id = ? AND l.deleted_at IS NULL", id);
             }
             case "zones" -> {
                 allData.put("label", "Zones");
                 allData.put("data", zoneRepository.findAll());
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT z.id, z.name FROM zones z JOIN site_zone sz ON z.id = sz.zone_id WHERE sz.site_id = ?", id);
+                        "SELECT z.id, z.name FROM zones z JOIN site_zone sz ON z.id = sz.zone_id WHERE sz.site_id = ? AND z.deleted_at IS NULL", id);
             }
             case "countries" -> {
                 allData.put("label", "Countries");
                 allData.put("data", jdbcTemplate.queryForList(
                         "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC", defaultLangId));
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? ORDER BY name ASC", defaultLangId, id);
+                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? AND c.deleted_at IS NULL ORDER BY name ASC", defaultLangId, id);
             }
             case "currencies" -> {
                 allData.put("label", "Currency");
                 allData.put("data", currencyRepository.findAll());
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT c.id, c.name FROM currencies c JOIN currency_site cs ON c.id = cs.currency_id WHERE cs.site_id = ?", id);
+                        "SELECT c.id, c.name FROM currencies c JOIN currency_site cs ON c.id = cs.currency_id WHERE cs.site_id = ? AND c.deleted_at IS NULL", id);
             }
             case "modules" -> {
                 viewName = "copier";
@@ -291,7 +291,7 @@ public class SiteController extends BaseController<Site, Long> {
             case "moduleproperties" -> {
                 viewName = "copier";
                 List<Map<String, Object>> mp = jdbcTemplate.queryForList(
-                        "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? ORDER BY mp.module_id, mp.platform_id", id);
+                        "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? AND mp.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY mp.module_id, mp.platform_id", id);
                 selectedData = mp;
                 allData.put("label", "ModuleProperties");
                 allData.put("data", Map.of("allSites", siteRepository.findAll()));
@@ -533,6 +533,9 @@ public class SiteController extends BaseController<Site, Long> {
             } else if ("themes".equals(table) && id.equals(defaultTheme)) {
                 reason = "It is the site's default theme.";
             }
+            if (reason == null && requiredRecords != null) {
+                reason = requiredRecords.deleteDenied(table, id);
+            }
             if (reason != null) {
                 skipped.add(Map.of("id", id, "reason", reason));
                 continue;
@@ -670,7 +673,7 @@ public class SiteController extends BaseController<Site, Long> {
             case "themes" -> themeRepository.findThemeBySiteId(siteId);
             case "categories" -> categoriesWithLang(categoryRepository.findAllBySiteIdAndLangId(siteId, 1L), 1L);
             case "moduleproperties" -> jdbcTemplate.queryForList(
-                    "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? ORDER BY mp.module_id, mp.platform_id", siteId);
+                    "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? AND mp.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY mp.module_id, mp.platform_id", siteId);
             default -> List.of();
         };
     }
@@ -768,12 +771,14 @@ public class SiteController extends BaseController<Site, Long> {
             return ResponseEntity.internalServerError().body(Map.of("status", 500, "title", "Error",
                     "message", "Failed to clone site: " + status.getOrDefault("message", "unknown error")));
         }
+        // The screen follows the job at polling_url and shows one bar per step.
         Map<String, Object> row = new java.util.LinkedHashMap<>();
         row.put("success", true);
         row.put("component", "queue");
         row.put("job_id", jobId);
-        row.put("message", "Cloning has started in the background (job " + jobId + "). "
-                + "Check the target site's settings in a few minutes. Status: " + info.get("polling_url"));
+        row.put("polling_url", info.get("polling_url"));
+        row.put("stages", org.hashtagcms.admin.service.SiteClonerService.stages("queued", 0, null));
+        row.put("message", "Copying in the background (job " + jobId + "). You can leave this page; the copy goes on.");
         return ResponseEntity.ok(List.of(row));
     }
 
@@ -849,7 +854,34 @@ public class SiteController extends BaseController<Site, Long> {
     @GetMapping({"/getCloneStatus/{jobId}", "/clone/status/{jobId}"})
     public ResponseEntity<?> getCloneStatus(@PathVariable("jobId") String jobId) {
         return backgroundJobs.status(jobId, org.hashtagcms.admin.jobs.SiteCloneJobHandler.TYPE)
-                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .<ResponseEntity<?>>map(status -> ResponseEntity.ok(withStages(status)))
                 .orElseGet(() -> ResponseEntity.status(404).body(Map.of("status", 404, "message", "Job not found or expired")));
+    }
+
+    /**
+     * Adds what the Site Cloner screen draws (same keys as PHP): {@code state} (queued, running, completed or
+     * failed), {@code done_steps}, {@code total_steps} and {@code stages}, one row per step.
+     */
+    static Map<String, Object> withStages(Map<String, Object> status) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>(status);
+        String raw = String.valueOf(status.get("status"));
+        String state = switch (raw) {
+            case "completed" -> "completed";
+            case "failed" -> "failed";
+            case "queued" -> "queued";
+            default -> "running";
+        };
+        int done = 0;
+        if (status.get("progress") instanceof Map<?, ?> progress && progress.get("step_index") instanceof Number n) {
+            done = n.intValue();
+        }
+        if ("queued".equals(state) && done > 0) state = "running";
+        out.put("state", state);
+        out.put("done_steps", "completed".equals(state) ? org.hashtagcms.admin.service.SiteClonerService.STAGES.size() : done);
+        out.put("total_steps", org.hashtagcms.admin.service.SiteClonerService.STAGES.size());
+        out.put("stages", org.hashtagcms.admin.service.SiteClonerService.stages(state, done,
+                status.get("message") != null ? String.valueOf(status.get("message")) : null,
+                status.get("results") instanceof List<?> rows ? rows : List.of()));
+        return out;
     }
 }

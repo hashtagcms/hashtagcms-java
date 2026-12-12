@@ -25,6 +25,12 @@ public class LocalLoadDataProvider implements LoadDataProvider {
     @Value("${htcms.cache.enabled:true}")
     private boolean cacheEnabled;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.hashtagcms.api.service.SitemapService sitemapService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.SiteRepository siteRepository;
+
     public LocalLoadDataProvider(LoadDataService loadDataService, SiteConfigService siteConfigService) {
         this.loadDataService = loadDataService;
         this.siteConfigService = siteConfigService;
@@ -49,5 +55,14 @@ public class LocalLoadDataProvider implements LoadDataProvider {
     public List<org.hashtagcms.api.dto.ModuleData> loadModules(LoadDataRequest request, List<Header> headerList,
                                                              Map<String, Object> queryParameters, List<String> aliases) throws Exception {
         return loadDataService.loadModules(request, headerList, queryParameters, aliases, !cacheEnabled);
+    }
+
+    @Override
+    public org.hashtagcms.api.dto.SitemapData sitemap(String site, boolean isCacheDown) {
+        if (sitemapService == null || siteRepository == null || site == null || site.isBlank()) {
+            return null;
+        }
+        org.hashtagcms.core.model.Site found = siteRepository.findByContext(site);
+        return found == null ? null : sitemapService.load(found, isCacheDown || !cacheEnabled);
     }
 }

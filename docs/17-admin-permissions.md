@@ -156,3 +156,18 @@ class InvoicePolicy implements ModulePolicy {
 Download (the listing's CSV export) needs the `download` permission; it used to need `read`. The seed gives
 `download` to every role that has `read`, and the Flyway migration `V3__download_permission` does the same on an
 installed site, so nobody loses it. To stop a role from downloading, untick `download` for it in Roles rights.
+
+## Records that can't be deleted
+
+Some records hold HashtagCMS together, so the admin refuses to delete them and says why (same rules in the PHP and Java editions). This applies to the module's delete button and to Site Settings' "Remove selected".
+
+| What | Why |
+|------|-----|
+| Site 1, user 1, language 1, platform 1 | The installer, the `cms` commands and the fallbacks use them. |
+| A site's default language, platform, theme and category | The site can't render without them. Choose another default for the site first. |
+| A theme that a category still uses | Give those categories another theme first. |
+| A hook that a module placement or a theme's skeleton still uses | Remove it from those first. |
+| The core admin modules (Dashboard, Sites, CMS Modules, Authors, Roles, Roles Rights) and the menus that hold them | Without them you could lock yourself out of the admin. |
+| The site property `site_installed` | It keeps the installer closed. |
+
+The "keep at least N records" rule (`minResults(n)`) still applies on top of this. Editing these records is not affected.

@@ -46,7 +46,7 @@ cd hashtagcms-java
 mvn -DskipTests -pl hashtagcms-app -am package
 echo 'spring.datasource.url=jdbc:sqlite:./hashtagcms.db' > config/application.properties   # your settings file
 ./htcms cms:install --admin-email you@example.com --admin-password 'Choose-a-strong-one1!'
-./cms run
+./htcms serve
 ```
 
 Then open the website at `http://localhost:8082/hashtag-cms/` and the admin at `http://localhost:8082/hashtag-cms/admin`.
@@ -108,7 +108,7 @@ The artifacts go to Maven Central under `org.hashtagcms` with the 1.0.0 release.
 All pages are listed in [docs/00-index.md](docs/00-index.md). The ones most people need:
 
 - [Installation](docs/01-installation.md): every way to install and run it
-- [RUNNING.md](RUNNING.md): day-to-day use of `./cms` (the server) and `./htcms` (the CMS commands)
+- [RUNNING.md](RUNNING.md): day-to-day use of `./htcms` (the server and the CMS commands)
 - [Console Commands](docs/02-console-commands.md): `cms:install`, the generators and the other `cms:*` commands
 - [Configuration](docs/03-configuration.md) and the [Configuration Reference](docs/04-config-reference.md)
 - [Creating Admin Modules](docs/06-creating-admin-modules.md), [Extending HashtagCMS](docs/07-extending-hashtagcms.md)

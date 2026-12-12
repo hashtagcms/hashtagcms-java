@@ -20,7 +20,7 @@
             <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Access Control</span>
         </div>
 
-        <form th:action="@{/admin/rolesright/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+        <form th:action="@{${adminPrefix} + '/rolesright/save'}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-6">
                 <input type="hidden" name="id" th:value="${data != null ? data['id'] : 0}"/>
                 <input type="hidden" name="backURL" th:value="${backURL}"/>

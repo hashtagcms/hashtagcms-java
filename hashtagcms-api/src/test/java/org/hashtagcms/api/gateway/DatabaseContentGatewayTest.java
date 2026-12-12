@@ -64,6 +64,25 @@ class DatabaseContentGatewayTest {
     }
 
     @Test
+    void onlyTheSitesOwnLanguagesAreLanguageSegments() {
+        Lang en = new Lang();
+        en.setId(1L);
+        Lang fr = new Lang();
+        fr.setId(3L);
+        when(langs.findByIsoCodeCached("en")).thenReturn(en);
+        when(langs.findByIsoCodeCached("fr")).thenReturn(fr);
+        Site acme = sites.findByContext("acme");
+        when(sites.findByContextCached("acme")).thenReturn(acme);
+        org.hashtagcms.core.repo.jparepos.LangSiteRepository links = mock(org.hashtagcms.core.repo.jparepos.LangSiteRepository.class);
+        org.hashtagcms.core.model.LangSite link = new org.hashtagcms.core.model.LangSite();
+        link.setPk(new org.hashtagcms.core.model.LangSite.LangSitePk(1L, 4L));
+        when(links.findByPkSiteIdAndDeletedAtIsNull(4L)).thenReturn(List.of(link));
+        gateway.setLangSiteRepository(links);
+        assertThat(gateway.isLanguage("acme", "en")).isTrue();
+        assertThat(gateway.isLanguage("acme", "fr")).isFalse();   // a language of the CMS, not of this site
+    }
+
+    @Test
     void blogsComeFromTheApiServiceAndABlankSiteIsSiteOne() {
         when(blogs.latest("default-ctx", "en", "web", null, 10, 1)).thenReturn(List.of());
         gateway.latestBlogs("", "en", "web", null, 10, 1);

@@ -48,4 +48,13 @@ public class MetaData implements Serializable {
     /** Site properties for the requested platform as key/value pairs. */
     private List<KeyValuePair> props;
 
+    /**
+     * The page's canonical URL (PHP {@code meta.canonicalUrl}): the default language and platform left out, any other
+     * keeping both; a canonical URL set on the category or page in the admin wins.
+     */
+    private String canonicalUrl;
+
+    /** hreflang links: one per language of the site plus {@code x-default}; empty for a one-language site. */
+    private List<AlternateLink> alternates;
+
 }

@@ -59,7 +59,7 @@ public class CmsInfoCommands {
                 1. Configure the database in application.properties (and the
                    config/hashtagcms*.properties files). Redis is optional: REDIS_ENABLED=true.
                 2. Ensure the schema/seed data is present (Flyway or an imported dump).
-                3. Start the web app:      ./cms run   (or java -jar hashtagcms-app-<version>.jar)
+                3. Start the web app:      ./htcms serve   (or java -jar hashtagcms-app-<version>.jar)
                 4. Admin panel:            <context-path><admin-prefix>, default /hashtag-cms/admin
                 5. CLI (this tool):        ./htcms cms:help   (lists all cms:* commands)
 

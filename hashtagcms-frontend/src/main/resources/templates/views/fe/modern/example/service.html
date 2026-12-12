@@ -1,10 +1,27 @@
-<section xmlns:th="http://www.thymeleaf.org" class="py-16 bg-white border-t border-slate-100">
+<section xmlns:th="http://www.thymeleaf.org" class="mt-10 mb-10 p-10 bg-modern-bg">
     <div class="container mx-auto px-4 lg:px-12">
-        <div class="modern-card bg-white border-slate-100 shadow-sm p-10">
-            <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-3">Example</p>
-            <h2 class="text-2xl font-bold text-slate-900 mb-2 tracking-tight">Service Module</h2>
-            <p class="text-slate-500 text-sm mb-6" th:text="${h.trans('hashtagcms::messages.service_module_desc','Data fetched from an internal service.')}">Data fetched from an internal service.</p>
-            <pre class="bg-slate-50 border border-slate-100 rounded-lg p-4 text-xs text-slate-600 overflow-x-auto" th:text="${data != null ? data : (serviceData != null ? serviceData : h.trans('hashtagcms::messages.no_data','No data'))}">data</pre>
+        <div class="modern-card p-10">
+            <h2 class="text-xl font-bold text-modern-blue bg-blue-50/50 px-5 py-2.5 rounded-xl mb-6 inline-block tracking-tight" th:text="${module.dataType + ' ' + h.trans('hashtagcms::messages.module', 'Module')}">Custom Module</h2>
+            <p class="text-lg text-slate-600 mb-6 font-medium leading-relaxed" th:text="${h.trans('hashtagcms::messages.service_module_desc')}">Data from a service.</p>
+            <div class="bg-modern-navy text-blue-400 font-mono p-5 rounded-2xl mb-12 overflow-x-auto text-sm border border-white/5 shadow-inner">
+                <strong class="text-slate-400" th:text="${h.trans('hashtagcms::messages.service_url')}">Service URL:</strong> <span class="ml-2">https://picsum.photos/v2/list?limit=4</span>
+            </div>
+
+            <div th:if="${data == null or #lists.isEmpty(data)}" class="bg-red-50 text-red-600 p-6 rounded-2xl border border-red-100 flex items-center gap-3">
+                <i class="fa fa-exclamation-triangle"></i>
+                <span th:text="${h.trans('hashtagcms::messages.service_error')}">The service did not answer.</span>
+            </div>
+            <div th:unless="${data == null or #lists.isEmpty(data)}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                <div th:each="pic : ${data}" class="group bg-white rounded-3xl shadow-sm hover:shadow-xl transition-all duration-500 overflow-hidden border border-slate-100">
+                    <div class="aspect-square overflow-hidden bg-slate-50">
+                        <img class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" loading="lazy"
+                             th:src="${pic['download_url']}" th:alt="${h.trans('hashtagcms::messages.photo_by') + ' ' + pic['author']}" src="" alt="">
+                    </div>
+                    <div class="p-6 text-center">
+                        <p class="text-sm font-bold text-modern-navy truncate tracking-tight group-hover:text-modern-blue transition-colors" th:text="${pic['author']}">Author</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>

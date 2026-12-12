@@ -48,7 +48,8 @@
 </div>
 
 <th:block layout:fragment="scripts">
-    <script>
+    <script th:inline="javascript">
+        const AdminConfig_base = /*[[@{${adminPrefix}}]]*/ '/admin';
         function navigateToSort() {
             let typeGroups = document.getElementById('typeGroups').value;
             let groups = document.getElementById('groups').value;
@@ -58,7 +59,7 @@
             }
             window.location.href = (typeof AdminConfig !== 'undefined' && AdminConfig.admin_path)
                 ? AdminConfig.admin_path(`gallery/sort/${typeGroups}/${groups}`)
-                : `/hashtag-cms/admin/gallery/sort/${typeGroups}/${groups}`;
+                : `${AdminConfig_base}/gallery/sort/${typeGroups}/${groups}`;
         }
     </script>
 </th:block>

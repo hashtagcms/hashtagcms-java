@@ -43,7 +43,11 @@ public class LoginFailureHandler extends SimpleUrlAuthenticationFailureHandler {
             return;
         }
         String localizedLoginPath = org.hashtagcms.support.web.LangPlatformRedirects.apply(request, loginPath);
-        org.hashtagcms.support.web.AuthErrors.put(request, FAILED);
+        java.util.Map<String, String> old = new java.util.LinkedHashMap<>();
+        if (request.getParameter("email") != null) old.put("email", request.getParameter("email"));
+        if (request.getParameter("remember") != null) old.put("remember", "on");
+        // PHP shows it under the email field and keeps what was typed (old('email'), old('remember')).
+        org.hashtagcms.support.web.AuthErrors.put(request, FAILED, "email", old);
         StringBuilder url = new StringBuilder(localizedLoginPath).append("?error_code=1");
         String redirect = request.getParameter("redirect");
         if (redirect != null && !redirect.isBlank()) {

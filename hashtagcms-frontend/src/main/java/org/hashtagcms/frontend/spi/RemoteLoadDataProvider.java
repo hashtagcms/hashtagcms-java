@@ -93,6 +93,24 @@ public class RemoteLoadDataProvider implements LoadDataProvider {
         return config;
     }
 
+    @Override
+    public org.hashtagcms.api.dto.SitemapData sitemap(String site, boolean isCacheDown) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("site", site);
+        String key = "sitemap|" + cacheKey(params);
+        if (!isCacheDown) {
+            String cached = cache.get(FrontendCache.CONFIG, key);
+            if (cached != null) {
+                return api.read(new ApiClient.Response(200, cached), org.hashtagcms.api.dto.SitemapData.class);
+            }
+        }
+        ApiClient.Response response = api.get(ApiClient.SITEMAP, params, null);
+        org.hashtagcms.api.dto.SitemapData data = readOrThrow(response, org.hashtagcms.api.dto.SitemapData.class,
+                "the sitemap of '" + site + "'");
+        cache.put(FrontendCache.CONFIG, key, response.body(), props.getConfigCacheTtl());
+        return data;
+    }
+
     private <T> T readOrThrow(ApiClient.Response response, Class<T> type, String what) {
         if (response.status() == 404) {
             throw new ResourceNotFoundException("The API has no " + what + ": " + response.body());

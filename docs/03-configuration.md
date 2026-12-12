@@ -110,12 +110,15 @@ spring.datasource.password=secret
 server.port=8080
 ```
 
-Spring Boot reads `config/application.properties` from the folder the app starts in; `./cms` and `./htcms`
-point Java at the project's `config/` folder, so they read it from any folder. A file elsewhere works with
+Spring Boot reads `config/application.properties` from the folder the app starts in; `./htcms`
+points Java at the project's `config/` folder, so they read it from any folder. A file elsewhere works with
 `--spring.config.additional-location=/etc/hashtagcms/`. HashtagCMS does not read a `.env` file.
 
-Redis is optional and off by default (`REDIS_ENABLED=false`): the cache is then in memory and nothing connects to
-Redis. With `REDIS_ENABLED=true`, a Redis that is down or unreachable does not take the site down: startup logs an
+Redis is optional and off by default (`REDIS_ENABLED=false`): the cache is then in memory (Caffeine, at most
+`htcms.cache.max-entries` entries per cache, each expiring after its TTL) and nothing connects to Redis. Both
+memory and Redis use the same TTLs: `htcms.api.cache.load-data-ttl` for page and module data,
+`htcms.api.cache.load-config-ttl` for site configs, `htcms.cache.ttl` for the rest. Only the request parameters a
+UrlService module reads (its data_key_map keys) make a separate page entry; `?utm=...` and other parameters share it. With `REDIS_ENABLED=true`, a Redis that is down or unreachable does not take the site down: startup logs an
 error naming the host and port, pages are served without the cache (a warning at most once a minute), and Redis
 calls give up after 2 seconds (`spring.data.redis.connect-timeout` / `spring.data.redis.timeout`). Jobs queued with
 `htcms.jobs.driver=redis` wait until Redis is back.

@@ -75,15 +75,18 @@ public class AuthController {
         if (error == null && userGateway.emailExists(email)) {
             error = "That email is already registered.";
         }
+        java.util.Map<String, String> old = new java.util.LinkedHashMap<>();
+        old.put("name", name);
+        old.put("email", email);
         if (error != null) {
-            org.hashtagcms.support.web.AuthErrors.put(request, error);
+            org.hashtagcms.support.web.AuthErrors.put(request, error, fieldOf(error), old);
             return "redirect:" + LangPlatformRedirects.apply(request, "/register?error_code=1");
         }
         try {
             userGateway.register(name, email, password);
         } catch (IllegalStateException | IllegalArgumentException e) {
             // In api mode the API checks the email (and its own rules) when registering.
-            org.hashtagcms.support.web.AuthErrors.put(request, e.getMessage());
+            org.hashtagcms.support.web.AuthErrors.put(request, e.getMessage(), "email", old);
             return "redirect:" + LangPlatformRedirects.apply(request, "/register?error_code=1");
         }
         try {
@@ -99,6 +102,14 @@ public class AuthController {
             return "redirect:" + LangPlatformRedirects.apply(request, "/login");
         }
         return "redirect:" + postAuthTarget(request, redirect);
+    }
+
+    /** The form field a {@link #validate} message is about (PHP shows it under that field). */
+    static String fieldOf(String error) {
+        String e = error == null ? "" : error.toLowerCase(java.util.Locale.ROOT);
+        if (e.contains("password")) return "password";
+        if (e.contains("name") && !e.contains("email")) return "name";
+        return "email";
     }
 
     /** Returns the first validation error, or null when the input is acceptable. */

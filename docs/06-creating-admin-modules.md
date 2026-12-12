@@ -45,7 +45,7 @@ Field types for `--fields`: `string`, `text`, `int`, `long`, `bool`, `decimal`, 
 (default `string`). Use `--dry-run` to preview the file plan, `--force` to overwrite,
 and `--skip-db-row` to generate files without touching the database.
 
-**Then**: rebuild (`./cms build`), apply the migration (enable Flyway or run
+**Then**: rebuild (`./htcms build`), apply the migration (enable Flyway or run
 `cms:install` on a fresh DB), and restart — the module appears in the left-nav. No
 `AdminAutoConfiguration` edit is required: the generated controller
 (`@HashtagAdminController`) and wrapper (`@EloquentModel`) are picked up by component

@@ -42,7 +42,7 @@ public class CityController extends BaseController<City, Long> {
         actionFields("edit", "delete");
 
         bindData("countries", () -> jdbcTemplate.queryForList(
-                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) ORDER BY name ASC"));
+                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC"));
     }
 
     @PostMapping("/save")

@@ -1,6 +1,6 @@
 <div xmlns:th="http://www.thymeleaf.org" class="py-24 bg-modern-bg min-h-[90vh] flex items-center">
     <div class="container mx-auto px-4 lg:px-8">
-        <div class="max-w-md mx-auto mb-6" th:if="${errorMessage != null}">
+        <div class="max-w-md mx-auto mb-6" th:if="${errorMessage != null and errors == null}">
             <div class="p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl flex items-center space-x-3">
                 <i class="fa fa-exclamation-circle text-xl"></i>
                 <span th:text="${errorMessage}">error</span>
@@ -19,14 +19,16 @@
                         <input type="hidden" name="redirect" th:if="${redirect != null}" th:value="${redirect}">
                         <div class="space-y-2">
                             <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Email Address','Email Id')}">Email Address</label>
-                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">
+                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com" th:classappend="${errors != null and errors['email'] != null} ? ' border-red-500' : ''" th:value="${old != null and old['email'] != null ? old['email'] : null}">
+                            <p class="text-red-600 text-sm mt-1 flex items-center space-x-1" th:if="${errors != null and errors['email'] != null}"><i class="fa fa-exclamation-circle"></i> <span th:text="${errors['email'] instanceof T(java.util.Collection) ? errors['email'][0] : errors['email']}">error</span></p>
                         </div>
                         <div class="space-y-2">
                             <label for="password" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Password','Password')}">Password</label>
-                            <input id="password" type="password" class="modern-input" name="password" required th:placeholder="${h.trans('hashtagcms::auth.enter_password','Enter your password')}" placeholder="Enter your password">
+                            <input id="password" type="password" class="modern-input" name="password" required th:placeholder="${h.trans('hashtagcms::auth.enter_password','Enter your password')}" placeholder="Enter your password" th:classappend="${errors != null and errors['password'] != null} ? ' border-red-500' : ''">
+                            <p class="text-red-600 text-sm mt-1 flex items-center space-x-1" th:if="${errors != null and errors['password'] != null}"><i class="fa fa-exclamation-circle"></i> <span th:text="${errors['password'] instanceof T(java.util.Collection) ? errors['password'][0] : errors['password']}">error</span></p>
                         </div>
                         <div class="flex items-center">
-                            <input type="checkbox" name="remember" id="remember" class="w-4 h-4 text-modern-blue rounded focus:ring-modern-blue/20">
+                            <input type="checkbox" name="remember" id="remember" class="w-4 h-4 text-modern-blue rounded focus:ring-modern-blue/20" th:checked="${old != null and old['remember'] != null}">
                             <label for="remember" class="ml-2 text-sm text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.Remember Me','Remember Me')}">Remember Me</label>
                         </div>
                         <div class="space-y-4 pt-2">

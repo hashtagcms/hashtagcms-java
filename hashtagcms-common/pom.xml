@@ -40,6 +40,14 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- Licence check for licensed add-ons. Optional: a normal install doesn't carry it;
+             a licensed add-on brings it, and only then LicenseAutoConfiguration switches on. -->
+        <dependency>
+            <groupId>org.hashtagcms</groupId>
+            <artifactId>license-client-jvm</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
@@ -65,6 +73,16 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -39,7 +39,7 @@ class LangPlatformRedirectsTest {
         MockHttpServletRequest req = withPrefix("hi", "web");
         assertThat(LangPlatformRedirects.prefix(req)).isEqualTo("hi/web");
         assertThat(LangPlatformRedirects.apply(req, "/login")).isEqualTo("/hi/web/login");
-        assertThat(LangPlatformRedirects.apply(req, "/")).isEqualTo("/hi/web/");
+        assertThat(LangPlatformRedirects.apply(req, "/")).isEqualTo("/hi/web");
         // query strings are preserved after the prefixed path
         assertThat(LangPlatformRedirects.apply(req, "/register?error_code=1"))
                 .isEqualTo("/hi/web/register?error_code=1");
@@ -56,7 +56,7 @@ class LangPlatformRedirectsTest {
     @Test
     void nullRequestAndBlankPathAreHandled() {
         assertThat(LangPlatformRedirects.prefix(null)).isEmpty();
-        assertThat(LangPlatformRedirects.apply(withPrefix("hi", "web"), "")).isEqualTo("/hi/web/");
-        assertThat(LangPlatformRedirects.apply(withPrefix("hi", "web"), null)).isEqualTo("/hi/web/");
+        assertThat(LangPlatformRedirects.apply(withPrefix("hi", "web"), "")).isEqualTo("/hi/web");
+        assertThat(LangPlatformRedirects.apply(withPrefix("hi", "web"), null)).isEqualTo("/hi/web");
     }
 }

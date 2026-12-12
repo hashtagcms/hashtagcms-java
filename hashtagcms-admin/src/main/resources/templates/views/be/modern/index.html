@@ -40,13 +40,6 @@
             window.APP_URL = window.hashtagcms.contextPath;
             window.ADMIN_URL = window.hashtagcms.contextPath + window.hashtagcms.adminPrefix;
             window.ASSETS_URL = /*[[${#adminAssets.assetBase}]]*/ '';
-            window.Laravel = Object.assign({}, window.Laravel, {
-                csrfToken: csrf,
-                adminConfig: htcmsAdminConfig,
-                htcmsAdminConfig: function (key) {
-                    return (window.Laravel.adminConfig && window.Laravel.adminConfig[key]) ? window.Laravel.adminConfig[key] : null;
-                }
-            });
         })();
     </script>
     <th:block layout:fragment="links"></th:block>

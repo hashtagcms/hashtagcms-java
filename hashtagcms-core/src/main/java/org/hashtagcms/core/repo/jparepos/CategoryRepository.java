@@ -26,7 +26,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping, "
             + "cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation, cs.position as position, c.update_by as updateBy "
             + "from categories c inner join category_langs cl on c.id=cl.category_id "
-            + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and "
+            + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and c.deleted_at is null and "
             + "cs.platform_id=:platformId", nativeQuery = true)
     Map<String, Object> findCategoryDataCached(@Param("siteId") Long siteId, @Param("langId") Long langId,
                                          @Param("linkRewrite") String linkRewrite,
@@ -44,7 +44,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + "cl.meta_title as metaTitle ,cl.third_party_mapping_key as thirdPartyMappingKey, cl.b2b_mapping as b2bMapping, "
             + "cl.active_key as activeKey, cl.is_external as isExternal, cl.link_relation as linkRelation, cs.position as position, c.update_by as updateBy "
             + "from categories c inner join category_langs cl on c.id=cl.category_id "
-            + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and "
+            + "inner join category_site cs on c.id=cs.category_id where cs.site_id=:siteId and cl.lang_id=:langId and c.link_rewrite=:linkRewrite and c.deleted_at is null and "
             + "cs.platform_id=:platformId", nativeQuery = true)
     Map<String, Object> findCategoryData(@Param("siteId") Long siteId, @Param("langId") Long langId,
                                          @Param("linkRewrite") String linkRewrite,

@@ -33,13 +33,13 @@ Set at minimum:
 - `spring.datasource.username=<user>`
 - `spring.datasource.password=<strong-password>`
 
-`./cms` and `./htcms` both use `config/application.properties`, so the server and the CLI use the same database.
+`./htcms` uses `config/application.properties` for both the server and the CLI, so they use the same database.
 With nothing set, the bundle uses `jdbc:mysql://localhost:3306/hashtagcms` as `root` with no password.
 Environment variables (`SPRING_DATASOURCE_URL` and so on) override the file.
 
 ### Step 3: Build
 ```bash
-mvn clean install        # or: ./cms build
+mvn clean install        # or: ./htcms build
 ```
 
 ### Step 4: Provision Schema & Seed Data (Flyway + Seeder)
@@ -53,7 +53,7 @@ use the web installer at `/install`.
 
 ### Step 5: Run
 ```bash
-./cms run
+./htcms serve
 # or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 ```
 - Frontend: `http://localhost:8082/hashtag-cms/`
@@ -76,16 +76,16 @@ A running JVM cannot load a newer jar's migrations, so an upgrade of a jar-based
 ./htcms cms:upgrade --dry-run          # show the target version and the pending Flyway migrations only
 ./htcms cms:upgrade                    # latest GitHub release (or --version v1.2.0)
 ./htcms cms:upgrade --migrate          # run again: the new jar applies its migrations and clears the caches
-./cms restart
+./htcms restart
 ```
 
 The first run checks the release on GitHub (`htcms.upgrade.repository`, default `hashtagcms/hashtagcms-java`), backs
 up the current jar and `config/` to `.backups/<timestamp>/`, downloads the release jar with its `.sha256` file,
-verifies the checksum and puts the jar next to the current one. `./htcms` and `./cms` always use the newest jar, so
+verifies the checksum and puts the jar next to the current one. `./htcms` always uses the newest jar, so
 the `--migrate` run already uses the new version. Your `config/application.properties` and `uploads/` are not touched.
 Take a database backup before upgrading.
 
-A git clone is upgraded with `git pull`, `./cms build`, then `./htcms cms:upgrade --migrate`.
+A git clone is upgraded with `git pull`, `./htcms build`, then `./htcms cms:upgrade --migrate`.
 
 Applications that embed the modules bump `hashtagcms.version` (or the BOM) in their `pom.xml` and apply the new CMS
 migrations on startup (`htcms.db.migrate=true`) or by running `java -jar my-app.jar cms:install` again in their

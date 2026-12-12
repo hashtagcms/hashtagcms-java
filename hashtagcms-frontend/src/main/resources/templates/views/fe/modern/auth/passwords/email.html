@@ -8,11 +8,16 @@
                     <p class="text-white/80 mt-2 font-medium" th:text="${h.trans('hashtagcms::auth.enter_email_reset','Enter your email to receive a reset link')}">We'll email you a reset link</p>
                 </div>
                 <div class="p-8 lg:p-10 bg-white">
+                    <div th:if="${status != null}" class="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl flex items-center space-x-2 animate-fade-in-up">
+                        <i class="fa fa-check-circle"></i>
+                        <span th:text="${status}">status</span>
+                    </div>
                     <form method="POST" th:action="${h.path('password/email')}" class="space-y-6">
                         <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
                         <div class="space-y-2">
                             <label for="email" class="block text-sm font-bold text-modern-navy/70" th:text="${h.trans('hashtagcms::auth.E-Mail Address','Email Address')}">Email Address</label>
-                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com">
+                            <input id="email" type="email" class="modern-input" name="email" required autofocus th:placeholder="${h.trans('hashtagcms::auth.your_email','your@email.com')}" placeholder="you@example.com" th:classappend="${errors != null and errors['email'] != null} ? ' border-red-500' : ''" th:value="${old != null ? old['email'] : null}">
+                            <p class="text-red-600 text-sm mt-1 flex items-center space-x-1" th:if="${errors != null and errors['email'] != null}"><i class="fa fa-exclamation-circle"></i> <span th:text="${errors['email'][0]}">error</span></p>
                         </div>
                         <div class="pt-2"><button type="submit" class="modern-button w-full" th:text="${h.trans('hashtagcms::auth.Send Password Reset Link','Send Password Reset Link')}">Send Reset Link</button></div>
                     </form>

@@ -199,7 +199,15 @@ class ModernViewsRenderTest {
         assertNotNull(out);
         assertTrue(out.contains("Page Title"));
         assertTrue(out.contains("<main>Hello World</main>"));
-        assertTrue(out.contains("HashtagCMS"));
+        assertTrue(out.contains("HashtagCMS"));        assertTrue(out.contains("dir=\"ltr\""));
+    }
+
+    @Test
+    void layoutIsRightToLeftForAnRtlLanguage() {
+        Context ctx = createContext(null);
+        ctx.setVariable("dir", "rtl");
+        ctx.setVariable("bodyContent", "<main>x</main>");
+        assertTrue(templateEngine.process("views/fe/modern/_layout_/index", ctx).contains("dir=\"rtl\""));
     }
 }
 

@@ -54,7 +54,12 @@ public class AuthorController extends BaseController<User, Long> {
         dataFields("id", "name", "user_type", "roles.name as role", "email", "updated_at");
         dataWith("roles", "sites");
         minResults(1);
-        actionFields("edit", "permission", "delete");
+        actionFields("edit", "delete");
+
+        moreActions(List.of(
+                Map.of("label", "Permission", "icon_css", "fa fa-lock",
+                        "action", "permission", "action_append_field", "id")
+        ));
 
         bindData("allRoles", () -> roleRepository.findAll());
         bindData("allSites", () -> siteRepository.findAll());
@@ -152,14 +157,15 @@ public class AuthorController extends BaseController<User, Long> {
         User user = userRepository.findById(userId.intValue()).orElse(null);
         List<Map<String, Object>> grants = new ArrayList<>();
         for (CMSPermission p : userRepository.getUserModules(userId)) {
-            grants.add(Map.of("id", p.getId().getModuleId(), "readonly", p.isReadonly() ? 1 : 0));
+            grants.add(Map.of("module_id", p.getId().getModuleId(), "readonly", p.isReadonly() ? 1 : 0));
         }
         boolean superAdmin = userRepository.findRoleIdsByUserId(userId).stream()
                 .anyMatch(r -> r == 1L || r == 2L);
 
         Map<String, Object> viewData = new HashMap<>();
         viewData.put("moduleName", "Author");
-        viewData.put("backURL", "/admin/author");
+        viewData.put("controllerName", "author");
+        viewData.put("backURL", basePath2);
         viewData.put("isSuperAdmin", superAdmin);
         viewData.put("userModules", Map.of(
                 "id", userId,

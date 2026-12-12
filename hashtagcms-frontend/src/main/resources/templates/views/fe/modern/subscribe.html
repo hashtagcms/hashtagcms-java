@@ -33,3 +33,14 @@
         </div>
     </div>
 </section>
+
+<!--/* PHP @push('scripts'): moved to the end of the page, after the theme's scripts (data-stack="scripts"). */-->
+<script data-stack="scripts">
+    // Initialize the standard Newsletter component from HashtagCms SDK
+    if (typeof HashtagCms !== 'undefined' && HashtagCms.Newsletter) {
+        const newsletter = new HashtagCms.Newsletter({
+            form: 'form[data-form="newsletter-form"]',
+            messageHolder: 'div[data-message-holder="newsletter-message-holder"]'
+        });
+    }
+</script>

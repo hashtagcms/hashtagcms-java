@@ -23,7 +23,7 @@ public final class PropertiesFile {
     private PropertiesFile() { }
 
     /**
-     * The file the CLI writes to: {@code htcms.config-file} when the {@code ./cms} / {@code ./htcms} scripts set it
+     * The file the CLI writes to: {@code htcms.config-file} when the {@code ./htcms} script sets it
      * (the project's {@code config/application.properties}), else {@code config/application.properties} in the current folder.
      */
     public static Path defaultFile() {

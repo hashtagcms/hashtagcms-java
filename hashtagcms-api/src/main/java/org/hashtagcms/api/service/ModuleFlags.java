@@ -122,7 +122,7 @@ public final class ModuleFlags {
     }
 
     /** PHP DataLoader's generator tag, which starts the page's head HTML. */
-    static final String GENERATOR = "<meta name=\"generator\" content=\"#CMS (https://www.hashtagcms.org/)\">";
+    static final String GENERATOR = "<meta name=\"generator\" content=\"HashtagCMS (https://www.hashtagcms.org/)\">";
 
     /**
      * The page's {@code html}, built as PHP's {@code DataLoader::getHtmlMetaData} builds it.

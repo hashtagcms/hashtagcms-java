@@ -1,5 +1,6 @@
 package org.hashtagcms.core.model;
 
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import com.fasterxml.jackson.annotation.JsonBackReference;
@@ -10,6 +11,7 @@ import java.io.Serializable;
 
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SQLRestriction("deleted_at IS NULL") // soft-deleted rows are hidden everywhere, like PHP SoftDeletes
 @Table(name = "themes")
 @Builder
 @AllArgsConstructor
@@ -52,6 +54,7 @@ public class Theme extends CrudTimeProp implements Serializable {
     @MapsId("siteId")
     @JoinColumn(name = "site_id")
     @JsonBackReference
+    @org.hibernate.annotations.NotFound(action = org.hibernate.annotations.NotFoundAction.IGNORE) // soft-deleted: null, not an error
     private Site site;
 
 

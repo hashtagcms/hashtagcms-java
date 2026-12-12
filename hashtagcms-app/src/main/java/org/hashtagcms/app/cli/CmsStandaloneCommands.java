@@ -67,7 +67,7 @@ public class CmsStandaloneCommands {
                 + "  htcms.frontend.data.mode=api\n"
                 + "  htcms.frontend.data.api-base-url=" + url + "\n"
                 + (values.containsKey("htcms.api.internal-key") ? "  htcms.api.internal-key=(set)\n" : "")
-                + "Restart with ./cms restart. Make sure the API has a site whose domain matches this frontend.";
+                + "Restart with ./htcms restart. Make sure the API has a site whose domain matches this frontend.";
     }
 
     /**

@@ -104,12 +104,13 @@ public class QueryServiceModuleLoader implements ModuleLoader {
     private void queryAsData(final LoadedModule loadedModule, final Module module, final ModuleLoaderContext context,
                              final String apiUrl, final String queryStatement) throws Exception {
         final Map<String, Object> args = moduleLoaderHelper.getArgsMap(module, context);
-        String modifiedApiUrl = replaceInputWithActualParams(apiUrl, module, context, args);
-        Object urlData = moduleLoaderHelper.callModuleService(loadedModule, module, context, modifiedApiUrl);
-        loadedModule.setData(urlData);
+        // As in PHP: the query runs first, so a failing service still leaves queryData for the view.
         Object queryData = genericQueryRepository.runQuery(queryStatement, resolveQueryParams(module, context, args),
                 QueryModuleLoader.connectionFor(namedDataSources, module));
         loadedModule.setQueryData(queryData);
+        String modifiedApiUrl = replaceInputWithActualParams(apiUrl, module, context, args);
+        Object urlData = moduleLoaderHelper.callModuleService(loadedModule, module, context, modifiedApiUrl);
+        loadedModule.setData(urlData);
     }
 
     /**
@@ -135,7 +136,9 @@ public class QueryServiceModuleLoader implements ModuleLoader {
             args.putAll(queryData.getFirst());
         }
         String modifiedUrl = replaceInputWithActualParams(apiUrl, module, context, args);
-        Object data = moduleLoaderHelper.callModuleService(loadedModule, module, context, modifiedUrl);
+        // PHP sends the first row's columns as the service's arguments (query string for GET, body for POST).
+        Object data = moduleLoaderHelper.callModuleService(loadedModule, module, context, modifiedUrl,
+                queryData == null || queryData.isEmpty() ? null : queryData.getFirst());
         loadedModule.setData(data);
     }
 
@@ -151,7 +154,12 @@ public class QueryServiceModuleLoader implements ModuleLoader {
      */
     private Map<String, Object> resolveQueryParams(final Module module, final ModuleLoaderContext context,
                                                     final Map<String, Object> args) {
+        // As PHP binds every :name the query names from the page's context values, all of them are offered
+        // (GenericQueryRepository keeps only the names the query uses).
         Map<String, Object> params = new java.util.LinkedHashMap<>();
+        if (context != null && context.getQueryParameters() != null) {
+            params.putAll(context.getQueryParameters());
+        }
         if (args != null) {
             params.putAll(args);
         }

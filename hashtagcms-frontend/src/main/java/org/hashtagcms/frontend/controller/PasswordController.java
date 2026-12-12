@@ -64,8 +64,9 @@ public class PasswordController {
         if (isAuthenticated()) return "redirect:" + LangPlatformRedirects.apply(request, "/");
         String backToRequest = "redirect:" + LangPlatformRedirects.apply(request, "/password/reset");
         if (email == null || email.isBlank() || !email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
-            ra.addFlashAttribute("error", "Please enter a valid e-mail address.");
-            ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE_ERROR, "Please enter a valid e-mail address.");
+            // PHP: back with the error under the email field and the typed value kept.
+            ra.addFlashAttribute("errors", java.util.Map.of("email", java.util.List.of("Please enter a valid e-mail address.")));
+            ra.addFlashAttribute("old", java.util.Map.of("email", email == null ? "" : email));
             return backToRequest;
         }
         // No token means no account uses the e-mail. The answer is the same either way, so the form does not tell a
@@ -74,8 +75,8 @@ public class PasswordController {
         if (token != null) {
             passwordResetService.sendResetLink(email, token, baseUrl(request));
         }
+        // PHP: back()->with('status', ...), shown in the form's card.
         ra.addFlashAttribute("status", RESET_LINK_MAYBE_SENT);
-        ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, RESET_LINK_MAYBE_SENT);
         return backToRequest;
     }
 

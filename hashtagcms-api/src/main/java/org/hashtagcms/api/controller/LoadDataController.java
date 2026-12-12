@@ -98,6 +98,30 @@ public class LoadDataController {
     }
 
     @Autowired
+    private org.hashtagcms.api.service.SitemapService sitemapService;
+
+    @Autowired
+    private org.hashtagcms.core.repo.jparepos.SiteRepository siteRepository;
+
+    /**
+     * PHP {@code ServiceController::sitemap}: what the site's /sitemap.xml lists, as data (see
+     * {@link org.hashtagcms.api.service.SitemapService}). A frontend in {@code api} mode builds its sitemap from it.
+     */
+    @GetMapping("/sitemap")
+    public ResponseEntity<?> sitemap(@RequestParam(value = "site", required = false) String site,
+                                     @RequestHeader(value = "x-site", required = false) String siteHeader) {
+        String context = firstNonBlank(site, siteHeader);
+        if (context == null || context.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Site context is missing.", "status", 400));
+        }
+        org.hashtagcms.core.model.Site found = siteRepository.findByContext(context.trim());
+        if (found == null) {
+            return ResponseEntity.status(404).body(Map.of("message", "Site not found.", "status", 404));
+        }
+        return ResponseEntity.ok(sitemapService.load(found, !cacheEnabled));
+    }
+
+    @Autowired
     private org.hashtagcms.api.service.BlogLatestService blogLatestService;
 
     /**

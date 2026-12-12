@@ -18,6 +18,7 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.frontend.lang` | string | `en` | Default language iso code. |
 | `htcms.frontend.store-id` | string | `1` | Default store id. |
 | `htcms.frontend.media-path` | string | `/storage/media` | Where uploaded files are served from (env `HTCMS_MEDIA_PATH`). With S3, MinIO or GCS: the bucket's public URL plus `/media`. |
+| `htcms.frontend.google-tag-manager-key` | string | *(blank)* | Google Tag Manager / gtag id (env `GOOGLE_TAG_MANAGER_KEY`, as in PHP). When set, the modern layout adds the gtag script and a pageView event. |
 | `htcms.frontend.records-per-page` | long | `20` | Frontend listing page size. |
 | `htcms.frontend.blog-per-page` | long | `10` | Blog listing page size. |
 | `htcms.frontend.domains` | string | *(blank)* | `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), PHP's `hashtagcms.domains`, e.g. `dev.example.com=htcms,shop.example.com=shop`. Port and a leading `www.` don't count. In `database` mode a site's own `domain` is tried first; in `api` mode every served host must be listed. How a request finds its site (as PHP): (1) the site whose `domain` is the request's address; (2) the site whose domain is the host when the scheme, port and a leading `www.` are ignored; (3) the host in `htcms.frontend.domains` (matched the same way); (4) `htcms.frontend.site`; (5) when the install has only one site, that site, with a warning in the log. Otherwise the website answers 404 "No site matches this domain (<host>)". |
@@ -43,6 +44,16 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.admin.pagination.prev-sign` / `htcms.admin.pagination.next-sign` | string | `<<` / `>>` | Paginator labels. |
 | `htcms.cache.enabled` | boolean | `true` | Master switch for internal caching (env `HTCMS_CACHE_ENABLED`). In `api` mode it also covers the frontend's own copies. |
 
+**SEO: one address per page, hreflang, sitemap.** See [SEO: Canonical URLs, hreflang and the Sitemap](20-seo-canonical-urls-and-sitemap.md).
+
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `htcms.seo.redirect-default-prefix` | boolean | `true` | 301 `/en/web/x`, `/web/x`, `/hi/x` and a trailing slash to the canonical address (GET and HEAD frontend requests only). PHP: `HASHTAGCMS_REDIRECT_DEFAULT_PREFIX`. |
+| `htcms.seo.hreflang` | boolean | `true` | hreflang + x-default links in the page head, load-data `meta.alternates` and the sitemap. PHP: `HASHTAGCMS_HREFLANG`. |
+| `htcms.seo.sitemap` | boolean | `true` | Serve `/sitemap.xml`. PHP: `HASHTAGCMS_SITEMAP`. |
+| `htcms.seo.sitemap-cache-ttl` | duration | `60m` | How long the API keeps a site's sitemap data (`0` = built on every request); any admin save clears it. In `api` mode the frontend keeps its copy for `htcms.frontend.data.config-cache-ttl`. |
+| *(site prop)* `canonical_base` | string | *(none)* | Fixed base of every canonical URL, e.g. `https://www.example.com`, for a frontend or CDN on another host than the site's Domain. |
+
 **Extra databases for Query modules** (`NamedDataSourceProperties`, prefix `htcms.datasources`). See [Query Modules on Another Database](18-multiple-databases.md).
 
 | Key | Type | Default | Description |
@@ -61,7 +72,7 @@ Bound to `AdminProperties` (prefix `htcms.admin`), mirroring PHP `hashtagcmsadmi
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.admin.prefix` | string | `/admin` | Admin path prefix (PHP `cmsInfo.base_path`). The admin's sign-in is `<prefix>/login`, with `<prefix>/password/forgot` and `<prefix>/logout`. |
+| `htcms.admin.prefix` | string | `/admin` | Admin path prefix (PHP `cmsInfo.base_path`, env `HASHTAGCMS_ADMIN_BASE_PATH`). The admin's sign-in is `<prefix>/login`, with `<prefix>/password/forgot` and `<prefix>/logout`. Every admin link and form follows it, e.g. `--htcms.admin.prefix=/cms-admin` or env `HTCMS_ADMIN_PREFIX=/cms-admin`; `/admin` then answers 404. |
 | `htcms.admin.default-page` | string | `dashboard` | Landing controller when none is given. |
 | `htcms.admin.site_label` | string | `HashtagCMS - Admin` | Admin panel title. |
 | `htcms.admin.url` | string | *(blank)* | The admin panel's address when it runs on another server (env `HTCMS_ADMIN_URL`), e.g. `https://admin.example.com/admin`. Staff who sign in on the website go there, and the website's admin links point there. Blank: this app's admin when it has the admin module, else staff go to the home page. |
@@ -106,9 +117,9 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.api.login-session` | string | `+ 1 year` | Login session lifetime. |
 | `htcms.api.login-session-expiry-format` | string | `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` | Expiry timestamp format. |
 | `htcms.api.cache.enabled` | boolean | `true` | API response caching master switch. |
-| `htcms.api.cache.load-data-ttl` | long | `14400` | load-data cache TTL (seconds). |
-| `htcms.api.cache.load-data-mobile-ttl` | long | `14400` | load-data (mobile) cache TTL (seconds). |
-| `htcms.api.cache.load-config-ttl` | long | `14400` | load-config cache TTL (seconds). |
+| `htcms.api.cache.load-data-ttl` | long | `14400` | How long a page's data (`LOAD_DATA`) and each module's data (`LOAD_DATA_MODULE_CACHE`) stay cached, in seconds, in memory or Redis; `0` = until an admin change or a cache clear. |
+| `htcms.api.cache.load-data-mobile-ttl` | long | `14400` | Kept for PHP's config surface. load-data-mobile shares load-data's cache entries (as in PHP), so `load-data-ttl` applies. |
+| `htcms.api.cache.load-config-ttl` | long | `14400` | How long a site config (`SITE_CONFIG_CACHE`) stays cached, in seconds; `0` = until an admin change or a cache clear. |
 | `htcms.api.etag.enabled` | boolean | `true` | GET/HEAD answers under the API prefix carry an `ETag`; a matching `If-None-Match` gets `304 Not Modified` with no body (env `HTCMS_API_ETAG`, PHP's `Etag` middleware). |
 | `htcms.api.client-version.android` / `.ios` | string | `1.0.0` | App versions the API reports to mobile clients. |
 | `htcms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`HTCMS_SECURITY_RATE_LIMIT_ENABLED`). |
@@ -135,7 +146,9 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `htcms.redis.enabled` | boolean | `false` | Cache in Redis (`spring.data.redis.*`) instead of memory (env `REDIS_ENABLED`). |
+| `htcms.redis.enabled` | boolean | `false` | Cache in Redis (`spring.data.redis.*`) instead of memory (env `REDIS_ENABLED`). Without Redis the cache is Caffeine (`spring.cache.type=caffeine`), in memory, with the TTLs and size limit below. |
+| `htcms.cache.ttl` | duration | `4h` | How long every other cache (`JPA_REPOSITORY`, an app's own `@Cacheable`) keeps an entry, in memory or Redis; `0` = no expiry. |
+| `htcms.cache.max-entries` | long | `10000` | In-memory cache only: the most entries each cache holds; the least used go first. |
 | `htcms.cache.key-env` | string | `local` (bundle), `dev` (modules) | Environment name inside cache keys, so environments sharing a Redis don't mix. |
 | `htcms.cache.disable-default-config` | boolean | `false` | `true` drops HashtagCMS's Redis cache configuration, to use your own. |
 | `htcms.jobs.*` | | | Background job queue, see [Configuration → Background jobs](03-configuration.md#background-jobs). |

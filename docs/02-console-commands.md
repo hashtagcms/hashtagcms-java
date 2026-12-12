@@ -4,9 +4,9 @@ HashtagCMS Java provides a console — **`./htcms`** — the equivalent of Larav
 `php artisan`. It exposes `cms:*` commands to install the CMS, scaffold code, and
 manage data, backed by the same Spring context the web app uses.
 
-> **`./htcms` vs `./cms`** — they are different tools. `./cms` is the dev-workflow
-> helper (build / run / status / assets); `./htcms` runs the application's `cms:*`
-> **commands**. This page documents `./htcms`.
+> **One command, `./htcms`.** It runs the server (`./htcms serve`, `dev`, `stop`,
+> `status`, `build`, `assets`, ...: see [RUNNING.md](../RUNNING.md)) and the application's
+> `cms:*` **commands**, documented on this page. (It replaces the old `./cms` script.)
 
 ## Running Commands
 
@@ -17,13 +17,13 @@ entrypoint), chosen from the first argument:
 - **cli** — `java -jar hashtagcms-app.jar cms:<command> …` runs one command with the
   web server disabled, then exits.
 
-`./htcms` is the wrapper for cli mode. It runs the newest built jar, honours `JAVA_HOME`
-(the project requires **JDK 21**), and points Java at the project's `config/application.properties`, as `./cms`
+For a `cms:*` command, `./htcms` uses cli mode. It runs the newest built jar, honours `JAVA_HOME`
+(the project requires **JDK 21**), and points Java at the project's `config/application.properties`, as `./htcms serve`
 does, so CLI runs use the same database and prefixes as the server. It also keeps a value with spaces
 (`--site-name 'My Site'`) together.
 
 ```bash
-# Build the jar once (or use ./cms build):
+# Build the jar once (or use ./htcms build):
 mvn -DskipTests -pl hashtagcms-app -am package
 
 ./htcms cms:help             # list every command (also: ./htcms with no arguments)
@@ -163,7 +163,7 @@ Display the current HashtagCMS version: the admin build id `htcms.admin.version`
 
 **Output**:
 ```
-Hashtag CMS (Java) — version 071220261430
+Hashtag CMS (Java) — version 091220261100
 ```
 
 ---
@@ -197,7 +197,7 @@ the web login verifies against. There is no PHP equivalent (Laravel uses `tinker
 
 PHP: `cms:version-bump`. Bump the asset versions added to CSS, JS and image URLs as `?v=`, so
 browsers and CDNs fetch the new files after a release. The values go into `config/application.properties`; the
-app reads them at start-up, so restart it afterwards (`./cms restart`).
+app reads them at start-up, so restart it afterwards (`./htcms restart`).
 
 | Key | Used by |
 |---|---|
@@ -227,7 +227,7 @@ migrations, so it is two runs:
 ./htcms cms:upgrade --dry-run          # the target version and the pending migrations, nothing changed
 ./htcms cms:upgrade                    # latest release (or --version v1.2.0): back up, download, verify
 ./htcms cms:upgrade --migrate          # with the new jar: apply its Flyway migrations, clear the caches
-./cms restart
+./htcms restart
 ```
 
 | Option | Default | Description |
@@ -246,7 +246,7 @@ The release comes from `htcms.upgrade.repository` (default `hashtagcms/hashtagcm
 PHP: `cms:setup-standalone`. Turns this install into a frontend with no database of its own that reads
 a HashtagCMS API ([Headless Frontend](15-headless-frontend.md)). It writes the settings into
 `config/application.properties`: `htcms.frontend.data.mode=api`, `htcms.frontend.data.api-base-url` and, when given,
-`htcms.api.internal-key`. Restart afterwards (`./cms restart`).
+`htcms.api.internal-key`. Restart afterwards (`./htcms restart`).
 
 ```bash
 ./htcms cms:setup-standalone --api-url https://admin.example.com/hashtag-cms/api/hashtagcms
@@ -331,7 +331,7 @@ wrapper carries `@EloquentModel`, so Spring component scanning registers both
 automatically. **No `AdminAutoConfiguration` edit is needed.** (In a consuming app,
 make sure your `@ComponentScan` covers the packages the files were moved into.)
 
-**After generating**: rebuild (`./cms build`), apply the migration (enable Flyway or
+**After generating**: rebuild (`./htcms build`), apply the migration (enable Flyway or
 run `cms:install` on a fresh DB), and restart — the module appears in the left-nav.
 
 > The single-file generators below (`cms:controller`, `cms:model`, `cms:validator`)

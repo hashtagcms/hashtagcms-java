@@ -23,7 +23,7 @@
         </div>
 
         <!-- Blogs share this form: they go back to the blog controller, which keeps content_type = blog. -->
-        <form th:with="ctype=${data != null and data.contentType != null ? data.contentType : (defaultContentType != null ? defaultContentType : 'page')}" th:action="${ctype == 'blog'} ? @{/admin/blog/save} : @{/admin/page/save}" method="post" enctype="multipart/form-data" id="addEditForm">
+        <form th:with="ctype=${data != null and data.contentType != null ? data.contentType : (defaultContentType != null ? defaultContentType : 'page')}" th:action="${ctype == 'blog'} ? @{${adminPrefix} + '/blog/save'} : @{${adminPrefix} + '/page/save'}" method="post" enctype="multipart/form-data" id="addEditForm">
             <div class="p-8 lg:p-12 space-y-16">
                 <!-- Hidden fields -->
                 <input type="hidden" name="id"              th:value="${data != null ? data.id : 0}" />

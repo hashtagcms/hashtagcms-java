@@ -37,8 +37,11 @@ import java.util.List;
  */
 public record PageHtml(String themeHead, String themeFooter, String skeleton, String headExtras, String footerExtras) {
 
-    /** The start of the generator tag both APIs put first in the head HTML. */
-    static final String GENERATOR = "<meta name=\"generator\" content=\"#CMS";
+    /**
+     * The start of the generator tag both APIs put first in the head HTML (any content: {@code HashtagCMS (...)} now,
+     * {@code #CMS (...)} from an API before PHP 3.1.4).
+     */
+    static final String GENERATOR = "<meta name=\"generator\" content=\"";
 
     private static final String DEFAULT_FAVICON = "/img/favicon.png";
 

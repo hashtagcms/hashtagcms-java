@@ -20,7 +20,7 @@
             <h3 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400">Site Property &amp; Configuration</h3>
         </div>
 
-        <form th:action="@{/admin/siteprop/save}" method="post" id="addEditForm" enctype="multipart/form-data">
+        <form th:action="@{${adminPrefix} + '/siteprop/save'}" method="post" id="addEditForm" enctype="multipart/form-data">
             <div class="p-8 lg:p-10 space-y-10">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
                 <input type="hidden" name="backURL" th:value="${backURL}" />
@@ -33,7 +33,7 @@
                         <label for="group_name" th:class="${labelCls}">Group Namespace</label>
                         <hc-auto-suggest name="group_name" placeholder="e.g. common, social, meta, config"
                                          th:value="${data != null ? data.groupName : ''}"
-                                         th:endpoint="@{/admin/siteprop/getSiteGroup}"
+                                         th:endpoint="@{${adminPrefix} + '/siteprop/getSiteGroup'}"
                                          display-field="group_name" min-chars="2"></hc-auto-suggest>
                     </div>
 

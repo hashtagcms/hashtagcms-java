@@ -81,6 +81,9 @@ public class LoadDataService {
     @Autowired
     private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
+    @Autowired(required = false)
+    private CanonicalUrlService canonicalUrlService;
+
     /**
      * Retrieves computed content to be displayed on web/app page for given site, platform, category(page e.g. home), lang and store
      * from cache if available.
@@ -116,8 +119,11 @@ public class LoadDataService {
         final Lang lang = langService.getLangInfo(request.getLang(), isCacheDown);
         final Platform platform = platformService.getPlatformInfo(request.getPlatform(), isCacheDown);
         final Site site = siteInfoService.getSiteInfo(request.getSite(), lang.getId(), isCacheDown);
+        // Context values (ids, URL pattern values) are kept apart from the visitor's parameters, as PHP keeps its
+        // InfoLoader context vars apart from request()->input(): ?link_rewrite=x can't stand in for a URL value.
+        final Map<String, Object> contextVars = new java.util.HashMap<>();
         final CategoryData categoryData = categoryService.getCategoryInfo(lang.getId(), site.getId(),
-                queryParameters, request.getCategory(), platform.getId(), isCacheDown);
+                contextVars, request.getCategory(), platform.getId(), isCacheDown);
 
         final List<SiteProp> siteProps = siteInfoService.getSitePropList(site.getId(), platform.getId(), isCacheDown);
 
@@ -144,7 +150,8 @@ public class LoadDataService {
         final LangData langData = langDataMapper.convert(lang);
 
         final ModuleLoaderContext context = createContext(lang, categoryData,
-                site, platform, request.getStoreId(), queryParameters, headerList);
+                site, platform, request.getStoreId(), contextVars, headerList);
+        context.setRequestParameters(visitorParams(queryParameters));
 
         if (StringUtils.isNotBlank(categoryData.getThirdPartyMappingKey())) {
             menuLoader.loadMenu(categoryData, context, isCacheDown);
@@ -175,6 +182,17 @@ public class LoadDataService {
         themeData.setFooterContent(org.hashtagcms.support.util.AssetPaths.fill(themeData.getFooterContent(), themeBase, assetVersion));
         themeData.setSkeleton(org.hashtagcms.support.util.AssetPaths.fill(themeData.getSkeleton(), themeBase, assetVersion));
 
+        // The page's canonical URL and hreflang alternates (PHP meta.canonicalUrl / meta.alternates), the same the
+        // server-rendered head prints. A canonical URL set in the admin (html.head.meta.metaCanonical) wins.
+        if (canonicalUrlService != null) {
+            String override = html != null && html.getHead() != null && html.getHead().getMeta() != null
+                    ? html.getHead().getMeta().getMetaCanonical() : null;
+            CanonicalUrlService.Canonical canonical = canonicalUrlService.canonicalFor(site, lang.getIsoCode(),
+                    platform.getLinkRewrite(), request.getCategory(), override, isCacheDown);
+            meta.setCanonicalUrl(canonical.canonicalUrl());
+            meta.setAlternates(canonical.alternates());
+        }
+
         ContentResponse response = ContentResponse.builder()
                 .html(html)
                 .metaData(meta)
@@ -203,7 +221,7 @@ public class LoadDataService {
         if (aliases == null || aliases.isEmpty()) {
             return List.of();
         }
-        final Map<String, Object> params = queryParameters != null ? new java.util.HashMap<>(queryParameters) : new java.util.HashMap<>();
+        final Map<String, Object> params = new java.util.HashMap<>();
         final Lang lang = langService.getLangInfo(request.getLang(), isCacheDown);
         final Platform platform = platformService.getPlatformInfo(request.getPlatform(), isCacheDown);
         final Site site = siteInfoService.getSiteInfo(request.getSite(), lang.getId(), isCacheDown);
@@ -211,6 +229,7 @@ public class LoadDataService {
                 params, request.getCategory(), platform.getId(), isCacheDown);
         final ModuleLoaderContext context = createContext(lang, categoryData, site, platform, request.getStoreId(),
                 params, headerList);
+        context.setRequestParameters(visitorParams(queryParameters));
         return moduleInfoService.loadModuleData(site, platform, lang, aliases, context, isCacheDown);
     }
 
@@ -286,6 +305,11 @@ public class LoadDataService {
                 .platform(platform.getName())
                 .queryParameters(requestParams)
                 .build();
+    }
+
+    /** The visitor's parameters, unchanged (a copy, so nothing a loader does reaches the caller's map). */
+    private static Map<String, Object> visitorParams(Map<String, Object> queryParameters) {
+        return queryParameters == null ? Map.of() : java.util.Collections.unmodifiableMap(new java.util.HashMap<>(queryParameters));
     }
 
 }

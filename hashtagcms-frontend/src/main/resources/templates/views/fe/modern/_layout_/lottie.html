@@ -20,11 +20,8 @@
     <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
     <th:block th:each="f : ${lotties}">
         <!-- PHP lottie.blade.php: true flags become bare attributes, other values key=value; lottieStyles become the style -->
-        <dotlottie-player th:id="'lottiePlayer_' + ${f.id}"
-                          th:src="${h != null ? h.media(f.lottie) : f.lottie}"
-                          th:attr="background=${f.lottieAttributes.background},speed=${f.lottieAttributes.speed},mode=${f.lottieAttributes.mode},direction=${f.lottieAttributes.direction},autoplay=${f.lottieAttributes.autoplay ? '' : null},loop=${f.lottieAttributes.loop ? '' : null},controls=${f.lottieAttributes.controls ? '' : null},hover=${f.lottieAttributes.hover ? '' : null}"
-                          th:style="|width:${f.lottieStyles.width};height:${f.lottieStyles.height};position:${f.lottieStyles.position};top:${f.lottieStyles.top};left:${f.lottieStyles.left};z-index:${f.lottieStyles.zIndex};|">
-        </dotlottie-player>
+        <!-- PHP lottie.blade.php: every true flag becomes a bare attribute, other values key="value"; empty styles are left out -->
+        <th:block th:utext="${h.lottiePlayer('lottiePlayer_' + f.id, h.media(f.lottie), f.lottieAttributes, f.lottieStyles)}"></th:block>
         <script th:inline="javascript">
             /*<![CDATA[*/
             LottieHandler.hideOnComplete(/*[['lottiePlayer_' + ${f.id}]]*/ '', /*[[${f}]]*/ {});

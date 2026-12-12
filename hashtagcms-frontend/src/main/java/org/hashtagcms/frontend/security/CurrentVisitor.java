@@ -52,6 +52,13 @@ public final class CurrentVisitor {
         return name != null ? name : "";
     }
 
+    /** The sign-in e-mail (the login name), or an empty string. */
+    public static String email() {
+        Authentication a = authentication();
+        String name = a == null ? null : a.getName();
+        return name != null && name.contains("@") ? name : "";
+    }
+
     /** Whether the signed-in user is staff. */
     public static boolean isStaff() {
         Authentication a = authentication();

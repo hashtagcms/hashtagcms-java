@@ -144,6 +144,18 @@ public class PageRenderer {
         // The page, its config and modules (h.siteProps(), h.configData(), h.sharedData(), h.languageUrl()) and the
         // request host (per-domain CDN asset address).
         Object configExtra = ex.get(CONFIG_DATA);
+        // One address per page (PHP CanonicalUrl): links, the language switcher and the canonical/hreflang tags leave
+        // the default language and platform out, and keep both for any other.
+        org.hashtagcms.support.web.CanonicalUrl canonical = configExtra instanceof org.hashtagcms.api.dto.ConfigData cfg
+                ? org.hashtagcms.support.web.CanonicalUrl.fromConfig(cfg, currentRequest()) : null;
+        String pageLang = localeIso;
+        String pagePlatform = meta.getPlatform() != null ? meta.getPlatform().getLinkRewrite() : null;
+        Object canonicalPathExtra = ex.get(CANONICAL_PATH);
+        String pagePath = canonicalPathExtra != null ? canonicalPathExtra.toString()
+                : (meta.getCategory() != null ? meta.getCategory().getLinkRewrite() : "");
+        if (canonical != null && pageLang != null && pagePlatform != null) {
+            themedHelper = themedHelper.withCanonical(canonical, pageLang, pagePlatform, pagePath);
+        }
         themedHelper = themedHelper.withHost(requestHost()).withPage(new PageState(meta,
                 configExtra instanceof org.hashtagcms.api.dto.ConfigData cd ? cd : null, pageModules(theme)));
         String assetBase = themedHelper.assetBase();
@@ -158,6 +170,7 @@ public class PageRenderer {
         String imgPath = assetBase + "/img";
 
         // 1) Body: fill hook placeholders in the skeleton with rendered modules.
+        long bodyStart = System.nanoTime();
         String body = pageHtml.skeleton();
         if (theme.getHooks() != null) {
             for (HookDataWithModule hook : theme.getHooks()) {
@@ -178,6 +191,19 @@ public class PageRenderer {
         }
         // PHP getEssentialsElements(): the flash message box goes first in the body.
         body = flashBanner(ex) + body;
+        // PHP @push('scripts') / @push('styles'): a module's <script data-stack="scripts"> (or <style>/<link
+        // data-stack="styles">) moves to the end of the page (or the head), after the theme's own scripts.
+        Map<String, StringBuilder> stacks = new java.util.LinkedHashMap<>();
+        body = extractStacks(body, stacks);
+        // PHP htcms_get_performance(): how long the modules took to render, beside the controller's config and
+        // load-data times; the layout prints them, and %{cms.performance.render_time}% in a module gets the render time.
+        double pageRenderTime = Math.round((System.nanoTime() - bodyStart) / 10_000.0) / 100.0;
+        Map<String, Object> performance = new java.util.LinkedHashMap<>();
+        if (ex.get(PERFORMANCE) instanceof Map<?, ?> given) {
+            given.forEach((k, v) -> performance.put(String.valueOf(k), v));
+        }
+        performance.put("pageRenderTime", pageRenderTime);
+        body = body.replace("%{cms.performance.render_time}%", String.valueOf(pageRenderTime));
 
         // 2) Head + footer content from the theme.
         String headContent = pageHtml.themeHead();
@@ -198,13 +224,20 @@ public class PageRenderer {
         // PHP DataLoader: the site's favicon (through the media path, so it works from a bucket too), else the theme's img/favicon.png.
         String favicon = meta.getSite() != null && meta.getSite().getFavicon() != null && !meta.getSite().getFavicon().isBlank()
                 ? themedHelper.media(meta.getSite().getFavicon()) : imgPath + "/favicon.png";
-        String seoHead = "<link rel=\"shortcut icon\" href=\"" + escapeAttr(favicon) + "\">\n"
-                + seoMeta(html, meta.getCategory()) + lines(pageHtml.headExtras());
+        // PHP prints its generator tag first in the head (DataLoader::getHtmlMetaData); PageHtml takes the API's copy
+        // off the head HTML, so it is put back here, once.
+        String seoHead = GENERATOR_TAG + "\n"
+                + "<link rel=\"shortcut icon\" href=\"" + escapeAttr(favicon) + "\">\n"
+                + seoMeta(html, meta.getCategory()) + canonicalTags(html, meta, canonical, pageLang, pagePlatform, pagePath)
+                + lines(pageHtml.headExtras());
         String seoFooter = lines(pageHtml.footerExtras());
 
         Map<String, Object> layoutExtras = new java.util.HashMap<>(ex);
         layoutExtras.putIfAbsent("festivals", festivals);
         layoutExtras.put("bodyStyle", bodyStyle);
+        layoutExtras.put(PERFORMANCE, performance);
+        layoutExtras.put("stackScripts", stack(stacks, "scripts"));
+        layoutExtras.put("stackStyles", stack(stacks, "styles"));
         String laidOut = renderLayout(resolveThemeDir(theme), meta, themedHelper, layoutExtras, body, headContent, footerContent, title, bodyClass, assetBase, cssPath, jsPath, imgPath,
                 seoHead, seoFooter);
         StringBuilder doc = new StringBuilder(laidOut != null ? laidOut : "");
@@ -212,14 +245,16 @@ public class PageRenderer {
             doc.ensureCapacity(body.length() + headContent.length() + 512);
             doc.append("<!DOCTYPE html>\n<html lang=\"")
                .append(meta.getLang() != null && meta.getLang().getIsoCode() != null ? meta.getLang().getIsoCode() : "en")
+               .append("\" dir=\"").append(textDirection(meta))
                .append("\">\n<head>\n<meta charset=\"utf-8\">\n")
                .append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
                .append("<meta name=\"csrf-token\" content=\"").append(CSRF_PLACEHOLDER).append("\">\n")
                .append("<title>").append(escape(title)).append("</title>\n")
                .append(seoHead)
-               .append(headContent).append("\n</head>\n<body class=\"").append(escape(bodyClass)).append("\"")
+               .append(headContent).append(stack(stacks, "styles")).append("\n</head>\n<body class=\"").append(escape(bodyClass)).append("\"")
                .append(bodyStyle.isEmpty() ? "" : " style=\"" + escape(bodyStyle) + "\"").append(">\n")
-               .append(body).append("\n").append(footerContent).append(seoFooter).append("\n</body>\n</html>");
+               .append(body).append("\n").append(footerContent).append(seoFooter).append(stack(stacks, "scripts"))
+               .append("\n</body>\n</html>");
         }
 
         // 3) Substitute asset-path placeholders; clear any unresolved CMS placeholders.
@@ -228,6 +263,40 @@ public class PageRenderer {
                 .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.module\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
+    }
+
+    /** {@code <script|style|link ... data-stack="name" ...>} in module output (Java's {@code @push}). */
+    private static final java.util.regex.Pattern STACK_TAG = java.util.regex.Pattern.compile(
+            "<(script|style|link)\\b([^>]*?)\\s+data-stack=\"([A-Za-z0-9_-]+)\"([^>]*)>(?:(.*?)</\\1\\s*>)?",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+
+    /**
+     * PHP {@code @push}/{@code renderStack}: takes every {@code <script data-stack="scripts">}, {@code <style data-stack="styles">}
+     * or {@code <link data-stack="styles">} out of the body, in page order, into {@code stacks} (by name, without the
+     * data-stack attribute). The layout prints {@code stackStyles} in the head and {@code stackScripts} at the end of the body.
+     */
+    static String extractStacks(String body, Map<String, StringBuilder> stacks) {
+        if (body == null || !body.contains("data-stack=")) {
+            return body;
+        }
+        java.util.regex.Matcher m = STACK_TAG.matcher(body);
+        StringBuilder out = new StringBuilder(body.length());
+        while (m.find()) {
+            String tag = m.group(1).toLowerCase(Locale.ROOT);
+            String attrs = (m.group(2) + m.group(4)).replaceAll("\\s*/\\s*$", "");
+            String content = m.group(5);
+            String html = "<" + tag + attrs + ">" + ("link".equals(tag) ? "" : (content == null ? "" : content) + "</" + tag + ">");
+            stacks.computeIfAbsent(m.group(3), k -> new StringBuilder()).append(html).append('\n');
+            m.appendReplacement(out, "");
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** One stack's HTML ({@code ""} when nothing was pushed to it). */
+    static String stack(Map<String, StringBuilder> stacks, String name) {
+        StringBuilder b = stacks.get(name);
+        return b == null ? "" : b.toString();
     }
 
     /**
@@ -448,7 +517,7 @@ public class PageRenderer {
         String iso = meta.getLang() != null && meta.getLang().getIsoCode() != null ? meta.getLang().getIsoCode() : "en";
         ctx.setVariable("lang", meta.getLang());          // the language object, as in every module template
         ctx.setVariable("langCode", iso);
-        ctx.setVariable("dir", meta.getLang() != null && meta.getLang().getIsRtl() != null && meta.getLang().getIsRtl() == 1 ? "rtl" : "ltr");
+        ctx.setVariable("dir", textDirection(meta));
         ctx.setVariable("title", title);
         ctx.setVariable("meta", meta);
         ctx.setVariable("site", meta.getSite());
@@ -587,7 +656,6 @@ public class PageRenderer {
         String description = m != null ? m.getMetaDescription() : (c != null ? c.getMetaDescription() : null);
         String keywords = m != null ? m.getMetaKeywords() : (c != null ? c.getMetaKeywords() : null);
         String robots = m != null ? m.getMetaRobots() : null;
-        String canonical = m != null ? m.getMetaCanonical() : null;
         StringBuilder sb = new StringBuilder();
         if (description != null && !description.isBlank()) {
             sb.append("<meta name=\"description\" content=\"").append(escapeAttr(description)).append("\">\n");
@@ -598,10 +666,71 @@ public class PageRenderer {
         if (robots != null && !robots.isBlank()) {
             sb.append("<meta name=\"robots\" content=\"").append(escapeAttr(robots)).append("\">\n");
         }
-        if (canonical != null && !canonical.isBlank()) {
-            sb.append("<link rel=\"canonical\" href=\"").append(escapeAttr(canonical)).append("\">\n");
+        return sb.toString();
+    }
+
+    /**
+     * The canonical link and the hreflang links (PHP {@code LayoutManager::getMetaContent}). The canonical URL set on
+     * the category or page in the admin wins (a path gets the site's base) and then there are no hreflang links;
+     * otherwise both are built from the site config for this request, else taken from the load-data answer.
+     */
+    private String canonicalTags(Html html, MetaData meta, org.hashtagcms.support.web.CanonicalUrl canonical,
+                                 String lang, String platform, String pagePath) {
+        CategoryMeta m = html != null && html.getHead() != null ? html.getHead().getMeta() : null;
+        String override = m != null && m.getMetaCanonical() != null ? m.getMetaCanonical().trim() : "";
+        String url;
+        List<AlternateLink> alternates;
+        if (!override.isEmpty()) {
+            url = override.matches("^[a-zA-Z][a-zA-Z0-9+.-]*://.*") || canonical == null
+                    ? override : canonical.base() + "/" + override.replaceAll("^/+", "");
+            alternates = List.of();
+        } else if (canonical != null && lang != null && platform != null) {
+            Object page = currentRequest() != null ? currentRequest().getParameter("page") : null;
+            url = canonical.url(lang, platform, pagePath, page);
+            alternates = hreflang ? canonical.alternates(platform, pagePath, page) : List.of();
+        } else {
+            url = meta.getCanonicalUrl();
+            alternates = hreflang && meta.getAlternates() != null ? meta.getAlternates() : List.of();
+        }
+        StringBuilder sb = new StringBuilder();
+        if (url != null && !url.isBlank()) {
+            sb.append("<link rel=\"canonical\" href=\"").append(escapeAttr(url)).append("\">\n");
+        }
+        for (AlternateLink a : alternates) {
+            if (a != null && a.getHref() != null) {
+                sb.append("<link rel=\"alternate\" hreflang=\"").append(escapeAttr(a.getLang())).append("\" href=\"")
+                        .append(escapeAttr(a.getHref())).append("\">\n");
+            }
         }
         return sb.toString();
+    }
+
+    /** The generator tag, exactly as PHP prints it. */
+    static final String GENERATOR_TAG = "<meta name=\"generator\" content=\"HashtagCMS (https://www.hashtagcms.org/)\">";
+
+    /** {@code htcms.seo.hreflang}: hreflang links in the head (default on). */
+    @Value("${htcms.seo.hreflang:true}")
+    private boolean hreflang = true;
+
+    /**
+     * Extras key: the page's path without the language and platform ({@code blog/my-post}, {@code /} for home), set by
+     * the page controller; the canonical URL is built from it. Defaults to the category's link rewrite.
+     */
+    public static final String CANONICAL_PATH = "__canonical_path__";
+
+    /**
+     * Extras key and layout variable {@code performance} (PHP {@code htcms_get_performance()}): times in milliseconds,
+     * {@code configLoadTime} and {@code loadDataTime} from the controller, {@code pageRenderTime} added here.
+     */
+    public static final String PERFORMANCE = "performance";
+
+    /** The current request, or null outside a request. */
+    private static jakarta.servlet.http.HttpServletRequest currentRequest() {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            return sra.getRequest();
+        }
+        return null;
     }
 
     private static String lines(String html) {
@@ -633,6 +762,7 @@ public class PageRenderer {
     private Map<String, Object> currentAuth() {
         return Map.of("loggedIn", org.hashtagcms.frontend.security.CurrentVisitor.isSignedIn(),
                 "name", org.hashtagcms.frontend.security.CurrentVisitor.name(),
+                "email", org.hashtagcms.frontend.security.CurrentVisitor.email(),
                 "staff", org.hashtagcms.frontend.security.CurrentVisitor.isStaff());
     }
 
@@ -650,4 +780,11 @@ public class PageRenderer {
         }
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
+
+    /** PHP {@code LayoutManager::isRtl()}: {@code rtl} for a right-to-left language (is_rtl), else {@code ltr}. */
+    static String textDirection(MetaData meta) {
+        return meta != null && meta.getLang() != null && meta.getLang().getIsRtl() != null && meta.getLang().getIsRtl() > 0
+                ? "rtl" : "ltr";
+    }
+
 }

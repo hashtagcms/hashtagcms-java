@@ -31,16 +31,25 @@ class FrontendControllersTest {
         InteractionGateway gateway = mock(InteractionGateway.class);
         AnalyticsController c = new AnalyticsController(gateway);
 
-        c.publish(5L, 9L);
+        c.publish("5", "9", null);
 
         verify(gateway).recordView("category", 5L);
         verify(gateway).recordView("page", 9L);
     }
 
     @Test
+    void analyticsReadsTheSdkJsonBody() {
+        InteractionGateway gateway = mock(InteractionGateway.class);
+        new AnalyticsController(gateway).publish(null, null,
+                java.util.Map.of("categoryId", 2, "pageId", 3, "event", "category_page_view"));
+        verify(gateway).recordView("category", 2L);
+        verify(gateway).recordView("page", 3L);
+    }
+
+    @Test
     void analyticsSkipsMissingIds() {
         InteractionGateway gateway = mock(InteractionGateway.class);
-        new AnalyticsController(gateway).publish(null, 0L);
+        new AnalyticsController(gateway).publish(null, "0", null);
         verifyNoInteractions(gateway);
     }
 

@@ -15,7 +15,7 @@ public interface ModuleSiteRepository extends JpaRepository<ModuleSite, Integer>
 
 
     @Query(value = "select * from module_site ms where ms.site_id = :siteId and ms.platform_id = :platformId "
-            + "and ms.category_id = :categoryId and ms.hook_id in :hookIds", nativeQuery = true)
+            + "and ms.category_id = :categoryId and ms.hook_id in :hookIds and ms.deleted_at is null", nativeQuery = true)
     List<ModuleSite> findByModuleSite(@Param("siteId") Long siteId,
                                       @Param("platformId") Long platformId,
                                       @Param("categoryId") Long categoryId,
@@ -24,7 +24,7 @@ public interface ModuleSiteRepository extends JpaRepository<ModuleSite, Integer>
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
     @Query(value = "select * from module_site ms where ms.site_id = :siteId and ms.platform_id = :platformId "
-            + "and ms.category_id = :categoryId and ms.hook_id in :hookIds", nativeQuery = true)
+            + "and ms.category_id = :categoryId and ms.hook_id in :hookIds and ms.deleted_at is null", nativeQuery = true)
     List<ModuleSite> findByModuleSiteCached(@Param("siteId") Long siteId,
                                       @Param("platformId") Long platformId,
                                       @Param("categoryId") Long categoryId,

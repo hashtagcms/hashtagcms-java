@@ -291,7 +291,8 @@ CREATE TABLE "galleries" (
   "position" integer DEFAULT NULL,
   "created_at" timestamp NULL DEFAULT NULL,
   "updated_at" timestamp NULL DEFAULT NULL,
-  "deleted_at" timestamp NULL DEFAULT NULL
+  "deleted_at" timestamp NULL DEFAULT NULL,
+  CONSTRAINT "galleries_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE "gallery_page" (
@@ -718,7 +719,8 @@ CREATE TABLE "site_props" (
 
 CREATE TABLE "site_user" (
   "site_id" bigint NOT NULL,
-  "user_id" bigint NOT NULL
+  "user_id" bigint NOT NULL,
+  CONSTRAINT "site_user_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE "site_zone" (
@@ -904,6 +906,8 @@ CREATE INDEX "permission_role_role_id_foreign" ON "permission_role" ("role_id");
 CREATE UNIQUE INDEX "personal_access_tokens_token_unique" ON "personal_access_tokens" ("token");
 CREATE INDEX "personal_access_tokens_tokenable_type_tokenable_id_index" ON "personal_access_tokens" ("tokenable_type", "tokenable_id");
 CREATE INDEX "platform_site_site_id_foreign" ON "platform_site" ("site_id");
+CREATE INDEX "site_user_site_id_foreign" ON "site_user" ("site_id");
+CREATE INDEX "galleries_site_id_foreign" ON "galleries" ("site_id");
 CREATE INDEX "role_user_user_id_foreign" ON "role_user" ("user_id");
 CREATE INDEX "sessions_user_id_index" ON "sessions" ("user_id");
 CREATE INDEX "sessions_last_activity_index" ON "sessions" ("last_activity");

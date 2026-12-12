@@ -17,7 +17,7 @@ public interface PlatformRepository extends JpaRepository<Platform, Long> {
     Platform findByLinkRewrite(final String linkRewrite);
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
-    @Query(value = "select * from platforms where platforms.link_rewrite=:linkRewrite", nativeQuery = true)
+    @Query(value = "select * from platforms where platforms.link_rewrite=:linkRewrite and platforms.deleted_at is null", nativeQuery = true)
     Platform findByLinkRewriteCached(final String linkRewrite);
 
     @Query(value = "select p.* from platform_site ps left join platforms p "

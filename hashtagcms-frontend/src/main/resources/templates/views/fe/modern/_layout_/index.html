@@ -1,23 +1,29 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang != null ? lang.isoCode : 'en'}">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${lang != null ? lang.isoCode : 'en'}" th:dir="${dir != null ? dir : 'ltr'}">
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="csrf-token" content="%{csrf_token}%">
+    <!-- Generator, favicon, SEO meta, canonical and hreflang links (PHP header content + getMetaContent). -->
+    <th:block th:if="${seoHead != null}" th:utext="${seoHead}"></th:block>
     <!-- The theme's own head markup (Themes > header content): its stylesheet links live here. -->
     <th:block th:if="${headContent != null}" th:utext="${headContent}"></th:block>
     <title th:text="${title != null ? title : (site != null ? site.name : 'HashtagCMS')}">HashtagCMS</title>
-    <th:block th:if="${seoHead != null}" th:utext="${seoHead}"></th:block>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <!-- The page's site props for scripts (PHP htcms_get_site_props(true)). -->
+    <!-- Same globals as PHP: the page's site props, and the web SDK's config (HashtagCms.AppConfig: media URLs).
+         The CSRF token is in the csrf-token meta tag. -->
     <script th:if="${h != null}" th:inline="javascript">
         let _siteProps_ = /*[[${h.siteProps()}]]*/ {};
+        window.HashtagCms = window.HashtagCms || {};
+        window.HashtagCms.configData = {media: /*[[${h.mediaConfig()}]]*/ {}};
     </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- Styles modules pushed with data-stack="styles" (PHP @push('styles')). -->
+    <th:block th:if="${stackStyles != null}" th:utext="${stackStyles}"></th:block>
 </head>
 <body th:class="${bodyClass != null ? bodyClass : (theme != null ? theme.bodyClass : '')}" th:style="${bodyStyle != null and !#strings.isEmpty(bodyStyle)} ? ${bodyStyle} : null">
     <th:block th:replace="~{views/fe/modern/_layout_/lottie}"></th:block>
-    <div id="content" th:utext="${bodyContent != null ? bodyContent : ''}"></div>
+    <th:block th:utext="${bodyContent != null ? bodyContent : ''}"></th:block>
     <form id="logout-form" th:action="${h != null ? h.path('/logout') : '/logout'}" method="POST" style="display: none;">
         <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
         <input type="submit" value="Logout">
@@ -27,6 +33,50 @@
     </div>
     <!-- The theme's footer markup (Themes > footer content): its scripts live here. -->
     <th:block th:if="${footerContent != null}" th:utext="${footerContent}"></th:block>
+    <!-- PHP htcms_get_performance(): config and load-data times stay hidden, the module render time shows. -->
+    <div class="text-[10px] text-slate-400 py-5 text-center" th:if="${performance != null and h != null}">
+        <span class="hidden" th:if="${performance['configLoadTime'] != null}" th:text="${h.trans('hashtagcms::links.config_loader', 'Config Loader') + ': ' + performance['configLoadTime'] + 'ms |'}"></span>
+        <span class="hidden" th:if="${performance['loadDataTime'] != null}" th:text="${h.trans('hashtagcms::links.data_loader', 'Data Loader') + ': ' + performance['loadDataTime'] + 'ms |'}"></span>
+        <span th:text="${h.trans('hashtagcms::links.page_render', 'Page Render') + ': ' + performance['pageRenderTime'] + 'ms'}"></span>
+    </div>
     <th:block th:if="${seoFooter != null}" th:utext="${seoFooter}"></th:block>
+    <!-- Google Tag Manager (PHP: env GOOGLE_TAG_MANAGER_KEY; Java: htcms.frontend.google-tag-manager-key). -->
+    <th:block th:if="${h != null and !#strings.isEmpty(h.googleTagManagerKey())}">
+        <script async th:src="'https://www.googletagmanager.com/gtag/js?id=' + ${h.googleTagManagerKey()}"></script>
+        <script th:inline="javascript">
+            try {
+                window.dataLayer = window.dataLayer || [];
+                function gtag() {
+                    dataLayer.push(arguments);
+                }
+                gtag('js', new Date());
+                gtag('config', /*[[${h.googleTagManagerKey()}]]*/ '');
+                let pageUrl = window.location.pathname.replace("/", "") == "" ? "homepage" : window.location.pathname.replace("/", "");
+                gtag('event', 'pageView', {
+                    'pageName': (_siteProps_.pageId === -1) ? _siteProps_.categoryName : _siteProps_.pageName,
+                    'pageUrl': pageUrl
+                });
+            } catch (e) {
+                console.error(e.message, "@", e.fileName);
+            }
+        </script>
+    </th:block>
+    <script th:inline="javascript">
+        try {
+            // A page or category can opt out of read-count tracking by placing
+            // window.__disable_tracking__ = 1 (inside a script tag) in its
+            // header_content. When present, we skip the analytics API call so
+            // the read_count is not incremented for this view.
+            if (typeof window.__disable_tracking__ === 'undefined' || window.__disable_tracking__ === 0) {
+                // This app's own endpoint: it works under a context path and when the API runs elsewhere.
+                HashtagCms.Analytics.setOption('publishUrl', /*[[${(h != null ? h.getContextPath() : '') + '/analytics/publish'}]]*/ '/analytics/publish');
+                HashtagCms.Analytics.trackCmsPage({ categoryId: _siteProps_.categoryId, pageId: _siteProps_.pageId })
+            }
+        } catch (e) {
+            console.error(e.message, "@", e.fileName);
+        }
+    </script>
+    <!-- Scripts modules pushed with data-stack="scripts" (PHP @push('scripts')). -->
+    <th:block th:if="${stackScripts != null}" th:utext="${stackScripts}"></th:block>
 </body>
 </html>

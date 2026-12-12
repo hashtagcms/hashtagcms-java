@@ -22,7 +22,7 @@
             <span class="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-3 py-1 rounded-full">Primary Identity</span>
         </div>
 
-        <form th:action="@{/admin/category/save}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
+        <form th:action="@{${adminPrefix} + '/category/save'}" method="post" enctype="multipart/form-data" id="addEditForm" class="js-collapsible-form">
             <div class="p-8 lg:p-10 space-y-8">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}"/>
                 <input type="hidden" name="backURL" th:value="${backURL}"/>
@@ -167,7 +167,7 @@
                                 <label for="special_module_alias" th:class="${labelCls}">Special Module Alias</label>
                                 <hc-auto-suggest name="special_module_alias" placeholder="MODULE_ALIAS"
                                                  th:value="${data != null ? data.specialModuleAlias : ''}"
-                                                 th:endpoint="@{/admin/module/getModuleAlias}"
+                                                 th:endpoint="@{${adminPrefix} + '/module/getModuleAlias'}"
                                                  display-field="alias" min-chars="2"></hc-auto-suggest>
                             </div>
                         </div>
@@ -238,7 +238,7 @@
                         <p class="text-[11px] text-slate-400 leading-relaxed">
                             A new category is added to every platform of this site with these settings. Editing changes
                             this platform only; the others can be changed in
-                            <a th:href="@{/admin/category/settings}" class="text-blue-600 font-semibold">Category&nbsp;Settings</a>.
+                            <a th:href="@{${adminPrefix} + '/category/settings'}" class="text-blue-600 font-semibold">Category&nbsp;Settings</a>.
                         </p>
                     </div>
                 </section>

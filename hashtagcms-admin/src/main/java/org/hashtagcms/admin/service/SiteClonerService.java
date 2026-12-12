@@ -40,6 +40,65 @@ public class SiteClonerService {
     /** Number of steps a clone reports (pivots, settings, site defaults, modules by category). */
     public static final int TOTAL_STEPS = 4;
 
+    /** The clone's steps in order (key, label), as the Site Cloner screen shows them. Same in PHP. */
+    public static final List<Map.Entry<String, String>> STAGES = List.of(
+            Map.entry("attach_pivot_relations", "Languages, platforms and other links"),
+            Map.entry("copy_settings", "Modules, themes, categories and properties"),
+            Map.entry("update_target_site_defaults", "Site defaults"),
+            Map.entry("copy_modules_by_category", "Modules for each category"));
+
+    /**
+     * One row per step for the progress bars: {@code done}, {@code running}, {@code failed} or {@code waiting}.
+     *
+     * @param state      queued, running, completed or failed
+     * @param doneSteps  how many steps have finished
+     * @param failReason the error, shown on the step that failed
+     */
+    /** Which result rows (by their component) belong to which step. Same in PHP. */
+    public static final Map<String, List<String>> STAGE_COMPONENTS = Map.of(
+            "attach_pivot_relations", List.of("platform", "hook", "language", "zone", "country", "currency"),
+            "copy_settings", List.of("modules", "staticmodules", "themes", "categories", "siteproperties", "moduleproperties"),
+            "update_target_site_defaults", List.of("site_defaults"),
+            "copy_modules_by_category", List.of("module_site_copy"));
+
+    public static List<Map<String, Object>> stages(String state, int doneSteps, String failReason) {
+        return stages(state, doneSteps, failReason, List.of());
+    }
+
+    /**
+     * Same, with each step's own result rows ({@code results}: what was copied, skipped or failed) and counts
+     * ({@code ok}, {@code failed}).
+     */
+    public static List<Map<String, Object>> stages(String state, int doneSteps, String failReason, List<?> results) {
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < STAGES.size(); i++) {
+            String rowState;
+            if ("completed".equals(state) || i < doneSteps) rowState = "done";
+            else if (i == doneSteps && "running".equals(state)) rowState = "running";
+            else if (i == doneSteps && "failed".equals(state)) rowState = "failed";
+            else rowState = "waiting";
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("key", STAGES.get(i).getKey());
+            row.put("label", STAGES.get(i).getValue());
+            row.put("state", rowState);
+            List<String> components = STAGE_COMPONENTS.get(STAGES.get(i).getKey());
+            List<Object> mine = new java.util.ArrayList<>();
+            int ok = 0;
+            for (Object r : results == null ? List.of() : results) {
+                if (r instanceof Map<?, ?> m && components.contains(String.valueOf(m.get("component")))) {
+                    mine.add(m);
+                    if (!Boolean.FALSE.equals(m.get("success"))) ok++;
+                }
+            }
+            row.put("results", mine);
+            row.put("ok", ok);
+            row.put("failed", mine.size() - ok);
+            if ("failed".equals(rowState) && failReason != null) row.put("message", failReason);
+            rows.add(row);
+        }
+        return rows;
+    }
+
     /**
      * {@code htcms.data.parallel} (default true): copy independent tables of a clone at the same
      * time. Never on SQLite, which takes one writer at a time.

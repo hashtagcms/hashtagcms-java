@@ -1,11 +1,70 @@
 <section xmlns:th="http://www.thymeleaf.org"
          class="py-24 bg-white border-t border-slate-100" id="showcase">
-    <div class="container mx-auto px-4 lg:px-12 text-center">
+    <div class="container mx-auto px-4 lg:px-12">
+        <div class="text-center">
         <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-4" th:text="${h.trans('hashtagcms::messages.built_with_java','Built with Java')}">Built with Java</p>
-        <h2 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.products_title','Built for content teams')}">Built for content teams</h2>
-        <p class="text-lg text-slate-500 max-w-2xl mx-auto leading-relaxed"
-           th:text="${h.trans('hashtagcms::messages.products_desc','Manage sites, categories, modules and media from the admin, then serve them as Thymeleaf pages or through the JSON API, all on Spring Boot.')}">
-            Manage sites, categories, modules and media from the admin, then serve them as Thymeleaf pages or through the JSON API, all on Spring Boot.
+        <h2 class="text-3xl lg:text-5xl font-bold text-slate-900 mb-6 tracking-tight" th:text="${h.trans('hashtagcms::messages.products_title','Built for corporates')}">Built for corporates</h2>
+        <p class="text-lg text-slate-500 max-w-2xl mx-auto leading-relaxed mb-16"
+           th:text="${h.trans('hashtagcms::messages.products_desc','One CMS for web and mobile. Run your website on it, and build your mobile app on its JSON API, with no second backend.')}">
+            One CMS for web and mobile. Run your website on it, and build your mobile app on its JSON API, with no second backend.
         </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-mobile text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_mobile', 'API for your mobile app')}">API for your mobile app</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_mobile_desc', 'The same content your website shows, as JSON for iOS, Android or any frontend. A platform per app, with login, caching and ETags built in.')}">The same content your website shows, as JSON for iOS, Android or any frontend. A platform per app, with login, caching and ETags built in.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white lg:translate-y-6">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-paint-brush text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_themes', 'Themes driven by module props')}">Themes driven by module props</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_themes_desc', 'Change how a module looks and what it says from the admin, per site, category or language, with no code release.')}">Change how a module looks and what it says from the admin, per site, category or language, with no code release.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-gift text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_festivals', 'Festivals and campaigns')}">Festivals and campaigns</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_festivals_desc', 'Schedule a festive look for Diwali, Eid, Christmas or a sale, with a background, body class and Lottie animation. It turns on and off by date.')}">Schedule a festive look for Diwali, Eid, Christmas or a sale, with a background, body class and Lottie animation. It turns on and off by date.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-globe text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_multisite', 'Many sites, many languages')}">Many sites, many languages</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_multisite_desc', 'Run brands, regions and microsites from one install, with right-to-left support, hreflang and SEO per language.')}">Run brands, regions and microsites from one install, with right-to-left support, hreflang and SEO per language.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white lg:translate-y-6">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-users text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_teams', 'Teams and permissions')}">Teams and permissions</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_teams_desc', 'Roles and per-module rights to view, edit, publish and delete. People manage only those ranked below them.')}">Roles and per-module rights to view, edit, publish and delete. People manage only those ranked below them.</p>
+            </div>
+            <div class="modern-card modern-card-hover p-10 group border-slate-100 shadow-sm bg-white">
+                <div class="w-12 h-12 bg-slate-50 rounded-xl flex items-center justify-center mb-8 border border-slate-100 group-hover:bg-slate-900 group-hover:text-white transition-all duration-300">
+                    <i class="fa fa-plug text-xl text-blue-600 group-hover:text-white transition-colors"></i>
+                </div>
+                <h3 class="text-xl font-bold text-slate-900 mb-4 tracking-tight"
+                    th:text="${h.trans('hashtagcms::messages.corp_stack', 'Connects to your stack')}">Connects to your stack</h3>
+                <p class="text-slate-500 leading-relaxed text-sm"
+                   th:text="${h.trans('hashtagcms::messages.corp_stack_desc', 'Webhooks on every change, Query and Service modules that read your own databases and APIs, and MySQL, PostgreSQL, SQLite or Redis.')}">Webhooks on every change, Query and Service modules that read your own databases and APIs, and MySQL, PostgreSQL, SQLite or Redis.</p>
+            </div>
+        </div>
     </div>
 </section>

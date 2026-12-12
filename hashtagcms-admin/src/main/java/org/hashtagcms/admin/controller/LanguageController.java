@@ -239,12 +239,12 @@ public class LanguageController extends BaseController<Lang, Long> {
     Long copySourceLangId(Long siteId, Long newLangId) {
         if (siteId != null) {
             java.util.List<Long> siteLang = jdbcTemplate.queryForList(
-                    "SELECT l.id FROM sites s JOIN langs l ON l.id = s.lang_id WHERE s.id = ? AND l.id <> ?",
+                    "SELECT l.id FROM sites s JOIN langs l ON l.id = s.lang_id WHERE s.id = ? AND l.id <> ? AND l.deleted_at IS NULL",
                     Long.class, siteId, newLangId);
             if (!siteLang.isEmpty() && siteLang.get(0) != null) return siteLang.get(0);
         }
         java.util.List<Long> first = jdbcTemplate.queryForList(
-                "SELECT id FROM langs WHERE id <> ? ORDER BY id ASC LIMIT 1", Long.class, newLangId);
+                "SELECT id FROM langs WHERE id <> ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 1", Long.class, newLangId);
         return first.isEmpty() ? null : first.get(0);
     }
 

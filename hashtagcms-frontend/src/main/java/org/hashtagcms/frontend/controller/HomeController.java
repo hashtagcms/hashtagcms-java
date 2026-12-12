@@ -88,7 +88,7 @@ public class HomeController {
     @ResponseBody
     public ResponseEntity<String> home(@RequestParam(name = "error_message", required = false) String errorMessage,
                                        HttpServletRequest httpRequest) {
-        return renderSegments(List.of(), org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of());
+        return renderSegments(List.of(), org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of(), true);
     }
 
     /**
@@ -121,7 +121,7 @@ public class HomeController {
                 if (!s.isBlank()) segs.add(s);
             }
         }
-        return renderSegments(segs, org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of());
+        return renderSegments(segs, org.hashtagcms.support.web.AuthErrors.take(httpRequest), httpRequest, Map.of(), true);
     }
 
     /**
@@ -134,14 +134,15 @@ public class HomeController {
         for (String s : category.split("/")) {
             if (!s.isBlank()) segs.add(s);
         }
-        return renderSegments(segs, null, httpRequest, model);
+        return renderSegments(segs, null, httpRequest, model, false);
     }
 
     /**
      * Resolve an optional leading lang + platform from the path (PHP's LanguageResolver /
      * PlatformResolver), leaving the remainder as the category, then load + render.
      */
-    private ResponseEntity<String> renderSegments(List<String> rawSegments, String errorMessage, HttpServletRequest httpRequest, Map<String, Object> model) {
+    private ResponseEntity<String> renderSegments(List<String> rawSegments, String errorMessage, HttpServletRequest httpRequest,
+                                                  Map<String, Object> model, boolean cmsUrl) {
         List<String> segments = new java.util.ArrayList<>(rawSegments);
 
         // The LangPlatformResolveFilter normally strips a leading /[lang]/[platform] prefix
@@ -178,6 +179,17 @@ public class HomeController {
         // Precedence: explicit query param > URL segment > configured default.
         String category = firstNonBlank(httpRequest.getParameter("category"), urlCategory, "/");
 
+        // One address per page (PHP CanonicalRedirectResolver): /en/web/example, /web/example and /example/ are
+        // 301'd to /example when en and web are the site's defaults; /hi/example goes to /hi/web/example.
+        org.hashtagcms.support.web.CanonicalUrl canonical = siteUrlBuilder(site, httpRequest);
+        if (cmsUrl && canonical != null) {
+            String target = canonicalRedirect(httpRequest, canonical, attrLang != null ? attrLang : urlLang,
+                    attrPlatform != null ? attrPlatform : urlPlatform, urlCategory);
+            if (target != null) {
+                return ResponseEntity.status(301).header("Location", target).build();
+            }
+        }
+
         // Guest-only pages: an authenticated user is redirected home (Laravel 'guest' middleware),
         // keeping the request's lang/platform prefix.
         if (("login".equals(category) || "register".equals(category)) && isAuthenticated()) {
@@ -189,8 +201,11 @@ public class HomeController {
         headerLang = headerLang != null && !headerLang.isBlank() && isKnownLang(site, headerLang.trim()) ? headerLang.trim() : null;
         String headerPlatform = httpRequest.getHeader("x-platform");
         headerPlatform = headerPlatform != null && !headerPlatform.isBlank() && isKnownPlatform(site, headerPlatform.trim()) ? headerPlatform.trim() : null;
-        String platform = firstNonBlank(httpRequest.getParameter("platform"), headerPlatform, attrPlatform, urlPlatform, defaultPlatform);
-        String lang = firstNonBlank(httpRequest.getParameter("lang"), headerLang, attrLang, urlLang, defaultLang);
+        // A URL without a language or platform is in the site's default ones (PHP), then htcms.frontend.lang/platform.
+        String siteLang = canonical != null && !canonical.defaultLang().isEmpty() ? canonical.defaultLang() : null;
+        String sitePlatform = canonical != null && !canonical.defaultPlatform().isEmpty() ? canonical.defaultPlatform() : null;
+        String platform = firstNonBlank(httpRequest.getParameter("platform"), headerPlatform, attrPlatform, urlPlatform, sitePlatform, defaultPlatform);
+        String lang = firstNonBlank(httpRequest.getParameter("lang"), headerLang, attrLang, urlLang, siteLang, defaultLang);
         String storeId = firstNonBlank(httpRequest.getParameter("storeId"), defaultStoreId);
 
         LoadDataRequest request = LoadDataRequest.builder()
@@ -203,14 +218,24 @@ public class HomeController {
         java.util.concurrent.Future<org.hashtagcms.api.dto.ConfigData> siteConfig = null;
         try {
             List<Header> headers = new java.util.ArrayList<>();
+            // The visitor's query string reaches the modules, as PHP's request()->input() does: a UrlService
+            // module with data_key_map "limit" sends ?limit=10 on to its service.
             Map<String, Object> queryParams = new java.util.HashMap<>();
+            httpRequest.getParameterMap().forEach((k, v) -> {
+                if (v != null && v.length > 0) {
+                    queryParams.put(k, v[0]);
+                }
+            });
             // ?cacheDown=true (or PHP's ?clear_cache / ?clearCache) fetches the page fresh; in api mode it also
             // refreshes the frontend's copy. Only for a signed-in staff user, as in PHP: anyone else's is ignored,
             // or every visitor could make each page skip the cache.
             boolean cacheDown = wantsCacheDown(httpRequest) && CurrentVisitor.isStaff();
             // The site config (festivals, configData) does not depend on load-data: fetch it alongside.
+            long configStart = System.nanoTime();
             siteConfig = siteConfigAsync(request, cacheDown);
+            long loadStart = System.nanoTime();
             ContentResponse data = loadDataProvider.loadData(request, headers, queryParams, cacheDown);
+            double loadDataTime = millis(loadStart);
 
             // Maintenance mode (PHP SiteConfigResolver): a site flagged under_maintenance answers
             // every frontend page with 503 and Retry-After, so search engines come back later.
@@ -260,10 +285,16 @@ public class HomeController {
             }
 
             Map<String, Object> extras = new java.util.HashMap<>(model);
+            extras.put(PageRenderer.CANONICAL_PATH, category); // the canonical URL is built from it
             // Flash attributes from a redirect (form results, common/test's message banner) reach the page and its
             // module templates, as Laravel's session flash does.
             Map<String, ?> flash = org.springframework.web.servlet.support.RequestContextUtils.getInputFlashMap(httpRequest);
             if (flash != null) flash.forEach(extras::putIfAbsent);
+            // A failed sign-in or sign-up: the field error and the typed values (PHP $errors and old()).
+            Object authFieldErrors = httpRequest.getAttribute(org.hashtagcms.support.web.AuthErrors.ERRORS_ATTR);
+            if (authFieldErrors != null) extras.putIfAbsent("errors", authFieldErrors);
+            Object authOld = httpRequest.getAttribute(org.hashtagcms.support.web.AuthErrors.OLD_ATTR);
+            if (authOld != null) extras.putIfAbsent("old", authOld);
             if (errorMessage != null && !errorMessage.isBlank()) {
                 extras.put("errorMessage", errorMessage);
             }
@@ -282,6 +313,10 @@ public class HomeController {
             // Festivals showing today come with the site config, as in PHP (Site::festival via the config resource).
             try {
                 var config = siteConfig.get();
+                Map<String, Object> performance = new java.util.LinkedHashMap<>();
+                performance.put("configLoadTime", millis(configStart));
+                performance.put("loadDataTime", loadDataTime);
+                extras.put(PageRenderer.PERFORMANCE, performance);
                 if (config != null) {
                     extras.put(PageRenderer.CONFIG_DATA, config); // h.configData(...)
                 }
@@ -330,6 +365,61 @@ public class HomeController {
                 siteConfig.cancel(true);
             }
         }
+    }
+
+    /** {@code htcms.seo.redirect-default-prefix}: 301 a page's other spellings to its canonical address (default on). */
+    @Value("${htcms.seo.redirect-default-prefix:true}")
+    private boolean redirectDefaultPrefix = true;
+
+    /**
+     * The URL builder for the site (its default language, platform and category, its languages and platforms, and
+     * the canonical base), from the site config, which is cached. Null when the config can't be loaded.
+     */
+    private org.hashtagcms.support.web.CanonicalUrl siteUrlBuilder(String site, HttpServletRequest httpRequest) {
+        if (site == null || site.isBlank() || loadDataProvider == null) {
+            return null;
+        }
+        try {
+            org.hashtagcms.api.dto.ConfigData config = loadDataProvider.getSiteConfig(
+                    LoadDataRequest.builder().site(site).build(), false);
+            return org.hashtagcms.support.web.CanonicalUrl.fromConfig(config, httpRequest);
+        } catch (Exception e) {
+            log.debug("[frontend] no site config for canonical URLs of '{}': {}", site, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Where a GET/HEAD of a CMS page should go instead (absolute, on the request's own host, query string kept), or
+     * null when it is already at its canonical address. Never for a request that names its language or platform in an
+     * x-lang / x-platform header, or with the redirect turned off.
+     */
+    private String canonicalRedirect(HttpServletRequest httpRequest, org.hashtagcms.support.web.CanonicalUrl canonical,
+                                     String urlLang, String urlPlatform, String pagePath) {
+        if (!redirectDefaultPrefix) {
+            return null;
+        }
+        String method = httpRequest.getMethod();
+        if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            return null;
+        }
+        if (httpRequest.getHeader("x-lang") != null || httpRequest.getHeader("x-platform") != null
+                || httpRequest.getParameter("lang") != null || httpRequest.getParameter("platform") != null
+                || httpRequest.getParameter("category") != null) {
+            return null;
+        }
+        String original = (String) httpRequest.getAttribute(LangPlatformRedirects.ATTR_ORIGINAL_SERVLET_PATH);
+        if (original == null || original.isBlank()) {
+            original = httpRequest.getServletPath();
+        }
+        String path = canonical.redirectPath(original, urlLang, urlPlatform, pagePath);
+        if (path == null) {
+            return null;
+        }
+        String qs = httpRequest.getQueryString();
+        return org.hashtagcms.support.web.CanonicalUrl.requestRoot(httpRequest)
+                + org.hashtagcms.support.web.ContextPaths.normalize(httpRequest.getContextPath())
+                + path + (qs != null && !qs.isBlank() ? "?" + qs : "");
     }
 
     /** The site config, fetched on the task executor while the caller loads the page data. */
@@ -544,4 +634,10 @@ public class HomeController {
     public String health() {
         return "Health check OK";
     }
+
+    /** Milliseconds since {@code start} (a {@link System#nanoTime()}), to two places, as PHP's performance figures. */
+    private static double millis(long start) {
+        return Math.round((System.nanoTime() - start) / 10_000.0) / 100.0;
+    }
+
 }

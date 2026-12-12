@@ -30,7 +30,9 @@ edition uses the same data model, so the PHP concept pages apply.
 17. [Admin Permissions and Adding Your Own](17-admin-permissions.md) — how admin checks work, and adding a permission such as `export`: `@AdminAction`, `can()` / `authorize()`, `@cms.can()` in templates, read-only grants, `ModulePolicy`.
 18. [Query Modules on Another Database](18-multiple-databases.md) — declare extra databases under `htcms.datasources.<name>` and name one in a Query module's Description.
 19. [Events and Webhooks](19-events-and-webhooks.md) — `CmsDataChanged` after every admin save, delete, publish and sort; listen in your code or send signed webhooks (`htcms.events.webhooks`).
-11. [Frontend Rendering](11-frontend-rendering.md) — step by step how a URL becomes a page: site/category resolution → load-data → theme skeleton + hooks + module views → HTML (with status codes, module types, events, and forms).
+20. [SEO: Canonical URLs, hreflang and the Sitemap](20-seo-canonical-urls-and-sitemap.md) — one address per page (default language and platform left out), 301s, canonical and hreflang tags, load-data `meta.canonicalUrl`/`alternates`, `/sitemap.xml`.
+21. [Licensing for add-on modules](21-licensing-add-ons.md) — the licence check that add-on modules can use; asleep unless an add-on brings `license-client-jvm`, no key needed for HashtagCMS itself.
+11. [Frontend Rendering](11-frontend-rendering.md) — step by step how a URL becomes a page: site/category resolution → load-data → theme skeleton + hooks + module views → HTML (with status codes, module types and where their parameters come from, caching, events, and forms).
 
 ### Deployment & Maintenance
 3. [Configuration](03-configuration.md) — configuration files, your `config/application.properties` and environment overrides, databases, storage, background jobs (database, Redis, SQS), log shipping, persistent login, password reset mail, schema/seed.

@@ -21,7 +21,7 @@
             <h3 class="text-sm font-black uppercase tracking-[0.2em] text-slate-400">Module Property Definition</h3>
         </div>
 
-        <form th:action="@{/admin/moduleproperty/save}" method="post" id="addEditForm">
+        <form th:action="@{${adminPrefix} + '/moduleproperty/save'}" method="post" id="addEditForm">
             <div class="p-8 lg:p-10 space-y-8">
                 <input type="hidden" name="id" th:value="${data != null ? data.id : 0}" />
                 <input type="hidden" name="backURL" th:value="${backURL}" />
@@ -74,7 +74,7 @@
                         <label for="group" th:class="${labelCls}">Property Group</label>
                         <hc-auto-suggest name="group" placeholder="Enter Group Name (e.g. common, social)"
                                          th:value="${data != null ? data.group : ''}"
-                                         th:endpoint="@{/admin/moduleproperty/getModuleGroup}"
+                                         th:endpoint="@{${adminPrefix} + '/moduleproperty/getModuleGroup'}"
                                          display-field="group_name" min-chars="2"></hc-auto-suggest>
                     </div>
 

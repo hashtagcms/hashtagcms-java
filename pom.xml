@@ -65,6 +65,7 @@
         <lombok.version>1.18.48</lombok.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <resilience4j.version>2.4.0</resilience4j.version>
+        <license-client.version>1.0.0</license-client.version>
         <disruptor.version>3.4.4</disruptor.version>
         <db-scheduler.version>17.3.0</db-scheduler.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -122,6 +123,13 @@
                 <groupId>org.hashtagcms</groupId>
                 <artifactId>hashtagcms-testkit</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <!-- Licence check for licensed add-ons (MIT, optional in hashtagcms-common) -->
+            <dependency>
+                <groupId>org.hashtagcms</groupId>
+                <artifactId>license-client-jvm</artifactId>
+                <version>${license-client.version}</version>
             </dependency>
 
             <!-- Resilience4j (circuit breaker + retry) for Spring Boot 4 -->

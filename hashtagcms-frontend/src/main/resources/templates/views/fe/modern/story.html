@@ -8,7 +8,7 @@
                         <h1 class="text-3xl lg:text-5xl font-bold text-slate-900 leading-tight mb-8 tracking-tight"
                             th:text="${row['name'] != null ? row['name'] : (category != null ? category.name : 'Story')}">Title</h1>
                         <div class="flex items-center gap-6 text-slate-400 text-sm font-medium">
-                            <span class="flex items-center gap-2"><i class="fa fa-calendar-o"></i>
+                            <span class="flex items-center gap-2" th:if="${row['created_at'] != null and !#strings.isEmpty(row['created_at'])}"><i class="fa fa-calendar-o"></i>
                                 <span th:text="${h.getFormattedDate(row['created_at'])}">date</span></span>
                             <span class="flex items-center gap-2" th:if="${row['author'] != null and !#strings.isEmpty(row['author'])}">
                                 <i class="fa fa-user-circle-o"></i><span th:text="${row['author']}">author</span></span>
@@ -19,6 +19,62 @@
                              th:utext="${row['page_content']}">Content</div>
                     </div>
                 </article>
+
+                <!-- Comment form (PHP story.blade.php), when the page allows comments -->
+                <div th:if="${row['enable_comments'] != null and #strings.toString(row['enable_comments']) == '1'}"
+                     class="modern-card bg-white border-slate-100 shadow-sm p-10 lg:p-16" id="comment-section">
+                    <div class="mb-10">
+                        <h2 class="text-2xl font-bold text-slate-900 mb-2" th:text="${h.trans('hashtagcms::messages.post_comment','Post a Comment')}">Post a Comment</h2>
+                        <p class="text-slate-500 text-sm" th:text="${h.trans('hashtagcms::messages.join_discussion','Join the discussion and share your thoughts.')}">Join the discussion and share your thoughts.</p>
+                    </div>
+                    <form class="space-y-6" th:action="${h.path('comment/saveComment')}" method="post">
+                        <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
+                        <input type="hidden" name="category_id" th:value="${row['category_id']}"/>
+                        <input type="hidden" name="page_id" th:value="${row['id']}"/>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="space-y-2">
+                                <label for="_htcms_form_comment_name_" class="block text-xs font-bold text-slate-700 tracking-wide uppercase"
+                                       th:text="${h.trans('hashtagcms::modules.Name','Name')}">Name</label>
+                                <input id="_htcms_form_comment_name_" name="name" type="text" required
+                                       class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm"
+                                       th:placeholder="${h.trans('hashtagcms::modules.Please enter your full name','Please enter your full name')}"
+                                       th:value="${old != null and old['name'] != null ? old['name'] : (auth != null and auth.loggedIn ? auth.name : '')}"/>
+                            </div>
+                            <div class="space-y-2">
+                                <label for="_htcms_form_comment_email_" class="block text-xs font-bold text-slate-700 tracking-wide uppercase"
+                                       th:text="${h.trans('hashtagcms::modules.Email','Email')}">Email</label>
+                                <input id="_htcms_form_comment_email_" name="email" type="email" required
+                                       class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all text-sm"
+                                       th:placeholder="${h.trans('hashtagcms::modules.Please enter your email','Please enter your email')}"
+                                       th:value="${old != null and old['email'] != null ? old['email'] : (auth != null and auth.loggedIn ? auth.email : '')}"/>
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <label for="_htcms_form_comment_comment_" class="block text-xs font-bold text-slate-700 tracking-wide uppercase"
+                                   th:text="${h.trans('hashtagcms::messages.your_comment','Your Comment')}">Your Comment</label>
+                            <textarea id="_htcms_form_comment_comment_" name="comment" rows="6" required
+                                      class="w-full px-4 py-3 rounded-lg border border-slate-200 focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all resize-none text-sm"
+                                      th:placeholder="${h.trans('hashtagcms::messages.write_something','Write something...')}"
+                                      th:text="${old != null ? old['comment'] : ''}"></textarea>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-6 pt-2">
+                            <button class="modern-button w-full sm:w-auto" type="submit"
+                                    th:text="${h.trans('hashtagcms::messages.post_comment_btn','Post Comment')}">Post Comment</button>
+                            <div th:if="${results != null}"
+                                 class="px-4 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold border border-emerald-100 flex items-center gap-2">
+                                <i class="fa fa-check-circle"></i>
+                                <span th:text="${results['message']}">Comment has been posted.</span>
+                            </div>
+                        </div>
+                        <div th:if="${errors != null and !errors.isEmpty()}" class="p-4 bg-red-50 border border-red-100 rounded-lg mt-6">
+                            <ul class="list-disc list-inside text-xs text-red-600 space-y-1">
+                                <th:block th:each="e : ${errors}">
+                                    <li th:each="msg : ${e.value instanceof T(java.util.Collection) ? e.value : {e.value}}" th:text="${msg}">error</li>
+                                </th:block>
+                            </ul>
+                        </div>
+                    </form>
+                </div>
             </th:block>
             <div th:unless="${data != null and !data.isEmpty()}"
                  class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">

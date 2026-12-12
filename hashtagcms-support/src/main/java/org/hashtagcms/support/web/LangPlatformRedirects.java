@@ -71,7 +71,7 @@ public final class LangPlatformRedirects {
             return path;
         }
         if (path == null || path.isEmpty() || "/".equals(path)) {
-            return "/" + prefix + "/";
+            return "/" + prefix; // no trailing slash: it would be redirected to this
         }
         String p = path;
         String query = "";
@@ -81,7 +81,7 @@ public final class LangPlatformRedirects {
             p = p.substring(0, q);
         }
         String u = p.startsWith("/") ? p.substring(1) : p;
-        String full = u.isEmpty() ? "/" + prefix + "/" : "/" + prefix + "/" + u;
+        String full = u.isEmpty() ? "/" + prefix : "/" + prefix + "/" + u;
         full = full.replaceAll("/{2,}", "/");
         return full + query;
     }

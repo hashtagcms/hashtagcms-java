@@ -50,18 +50,27 @@ public class DefaultModuleCacheKeyStrategy implements ModuleCacheKeyStrategy {
      * one cache entry, and each post would show whichever one was cached first.
      */
     private static String requestValues(Module module, ModuleLoaderContext context) {
-        String keyMap = module.getDataKeyMap();
-        java.util.Map<String, Object> params = context.getQueryParameters();
-        if (keyMap == null || keyMap.isBlank() || params == null || params.isEmpty()) {
-            return "";
-        }
         StringBuilder sb = new StringBuilder();
-        for (String raw : keyMap.split(",")) {
-            String key = raw.trim();
-            if (key.isEmpty() || IN_KEY.contains(key) || !params.containsKey(key)) {
-                continue;
+        // The page's own values beyond the ids already in the key (URL pattern values such as link_rewrite or
+        // year): a query may bind any of them, listed in data_key_map or not, as in PHP.
+        java.util.Map<String, Object> vars = context.getQueryParameters();
+        if (vars != null) {
+            new java.util.TreeMap<>(vars).forEach((k, v) -> {
+                if (k != null && !IN_KEY.contains(k)) {
+                    sb.append('_').append(k).append('=').append(v);
+                }
+            });
+        }
+        // A UrlService module's data_key_map values come from the visitor (?limit=10).
+        String keyMap = module.getDataKeyMap();
+        java.util.Map<String, Object> visitor = context.getRequestParameters();
+        if ("UrlService".equalsIgnoreCase(module.getDataType()) && keyMap != null && visitor != null) {
+            for (String raw : keyMap.split(",")) {
+                String key = raw.trim();
+                if (!key.isEmpty() && visitor.get(key) != null) {
+                    sb.append("_r.").append(key).append('=').append(visitor.get(key));
+                }
             }
-            sb.append('_').append(key).append('=').append(params.get(key));
         }
         return sb.toString();
     }

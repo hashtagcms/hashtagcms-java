@@ -1,5 +1,6 @@
 package org.hashtagcms.core.model;
 
+import org.hibernate.annotations.SQLRestriction;
 import org.hashtagcms.core.model.BaseEntity;
 import org.hashtagcms.core.model.CrudTimeProp;
 import jakarta.persistence.*;
@@ -9,6 +10,7 @@ import java.io.Serializable;
 
 @EqualsAndHashCode(callSuper = true)
 @Entity
+@SQLRestriction("deleted_at IS NULL") // soft-deleted rows are hidden everywhere, like PHP SoftDeletes
 @Table(name = "zones")
 @Builder
 @AllArgsConstructor

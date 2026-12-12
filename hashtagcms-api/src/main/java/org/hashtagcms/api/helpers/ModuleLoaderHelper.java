@@ -56,28 +56,24 @@ public class ModuleLoaderHelper {
     private org.hashtagcms.support.httpclient.ServiceUrlGuard serviceUrlGuard;
 
     /**
-     * Extracts and resolves arguments for a module based on its data key map.
-     * The data key map should be a comma-separated list of keys that will be used
-     * to look up values in the module context.
+     * The values a Query or QueryService module's SQL can bind with {@code :name}: the page's context values.
      *
-     * @param module The module containing the data key map
-     * @param context The module loader context containing parameter values
-     * @return A map of argument names to their resolved values
+     * @param module The module (its data_key_map is not needed, as in PHP)
+     * @param context The module loader context
+     * @return the context values by name
      */
     public Map<String, Object> getArgsMap(final Module module, final ModuleLoaderContext context) {
+        // PHP (Results::findAndReplaceGlobalIds) binds every :name a query uses from the page's context values
+        // (site_id, lang_id, platform_id, category_id, URL pattern values), whatever data_key_map says, and
+        // never from the visitor's input. A name with no value stays unbound and the query fails, as in PHP.
         final Map<String, Object> args = new HashMap<>();
-
-        if (StringUtils.isNotBlank(module.getDataKeyMap())) {
-            List<String> keys = Arrays.stream(module.getDataKeyMap().split(","))
-                    .map(String::trim)
-                    .toList();
-            log.debug("Query params: {}", keys);
-
-            for (String key : keys) {
-                args.put(key, resolveArgumentValue(key, context));
-            }
+        if (context != null && context.getQueryParameters() != null) {
+            context.getQueryParameters().forEach((k, v) -> {
+                if (k != null && v != null) {
+                    args.put(k, v);
+                }
+            });
         }
-
         return args;
     }
 
@@ -145,21 +141,68 @@ public class ModuleLoaderHelper {
     public Object callModuleService(final LoadedModule loadedModule, final Module module,
                                   final ModuleLoaderContext context,
                                   final String apiUrl) throws Exception {
+        return callModuleService(loadedModule, module, context, apiUrl, null);
+    }
+
+    /**
+     * Calls a module's service the way PHP's ServiceModuleLoader does. The arguments sent are, later ones
+     * winning:
+     * <ol>
+     *   <li>the URL's own query string ({@code ?page=2&limit=4});</li>
+     *   <li>the module's service_params (not for QueryService, as in PHP);</li>
+     *   <li>UrlService only: each data_key_map key from the visitor's request ({@code ?limit=10}); a key the
+     *       visitor didn't send is left out, so the service uses its own default (PHP sends it as null);</li>
+     *   <li>{@code extraArgs}: QueryService with query_as=param, the first row of its query.</li>
+     * </ol>
+     * GET sends them in the query string, POST and PUT as the JSON body (PHP {@code Http::get/post($url, $args)}).
+     * Java also fills {@code :name} placeholders: UrlService from the visitor's values, other types from the
+     * page's context values (site_id, lang_id, ...) for the keys in data_key_map; {@code {{env.*}}} placeholders
+     * are resolved first.
+     */
+    public Object callModuleService(final LoadedModule loadedModule, final Module module,
+                                  final ModuleLoaderContext context,
+                                  final String apiUrl, final Map<String, ?> extraArgs) throws Exception {
         String modifiedUrl = placeholderResolver.resolve(apiUrl);
 
         HttpMethod methodType = HttpMethod.valueOf(module.getMethodType().toUpperCase());
         if (methodType == null) {
             throw new IllegalArgumentException("Invalid/Null method type for module");
         }
+        final String type = module.getDataType() == null ? "" : module.getDataType();
+        final boolean urlService = "UrlService".equalsIgnoreCase(type);
+        final boolean queryService = "QueryService".equalsIgnoreCase(type);
 
-        if (StringUtils.isNotBlank(module.getDataKeyMap())) {
-            List<String> keys = Arrays.stream(module.getDataKeyMap().split(","))
-                    .map(String::trim)
-                    .toList();
+        final List<String> keys = StringUtils.isBlank(module.getDataKeyMap()) ? List.of()
+                : Arrays.stream(module.getDataKeyMap().split(",")).map(String::trim).filter(k -> !k.isEmpty()).toList();
+        final Map<String, Object> source = urlService ? context.getRequestParameters() : context.getQueryParameters();
+        for (String key : keys) {
+            Object value = source == null ? null : source.get(key);
+            modifiedUrl = value == null ? dropUrlParam(modifiedUrl, key) : substituteUrlParam(modifiedUrl, key, value);
+        }
 
+        // Split the URL: its query string becomes the first layer of arguments.
+        int q = modifiedUrl.indexOf('?');
+        String baseUrl = q < 0 ? modifiedUrl : modifiedUrl.substring(0, q);
+        final Map<String, String> args = new LinkedHashMap<>(q < 0 ? Map.of() : parseServiceParams(modifiedUrl.substring(q + 1)));
+        if (!queryService) {
+            args.putAll(parseServiceParams(module.getServiceParams()));
+        }
+        if (urlService) {
             for (String key : keys) {
-                modifiedUrl = substituteUrlParam(modifiedUrl, key, resolveArgumentValue(key, context));
+                Object value = source == null ? null : source.get(key);
+                if (value == null) {
+                    args.remove(key);
+                } else {
+                    args.put(key, String.valueOf(value));
+                }
             }
+        }
+        if (extraArgs != null) {
+            extraArgs.forEach((k, v) -> {
+                if (k != null && v != null) {
+                    args.put(k, String.valueOf(v));
+                }
+            });
         }
 
         if (serviceUrlGuard != null) {
@@ -170,17 +213,35 @@ public class ModuleLoaderHelper {
         final String cbType = loadedModule.getAlias() + "_" + loadedModule.getId();
         circuitBreakerUtils.registerCB(cbType);
 
-        // service_params (a=1&b=2) go with the call, as in PHP: in the query string for GET (a name already in
-        // the URL is replaced), as the JSON body for POST and PUT.
-        final Map<String, String> serviceParams = parseServiceParams(module.getServiceParams());
-        final boolean hasParams = !serviceParams.isEmpty();
+        final boolean hasArgs = !args.isEmpty();
         final boolean sendsBody = methodType == HttpMethod.POST || methodType == HttpMethod.PUT;
 
-        return httpClientRequestExecutor.execute(cbType, methodType, new URI(modifiedUrl).toString(),
+        String body = httpClientRequestExecutor.execute(cbType, methodType, new URI(baseUrl).toString(),
                     CollectionUtils.isEmpty(headerList) ? null : headerList,
-                    hasParams && !sendsBody ? serviceParams : null,
-                    hasParams && sendsBody ? serviceParams : null,
+                    hasArgs && !sendsBody ? args : null,
+                    hasArgs && sendsBody ? args : null,
                     httpClient);
+        return decodeServiceBody(body);
+    }
+
+    /**
+     * PHP's {@code Http::get(...)->json()}: a JSON answer becomes lists and maps, so a view can read
+     * {@code data[0]['download_url']} and load-data sends it as JSON, not as one quoted string. An answer
+     * that is not JSON is kept as the text it was.
+     */
+    Object decodeServiceBody(String body) {
+        if (body == null || body.isBlank()) {
+            return body;
+        }
+        String t = body.trim();
+        if (!(t.startsWith("{") || t.startsWith("["))) {
+            return body;
+        }
+        try {
+            return (mapper != null ? mapper : new ObjectMapper()).readValue(t, Object.class);
+        } catch (Exception e) {
+            return body;
+        }
     }
 
     /** PHP {@code parse_str}: {@code a=1&b=two} into a map, keys and values URL-decoded, in order. */
@@ -206,6 +267,20 @@ public class ModuleLoaderHelper {
     }
 
 
+
+    /**
+     * Removes the {@code name=:key} pairs from a service URL's query string, and any other {@code :key}, for a key
+     * the visitor didn't pass: {@code https://x/list?page=2&limit=:limit} becomes {@code https://x/list?page=2}.
+     */
+    public static String dropUrlParam(String url, String key) {
+        if (url == null || key == null || key.isBlank()) {
+            return url;
+        }
+        String k = java.util.regex.Pattern.quote(key.trim());
+        String out = url.replaceAll("([?&])[^=&#?]+=:" + k + "(?![A-Za-z0-9_])&?", "$1")
+                .replaceAll(":" + k + "(?![A-Za-z0-9_])", "");
+        return out.replaceAll("[?&]+$", "").replace("?&", "?");
+    }
 
     /**
      * Replaces {@code :key} in a service URL with the URL-encoded value. Values come from the

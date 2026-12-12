@@ -14,6 +14,9 @@ import java.nio.charset.StandardCharsets;
 @ControllerAdvice(annotations = HashtagAdminController.class)
 public class AdminExceptionHandler {
 
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix:/admin}")
+    private String adminPrefix = "/admin";
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public String handleMaxUploadSizeExceeded(MaxUploadSizeExceededException e, HttpServletRequest request) {
         log.warn("[admin] Max upload size exceeded: {}", e.getMessage());
@@ -25,6 +28,6 @@ public class AdminExceptionHandler {
             String sep = referer.contains("?") ? "&" : "?";
             return "redirect:" + referer + sep + "_upload_error=" + encoded;
         }
-        return "redirect:/admin/gallery/create?_upload_error=" + encoded;
+        return "redirect:" + org.hashtagcms.support.web.ContextPaths.join(adminPrefix, "/gallery/create") + "?_upload_error=" + encoded;
     }
 }

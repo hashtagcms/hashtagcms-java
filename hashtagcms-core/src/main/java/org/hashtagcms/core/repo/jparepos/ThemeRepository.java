@@ -15,7 +15,7 @@ public interface ThemeRepository extends JpaRepository<Theme, Long> {
     Theme findThemeById(Long id);
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
-    @Query(value = "select * from themes th where th.id = :id", nativeQuery = true)
+    @Query(value = "select * from themes th where th.id = :id and th.deleted_at is null", nativeQuery = true)
     Theme findThemeByIdCached(Long id);
 
     @Query(value = "select * from themes th where th.site_id = :siteId and th.deleted_at is null", nativeQuery = true)

@@ -203,7 +203,7 @@ public class HomepageController {
         if (jdbcTemplate != null) {
             try {
                 categoryModules = jdbcTemplate.queryForList(
-                        "SELECT site_id, platform_id, category_id, hook_id, module_id, position, publish_status FROM module_site WHERE site_id = ? AND category_id = ? AND platform_id = ? ORDER BY position ASC",
+                        "SELECT site_id, platform_id, category_id, hook_id, module_id, position, publish_status FROM module_site WHERE site_id = ? AND category_id = ? AND platform_id = ? AND deleted_at IS NULL ORDER BY position ASC",
                         siteId, categoryId, platformId
                 );
             } catch (Exception ignored) {}
@@ -390,7 +390,7 @@ public class HomepageController {
     private void copyModules(long fromSiteId, long fromPlatformId, long fromCategoryId,
                              long toSiteId, long toPlatformId, long toCategoryId, Long userId) {
         List<Map<String, Object>> sourceModules = jdbcTemplate.queryForList(
-                "SELECT * FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ?",
+                "SELECT * FROM module_site WHERE site_id = ? AND platform_id = ? AND category_id = ? AND deleted_at IS NULL",
                 fromSiteId, fromPlatformId, fromCategoryId
         );
 

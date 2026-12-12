@@ -47,6 +47,12 @@ public class SiteConfigService {
     private SiteLangRepository siteLangRepository;
 
     @Autowired(required = false)
+    private org.hashtagcms.core.repo.jparepos.LangSiteRepository langSiteRepository;
+
+    @Autowired(required = false)
+    private CanonicalUrlService canonicalUrlService;
+
+    @Autowired(required = false)
     private org.hashtagcms.core.repo.jparepos.FestivalRepository festivalRepository;
 
     /**
@@ -178,7 +184,8 @@ public class SiteConfigService {
 
         DefaultData defaultData = DefaultData.builder()
                 .categoryId(site.getCategoryId())
-                .langId(langId)
+                // PHP: the site's default language (not the requested one), which the canonical URL leaves out.
+                .langId(site.getLangId() != null ? site.getLangId() : langId)
                 .platformId(site.getPlatformId())
                 .currencyId(site.getCurrencyId())
                 .countryId(site.getCountryId())
@@ -219,6 +226,16 @@ public class SiteConfigService {
                         placeholderResolver.resolve(siteProp.getValue()), siteProp.getGroupName()))
                 .toList();
 
+        // The canonical URL base (site prop canonical_base) is part of the config even when it is not public, as in PHP,
+        // where the site config carries every prop: the frontend builds its canonical links from it.
+        if (canonicalUrlService != null && propData.stream().noneMatch(pd -> org.hashtagcms.support.web.CanonicalUrl.BASE_PROP.equals(pd.getName()))) {
+            String canonicalBase = canonicalUrlService.canonicalBase(site);
+            if (canonicalBase != null && !canonicalBase.isBlank()) {
+                propData = new java.util.ArrayList<>(propData);
+                propData.add(new PropData(org.hashtagcms.support.web.CanonicalUrl.BASE_PROP, canonicalBase, "seo"));
+            }
+        }
+
         List<PlatformData> platformData = platforms.stream()
                 .map(platform -> platformDataMapper.convert(platform))
                 .toList();
@@ -230,7 +247,7 @@ public class SiteConfigService {
         return ConfigData.builder()
                 .site(siteTitleData)
                 .defaultData(defaultData)
-                .lang(langs.stream().map(langDataMapper::convert).toList())
+                .lang(siteLanguages(langs, site.getId()).stream().map(langDataMapper::convert).toList())
                 .categories(categories)
                 .zone(zoneList.stream().map(SiteConfigService::zoneData).toList())
                 .props(propData)
@@ -242,6 +259,23 @@ public class SiteConfigService {
                 .build();
     }
 
+
+    /**
+     * The site's languages (PHP {@code $siteData->language}: lang_site), by id; every language when none is linked.
+     * They drive the language switcher and the hreflang links, so a language the site does not offer is left out.
+     */
+    private List<Lang> siteLanguages(List<Lang> all, Long siteId) {
+        if (langSiteRepository == null || siteId == null) {
+            return all;
+        }
+        java.util.Set<Long> linked = new java.util.HashSet<>();
+        langSiteRepository.findByPkSiteIdAndDeletedAtIsNull(siteId).forEach(ls -> linked.add(ls.getPk().getLangId()));
+        if (linked.isEmpty()) {
+            return all;
+        }
+        return all.stream().filter(l -> l.getId() != null && linked.contains(l.getId()))
+                .sorted(java.util.Comparator.comparing(Lang::getId)).toList();
+    }
 
     /** PHP {@code ZoneResource}. */
     static ZoneData zoneData(Zone zone) {

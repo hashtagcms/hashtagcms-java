@@ -219,7 +219,7 @@ public class CmsModuleCommands {
         // ── Next steps ────────────────────────────────────────────────────────────
         out.append("\n\nNext steps:\n")
            .append("  1. Review the generated files").append(layout.monorepo ? "" : " under " + output + "/ and move them into your source tree").append(".\n")
-           .append("  2. Rebuild:  ./cms build   (or  mvn -DskipTests package)\n")
+           .append("  2. Rebuild:  ./htcms build   (or  mvn -DskipTests package)\n")
            .append("  3. Apply the migration: ./htcms cms:upgrade --migrate (or start with HTCMS_DB_MIGRATE=true).\n")
            .append("  4. Restart the app — the new module appears in the left-nav.\n");
         if (!withLang) {

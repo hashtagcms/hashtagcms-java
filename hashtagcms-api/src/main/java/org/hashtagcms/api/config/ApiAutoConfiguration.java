@@ -76,8 +76,11 @@ public class ApiAutoConfiguration {
     @ConditionalOnMissingBean(ContentGateway.class)
     public ContentGateway databaseContentGateway(SiteRepository siteRepository, ThemeRepository themeRepository,
                                                  LangRepository langRepository, PlatformRepository platformRepository,
-                                                 BlogLatestService blogLatestService) {
-        return new DatabaseContentGateway(siteRepository, themeRepository, langRepository, platformRepository, blogLatestService);
+                                                 BlogLatestService blogLatestService,
+                                                 org.springframework.beans.factory.ObjectProvider<org.hashtagcms.core.repo.jparepos.LangSiteRepository> langSites) {
+        DatabaseContentGateway gateway = new DatabaseContentGateway(siteRepository, themeRepository, langRepository, platformRepository, blogLatestService);
+        gateway.setLangSiteRepository(langSites.getIfAvailable());
+        return gateway;
     }
 
     @Bean

@@ -348,14 +348,14 @@ mvn -DskipTests -pl hashtagcms-app -am package    # the bundle jar only
 # or: mvn -DskipTests install                     # also copies every module to ~/.m2, for paths A, B, D, E and F
 ```
 
-The jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`. (`./cms build` does the same after rebuilding the
+The jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`. (`./htcms build` does the same after rebuilding the
 assets.)
 
 ### 2. Point it at a database
 
 Copy [`config/application.properties.example`](../config/application.properties.example) to
-`config/application.properties` and set your database. Both scripts, `./cms` (the server) and `./htcms` (the CMS
-commands), use it, and git ignores it. Every other setting keeps its default unless you set it there (see
+`config/application.properties` and set your database. `./htcms` (the server and the CMS
+commands) uses it, and git ignores it. Every other setting keeps its default unless you set it there (see
 [Configuration](03-configuration.md#your-settings-configapplicationproperties)).
 
 ```properties
@@ -384,7 +384,7 @@ admin. The first browser to open it owns the install; others see "installation i
 ### 4. Run and check
 
 ```bash
-./cms run     # in the background (./cms status, ./cms stop); or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+./htcms serve     # in the background (./htcms status, ./htcms stop); or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
 ```
 
 | What | URL |

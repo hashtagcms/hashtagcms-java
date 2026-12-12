@@ -41,6 +41,11 @@ public class CsrfProtectionMatcher implements RequestMatcher {
         if (path.equals("/cms/cache/clear")) {
             return false;
         }
+        // Page-view counting (HashtagCms.Analytics, often sent with navigator.sendBeacon, which can't add a token):
+        // it only bumps a read counter, like PHP's api kpi/v1/publish, which has no CSRF check either.
+        if (path.equals("/analytics/publish") || path.equals("/kpi/publish")) {
+            return false;
+        }
         boolean api = path.equals(apiPrefix) || path.startsWith(apiPrefix + "/");
         String method = request.getMethod() == null ? "GET" : request.getMethod().toUpperCase();
         if (!SAFE_METHODS.contains(method)) {

@@ -10,7 +10,7 @@
             <div class="mb-16" th:with="catLr=${firstStory['category_link_rewrite'] != null ? firstStory['category_link_rewrite'] : (firstStory['categoryLinkRewrite'] != null ? firstStory['categoryLinkRewrite'] : '')},
                                          storyLr=${firstStory['link_rewrite'] != null ? firstStory['link_rewrite'] : (firstStory['linkRewrite'] != null ? firstStory['linkRewrite'] : '')},
                                          storyPath=${catLr != '' ? catLr + '/' + storyLr : storyLr},
-                                         authorName=${firstStory['author'] != null ? firstStory['author'] : (firstStory['user_name'] ?: firstStory['userName'])}">
+                                         authorName=${firstStory['author']}">
                 <article class="modern-card group hover:shadow-2xl transition-all duration-500 overflow-hidden relative border-t-4 border-t-blue-600 bg-white">
                     <div class="p-10 lg:p-16 relative z-10">
                         <div class="flex flex-wrap items-center justify-start mb-6 gap-4">
@@ -67,7 +67,7 @@
                          th:with="sCatLr=${story['category_link_rewrite'] != null ? story['category_link_rewrite'] : (story['categoryLinkRewrite'] != null ? story['categoryLinkRewrite'] : '')},
                                   sStoryLr=${story['link_rewrite'] != null ? story['link_rewrite'] : (story['linkRewrite'] != null ? story['linkRewrite'] : '')},
                                   sStoryPath=${sCatLr != '' ? sCatLr + '/' + sStoryLr : sStoryLr},
-                                  sAuthor=${story['author'] != null ? story['author'] : (story['user_name'] ?: story['userName'])}"
+                                  sAuthor=${story['author']}"
                          class="modern-card group hover:shadow-xl transition-all duration-500 flex flex-col h-full bg-white relative">
                     <div class="p-8 flex-1 flex flex-col">
                         <div class="flex items-center justify-between mb-4">

@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  *   <li>{@code htcms.admin.version} (PHP {@code BE_RESOURCE_VERSION}): admin assets, {@code #adminAssets.asset()}</li>
  * </ul>
  * The values are written to {@code config/application.properties}; the running app reads them at start-up,
- * so restart it afterwards ({@code ./cms restart}).
+ * so restart it afterwards ({@code ./htcms restart}).
  *
  * <p>Example: {@code ./htcms cms:version-bump}, {@code ./htcms cms:version-bump --fe --set 3.1.2}</p>
  */
@@ -72,7 +72,7 @@ public class CmsVersionCommands {
             return "Could not update " + env + ": " + e.getMessage();
         }
         return out.append("Updated ").append(env.toAbsolutePath())
-                .append(". Restart the app (./cms restart) to use the new version.").toString();
+                .append(". Restart the app (./htcms restart) to use the new version.").toString();
     }
 
     /** The current date and time (ddMMyyyyHHmm, as the shipped defaults); with seconds if that is the current value. */

@@ -25,7 +25,8 @@ import java.util.Map;
  *   <li>Redis is optional and off by default. Unless {@code htcms.redis.enabled=true} (or the
  *       {@code REDIS_ENABLED=true} environment variable), the cache is the in-memory
  *       {@code simple} cache and Spring Boot's Redis auto-configuration is excluded, so the
- *       app starts and caches without a Redis server. An explicit {@code spring.cache.type}
+ *       app starts and caches without a Redis server ({@code caffeine} when Caffeine is on the
+ *       classpath, as it is with hashtagcms-core: a size limit and TTLs per cache). An explicit {@code spring.cache.type}
  *       still wins. With Redis on, connecting and each command time out after 2 seconds
  *       ({@code spring.data.redis.connect-timeout} / {@code spring.data.redis.timeout}), so a
  *       Redis outage cannot hold requests.</li>
@@ -66,7 +67,10 @@ public class HashtagCmsDefaultsEnvironmentPostProcessor implements EnvironmentPo
         if (!redisEnabled(environment)) {
             Map<String, Object> noRedis = new LinkedHashMap<>();
             if (environment.getProperty("spring.cache.type") == null) {
-                noRedis.put("spring.cache.type", "simple");
+                // Caffeine (size limit + TTLs, see core CacheLimitsConfig) when it is on the classpath.
+                noRedis.put("spring.cache.type", org.springframework.util.ClassUtils.isPresent(
+                        "com.github.benmanes.caffeine.cache.Caffeine", HashtagCmsDefaultsEnvironmentPostProcessor.class.getClassLoader())
+                        ? "caffeine" : "simple");
             }
             String exclude = environment.getProperty("spring.autoconfigure.exclude", "");
             noRedis.put("spring.autoconfigure.exclude", (exclude.isBlank() ? "" : exclude + ",")

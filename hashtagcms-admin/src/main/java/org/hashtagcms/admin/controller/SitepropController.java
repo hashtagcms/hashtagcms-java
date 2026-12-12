@@ -29,6 +29,20 @@ public class SitepropController extends BaseController<SiteProp, Long> {
     @Autowired private PlatformRepository platformRepository;
     @Autowired private HashtagCmsValidator validator;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    @Autowired private org.hashtagcms.core.repo.jparepos.SitePropRepository sitePropRepository;
+
+    /** Site properties the CMS manages itself; PHP {@code SiteProp::SYSTEM_PROPS}. */
+    static final java.util.Set<String> SYSTEM_PROPS = java.util.Set.of("site_installed");
+
+    /** PHP refuses to delete a system site property (SiteProp deleting listener); same answer here. */
+    @Override
+    protected String deleteDenied(Long id) {
+        if (id == null) return null;
+        return sitePropRepository.findById(id)
+                .filter(p -> SYSTEM_PROPS.contains(String.valueOf(p.getName())))
+                .map(p -> "This record is used by HashtagCMS itself and cannot be deleted.")
+                .orElse(null);
+    }
 
     public SitepropController(SitePropWrapper sitePropWrapper) {
         super(sitePropWrapper);
@@ -46,7 +60,7 @@ public class SitepropController extends BaseController<SiteProp, Long> {
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
                 "SELECT DISTINCT group_name FROM site_props WHERE site_id = ? " +
-                "AND group_name IS NOT NULL AND group_name != '' AND group_name LIKE ? ORDER BY group_name",
+                "AND group_name IS NOT NULL AND group_name != '' AND group_name LIKE ? AND deleted_at IS NULL ORDER BY group_name",
                 (rs, rowNum) -> rs.getString(1), site, term);
     }
 

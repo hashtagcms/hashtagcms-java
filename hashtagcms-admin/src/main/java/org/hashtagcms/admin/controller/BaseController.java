@@ -121,6 +121,9 @@ public abstract class BaseController<T, ID> {
     private org.hashtagcms.admin.service.PermissionService permissionService;
 
     @Autowired(required = false)
+    protected org.hashtagcms.admin.service.RequiredRecords requiredRecords;
+
+    @Autowired(required = false)
     protected org.hashtagcms.core.storage.MediaStorageService mediaStorageService;
 
     /** Reads the table's own column order for the CSV download; optional so mock-built tests keep working. */
@@ -402,12 +405,20 @@ public abstract class BaseController<T, ID> {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
                     .body(Map.of("id", String.valueOf(targetId), "success", false, "message", "This module does not delete records."));
         }
-        String denied = deleteDenied(targetId);
+        String denied = requiredRecordDenied(targetId);
+        if (denied == null) denied = deleteDenied(targetId);
         if (denied != null) {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
                     .body(Map.of("id", String.valueOf(targetId), "success", false, "message", denied));
         }
         return deleteOperations.delete(listingInfo, targetId, userOperations.getUserId());
+    }
+
+    /** Records HashtagCMS can't run without (record 1, a site's defaults, hooks/themes in use, core admin modules). */
+    protected String requiredRecordDenied(ID id) {
+        if (requiredRecords == null || id == null || listingInfo == null || listingInfo.dataSourceClass() == null) return null;
+        jakarta.persistence.Table table = listingInfo.dataSourceClass().getAnnotation(jakarta.persistence.Table.class);
+        return table == null ? null : requiredRecords.deleteDenied(table.name(), id);
     }
 
     /** Why this record may not be deleted by the signed-in user, or null when it may (a module's own rule). */

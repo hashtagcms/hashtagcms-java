@@ -4,7 +4,7 @@
 # Every setting already has a default inside the jar, so HashtagCMS runs with no file at all.
 # To change one, copy this file to config/application.properties (next to this one; git ignores
 # it) and uncomment the lines you need. Spring Boot reads config/application.properties from the
-# folder the app is started in, and ./cms and ./htcms start it from the project folder.
+# folder the app is started in, and ./htcms starts it from the project folder.
 #
 # Order of precedence, highest first:
 #   1. command-line arguments            java -jar app.jar --server.port=9090
@@ -48,6 +48,11 @@
 # spring.data.redis.port=6379
 # spring.data.redis.password=
 # htcms.cache.enabled=true
+# In-memory cache (default without Redis): entries per cache, and how long entries live (Redis uses the same TTLs).
+# htcms.cache.max-entries=10000
+# htcms.cache.ttl=4h
+# htcms.api.cache.load-data-ttl=14400
+# htcms.api.cache.load-config-ttl=14400
 # Background jobs: database (default, no extra server), redis (needs htcms.redis.enabled=true), sqs, or sync.
 # htcms.jobs.driver=database
 # htcms.jobs.consume=true
@@ -75,7 +80,7 @@
 # ------------------------------------------------------------------------------
 # ./htcms cms:version-bump writes these for you. Blank adds nothing.
 # htcms.frontend.version=
-# htcms.admin.version=071220261430
+# htcms.admin.version=101220261300
 
 # ------------------------------------------------------------------------------
 # 6. Paths and domains
@@ -88,6 +93,12 @@
 # htcms.admin.app-url=
 # Fixed host=context pairs, checked before the sites' own domains, e.g. www.example.com=my-site-context
 # htcms.frontend.domains=
+# SEO (docs/20): one address per page. 301 /en/web/x to /x when en and web are the site's defaults;
+# hreflang links when the site has more languages; /sitemap.xml. A site prop canonical_base fixes the URL base.
+# htcms.seo.redirect-default-prefix=true
+# htcms.seo.hreflang=true
+# htcms.seo.sitemap=true
+# htcms.seo.sitemap-cache-ttl=60m
 
 # ------------------------------------------------------------------------------
 # 7. Website data source (headless setups)
@@ -131,6 +142,8 @@
 # URL path of the media library in the admin and on the website. With s3, minio or gcs, the bucket's
 # public URL plus /media, e.g. https://my-bucket.s3.us-east-1.amazonaws.com/media
 # htcms.frontend.media-path=/storage/media
+# Google Tag Manager / gtag id; the website adds the gtag script when set (env GOOGLE_TAG_MANAGER_KEY)
+# htcms.frontend.google-tag-manager-key=
 # htcms.admin.media-path=/storage/media
 # Amazon S3, MinIO or any S3-compatible storage
 # htcms.storage.s3.bucket=

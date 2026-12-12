@@ -45,6 +45,7 @@ public class ApiClient {
     // The PHP API's paths; base URL includes the API prefix.
     public static final String SITE_CONFIGS = "/public/configs/v1/site-configs";
     public static final String LOAD_DATA = "/public/sites/v1/load-data";
+    public static final String SITEMAP = "/public/sites/v1/sitemap";
     public static final String BLOG_LATESTS = "/public/sites/v1/blog/latests";
     public static final String BLOG_STORY = "/public/sites/v1/blog/story";
     public static final String CONTACT = "/public/common/v1/contact";

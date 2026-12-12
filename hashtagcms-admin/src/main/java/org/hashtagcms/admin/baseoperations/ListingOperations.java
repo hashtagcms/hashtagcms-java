@@ -387,6 +387,9 @@ public class ListingOperations<T, ID> {
         List<Map<String, Object>> langs = new ArrayList<>();
         for (SiteLang siteLang : siteLangList) {
             Lang lang = siteLang.getLang();
+            if (lang == null) {
+                continue; // a soft-deleted language is not offered, as in PHP
+            }
             Map<String, Object> langData = objectMapper.convertValue(lang, new TypeReference<>() {});
             langData.put(Constants.PIVOT, Map.of(
                     "site_id", siteLang.getSiteLangId().getSiteId(),

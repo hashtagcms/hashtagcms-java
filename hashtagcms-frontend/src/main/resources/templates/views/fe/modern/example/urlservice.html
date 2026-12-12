@@ -1,10 +1,47 @@
-<section xmlns:th="http://www.thymeleaf.org" class="py-16 bg-white border-t border-slate-100">
+<section xmlns:th="http://www.thymeleaf.org" class="mt-10 mb-10 p-10 bg-modern-bg"
+         th:with="count=${data == null ? 0 : #lists.size(data)}">
     <div class="container mx-auto px-4 lg:px-12">
-        <div class="modern-card bg-white border-slate-100 shadow-sm p-10">
-            <p class="uppercase tracking-[0.2em] text-blue-600 text-[11px] font-bold mb-3">Example</p>
-            <h2 class="text-2xl font-bold text-slate-900 mb-2 tracking-tight">URL Service</h2>
-            <p class="text-slate-500 text-sm mb-6">Data fetched from an external URL/API.</p>
-            <pre class="bg-slate-50 border border-slate-100 rounded-lg p-4 text-xs text-slate-600 overflow-x-auto" th:text="${data != null ? data : (serviceData != null ? serviceData : h.trans('hashtagcms::messages.no_data','No data'))}">data</pre>
+        <div class="modern-card p-10">
+            <h2 class="text-xl font-bold text-modern-blue bg-blue-50/50 px-5 py-2.5 rounded-xl mb-6 inline-block tracking-tight" th:text="${module.dataType + ' ' + h.trans('hashtagcms::messages.module', 'Module')}">Custom Module</h2>
+            <p class="text-lg text-slate-600 mb-8 leading-relaxed font-medium"
+               th:utext="${h.transHtml('hashtagcms::messages.url_service_desc', null, {limit: '&lt;code class=&quot;text-modern-blue font-bold&quot;&gt;limit&lt;/code&gt;'})}">Called with your limit param.</p>
+            <div class="bg-modern-navy text-blue-400 font-mono p-5 rounded-2xl mb-10 overflow-x-auto text-sm border border-white/5 shadow-inner">
+                <strong class="text-slate-400" th:text="${h.trans('hashtagcms::messages.service_url')}">Service URL:</strong> <span class="ml-2">https://picsum.photos/v2/list?page=2&amp;limit=:limit</span>
+            </div>
+
+            <div class="flex flex-col md:flex-row md:items-center justify-between bg-blue-50/50 p-8 rounded-3xl border border-blue-100/50 mb-12 gap-6 shadow-sm">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-modern-blue shadow-sm border border-blue-100">
+                        <i class="fa fa-list-ol text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-modern-navy" th:text="${h.trans('hashtagcms::messages.total_results')}">Total results</h3>
+                        <p class="text-sm text-slate-500 font-medium"><span th:text="${h.trans('hashtagcms::messages.displaying')}">Displaying</span> <span class="text-modern-blue font-bold" th:text="${count}">0</span> <span th:text="${h.trans('hashtagcms::messages.items')}">items</span></p>
+                    </div>
+                </div>
+                <div class="text-slate-600 text-sm bg-white/80 py-3 px-5 rounded-2xl border border-blue-100/50 backdrop-blur-sm">
+                    <span class="font-bold text-modern-navy" th:text="${h.trans('hashtagcms::messages.try_changing_url')}">Try changing the URL</span>
+                    <a class="bg-slate-100 px-3 py-1 rounded-lg ml-2 text-modern-blue font-mono border border-slate-200 inline-block"
+                       th:with="u=${h.path(category != null and category.linkRewrite != null ? category.linkRewrite : 'example') + '?limit=10'}"
+                       th:href="${u}" th:text="${u}">/example?limit=10</a>
+                </div>
+            </div>
+
+            <div th:if="${count == 0}" class="bg-red-50 text-red-600 p-8 rounded-3xl border border-red-100 flex items-center gap-3">
+                <i class="fa fa-exclamation-triangle"></i>
+                <span th:text="${h.trans('hashtagcms::messages.service_error')}">The service did not answer.</span>
+            </div>
+            <div th:unless="${count == 0}" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
+                <div th:each="pic : ${data}" class="group relative overflow-hidden rounded-2xl shadow-sm hover:shadow-xl transition-all duration-500 bg-slate-100 border border-slate-100">
+                    <div class="aspect-square overflow-hidden">
+                        <img class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700" loading="lazy"
+                             th:src="${pic['download_url']}" th:alt="${h.trans('hashtagcms::messages.photo_by') + ' ' + pic['author']}" src="" alt="">
+                    </div>
+                    <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-modern-navy/90 to-transparent p-4 pt-10">
+                        <p class="text-[11px] text-white font-bold truncate tracking-tight" th:text="${pic['author']}">Author</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>

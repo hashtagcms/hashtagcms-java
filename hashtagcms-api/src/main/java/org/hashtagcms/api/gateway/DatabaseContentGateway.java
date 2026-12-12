@@ -71,7 +71,51 @@ public class DatabaseContentGateway implements ContentGateway {
     /** Languages are global in the database, so the site is not needed. */
     @Override
     public boolean isLanguage(String site, String isoCode) {
-        return isoCode != null && !isoCode.isBlank() && langRepository.findByIsoCodeCached(isoCode) != null;
+        if (isoCode == null || isoCode.isBlank()) {
+            return false;
+        }
+        org.hashtagcms.core.model.Lang lang = langRepository.findByIsoCodeCached(isoCode);
+        if (lang == null) {
+            return false;
+        }
+        // PHP LanguageResolver: only a language of this site is a language segment (/fr/... on an English-only site
+        // is a category path). A site with no language linked yet takes any language, as the URL builder does.
+        java.util.Set<Long> linked = siteLangIds(site);
+        return linked.isEmpty() || linked.contains(lang.getId());
+    }
+
+    private org.hashtagcms.core.repo.jparepos.LangSiteRepository langSiteRepository;
+
+    /** The site's language links, when the app has them (language segments are then the site's languages only). */
+    public void setLangSiteRepository(org.hashtagcms.core.repo.jparepos.LangSiteRepository langSiteRepository) {
+        this.langSiteRepository = langSiteRepository;
+    }
+
+    private record LangIds(java.util.Set<Long> ids, long until) {}
+
+    private final java.util.Map<String, LangIds> siteLangs = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The ids of the site's linked languages, kept for a minute (asked on every request). */
+    private java.util.Set<Long> siteLangIds(String site) {
+        if (langSiteRepository == null) {
+            return java.util.Set.of();
+        }
+        String context = sites.contextOrDefault(site);
+        if (context == null || context.isBlank()) {
+            return java.util.Set.of();
+        }
+        long now = System.currentTimeMillis();
+        LangIds cached = siteLangs.get(context);
+        if (cached != null && cached.until() > now) {
+            return cached.ids();
+        }
+        Site s = siteRepository.findByContextCached(context);
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        if (s != null) {
+            langSiteRepository.findByPkSiteIdAndDeletedAtIsNull(s.getId()).forEach(ls -> ids.add(ls.getPk().getLangId()));
+        }
+        siteLangs.put(context, new LangIds(ids, now + 60_000));
+        return ids;
     }
 
     /** Platforms are global in the database, so the site is not needed. */

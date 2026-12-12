@@ -38,17 +38,22 @@ language/platform parity: a POST to `/hi/web/login` is processed by Spring Secur
 `/example` — mirroring PHP, where the prefix is resolved globally by middleware.
 `renderSegments` reads the resolved lang/platform from those attributes (falling back to
 peeling the segments itself if the filter was bypassed, e.g. in unit tests). So these all
-resolve to the **same** page:
+resolve to the **same** page, and every spelling but one answers a **301** to that one (the
+canonical address: the site's default language and platform are left out; another language
+or platform keeps both; see [SEO: Canonical URLs, hreflang and the Sitemap](20-seo-canonical-urls-and-sitemap.md)):
 
-| URL | lang | platform | category |
-|---|---|---|---|
-| `/example` | default (`en`) | default (`web`) | `example` |
-| `/web/example` | default | `web` | `example` |
-| `/en/example` | `en` | default | `example` |
-| `/en/web/example` | `en` | `web` | `example` |
-| `/hi/web/example` | **`hi`** (Hindi) | `web` | `example` |
-| `/en/web/blog/my-post` | `en` | `web` | `blog/my-post` |
-| `/en/web/blog/2026/01/my-post` | `en` | `web` | `blog/2026/01/my-post` (any depth) |
+| URL | lang | platform | category | Answer |
+|---|---|---|---|---|
+| `/example` | default (`en`) | default (`web`) | `example` | 200 (canonical) |
+| `/web/example` | default | `web` | `example` | 301 → `/example` |
+| `/en/example` | `en` | default | `example` | 301 → `/example` |
+| `/en/web/example` | `en` | `web` | `example` | 301 → `/example` |
+| `/hi/example` | **`hi`** (Hindi) | default | `example` | 301 → `/hi/web/example` |
+| `/hi/web/example` | **`hi`** | `web` | `example` | 200 (canonical) |
+| `/blog/2026/01/my-post` | default | default | `blog/2026/01/my-post` (any depth) | 200 |
+
+Only a language linked to the site counts as a language segment (`/fr/...` on a site without
+French is a category path), as in PHP.
 
 Query params override URL parts: `?lang=` > URL segment > default (same for `platform`,
 `category`, `site`, `storeId`). `/en` or `/en/web` with no category renders the localized
@@ -62,16 +67,18 @@ their own more-specific prefixes (the filter also skips those roots). Unknown de
 resolve to a graceful **404**.
 
 ### Maintaining the prefix on links: `h.path(...)` (PHP `htcms_get_path`)
-When the current request carried a language or platform segment, the template link helper
-**keeps** the resolved `lang/platform` prefix on generated URLs so navigation stays in the
-same language/platform — the Java counterpart of PHP's `htcms_get_path` +
-`LayoutManager::hasLangOrPlatformInUrl()`:
+The template link helper builds links by the canonical rule, so navigation stays in the
+same language/platform and never links to an address that would be redirected — the Java
+counterpart of PHP's `htcms_get_path`:
 
 ```html
 <a th:href="${h.path('login')}">…</a>   <!-- on /hi/web/example → /ctx/hi/web/login -->
-<a th:href="${h.path('/')}">…</a>        <!-- on /hi/web/example → /ctx/hi/web/        -->
+<a th:href="${h.path('/')}">…</a>        <!-- on /hi/web/example → /ctx/hi/web       -->
 <a th:href="${h.path('login')}">…</a>   <!-- on /example (no prefix) → /ctx/login       -->
 ```
+
+`h.languageUrl('hi')` is the current page in another language (`/ctx/hi/web/example`, and
+`/ctx/example` for the default one).
 
 `HomeController` passes `langOrPlatformInUrl` to `PageRenderer.render(...)`, which binds the
 per-render helper to the `lang/platform` prefix (from the resolved page `meta`) via
@@ -141,7 +148,11 @@ For the resolved site/lang/platform/category it builds a `ContentResponse` whose
 - the category's **theme**, and — crucially — the theme's **hooks**, each populated with
   its ordered **modules** for this site/category/platform (from the `module_site` pivot).
 
-Results are cached (in memory, or in Redis with `REDIS_ENABLED=true`) per site+lang+platform+category;
+Results are cached (in memory with Caffeine, or in Redis with `REDIS_ENABLED=true`) per
+site+lang+platform+category, plus the request parameters a UrlService module on the site reads (other parameters,
+such as `?utm=...`, share the entry). Entries expire after `htcms.api.cache.load-data-ttl` (4 hours) and an admin
+change clears them at once; in memory each cache holds at most `htcms.cache.max-entries` (10000) entries
+([config reference](04-config-reference.md));
 on a cache miss the modules are computed in parallel on virtual threads (at most `htcms.executor.threads`,
 default 8, at once), each with the request's site and language context, and each by
 its loader (see §6), and a `ModuleLoadedEvent` / `PageLoadedEvent` is published (see §7).
@@ -215,8 +226,45 @@ asking for one.
 Each module view is a Thymeleaf template rendered with:
 `data` (module payload), `moduleProps`, `module`, `site`, `lang`, `category`,
 `h` (a theme-aware [`FrontendHelper`](../hashtagcms-frontend/src/main/java/org/hashtagcms/frontend/render/FrontendHelper.java)
-for `h.css()`, `h.js()`, `h.image()`, `h.asset()`), `auth` (`{loggedIn, name, staff}`), plus any request `extras`
+for `h.css()`, `h.js()`, `h.image()`, `h.asset()`, `h.trans(key, fallback)`, `h.transHtml(key, fallback, {name: '<b>x</b>'})`
+for a translation with `:name` placeholders printed with `th:utext` (the text is escaped, the values are not), and
+`h.prettyJson(value)`), `auth` (`{loggedIn, name, email, staff}`), plus any request `extras`
 (e.g. `errorMessage`, `redirect`).
+
+The theme layout also gets `performance` (PHP `htcms_get_performance()`): `configLoadTime`, `loadDataTime` and
+`pageRenderTime` in milliseconds. The modern layout prints the render time under the footer, as PHP does, and
+`%{cms.performance.render_time}%` in a module's output is replaced with it.
+
+### Scripts and styles from a module (PHP `@push`)
+A module view can put a script or style where the page wants it, as PHP's `@push('scripts')` / `@push('styles')`
+does: give the tag `data-stack="scripts"` (or `data-stack="styles"` on a `<style>` or `<link>`).
+
+```html
+<script data-stack="scripts">
+    if (typeof HashtagCms !== 'undefined' && HashtagCms.Contact) {
+        new HashtagCms.Contact({form: 'form[data-form="contact-form"]',
+            messageHolder: 'div[data-message-holder="contact-message-holder"]'});
+    }
+</script>
+```
+
+The renderer takes these tags out of the body, in page order, and the layout prints them: scripts at the end of
+the body (after the theme's footer scripts, so the SDK is loaded), styles in the head. A theme layout prints them
+with `th:utext="${stackScripts}"` and `th:utext="${stackStyles}"`. The modern Contact and Newsletter modules use it.
+
+### What every page sets up for scripts
+As in PHP, the modern layout sets:
+
+- `window.HashtagCms.configData.media` (`upload_path`, `http_path`), next to `_siteProps_`: the web SDK's `HashtagCms.AppConfig` reads it for media URLs (the CSRF token is in the `csrf-token` meta tag);
+- the read-count call `HashtagCms.Analytics.trackCmsPage({categoryId, pageId})` after the footer. It posts to the
+  app's own `/analytics/publish` (no CSRF token needed, like PHP's `kpi/v1/publish`). A page or category opts out
+  with `<script>window.__disable_tracking__ = 1</script>` in its header content;
+- Google Tag Manager, when `htcms.frontend.google-tag-manager-key` (env `GOOGLE_TAG_MANAGER_KEY`) is set.
+
+Form pages get `errors` (`{field: [message]}`) and `old` (the values typed, never a password) after a failed post,
+like PHP's `$errors` and `old()`: the modern login, register, reset-link and comment forms show each error under its
+field and keep the values. Page content can use the asset placeholders above; Blade code in content (which PHP runs)
+is not run in Java.
 
 ### Resilience
 Every module renders inside its own try/catch: a failing module degrades to an HTML
@@ -233,9 +281,41 @@ The module's `dataType` selects a loader
 |---|---|---|
 | **Static** | `static_module_contents` | payload **is** the content HTML; `viewName = no-view-needed` |
 | **Query** | a SQL query (`data_handler`), on the database named in Description if [declared](18-multiple-databases.md) | rows passed to the view as `data` |
-| **Service** | an external HTTP GET (`data_handler`) | with a resilience circuit breaker |
-| **QueryService / UrlService / ServiceLater** | service + query hybrids / deferred | external data with DB params or lazy loading |
+| **Service** | an external HTTP call (`data_handler`, GET or POST by `method_type`) | answer passed as `data`; with a resilience circuit breaker |
+| **UrlService** | like Service, plus the visitor's request parameters named in `data_key_map` | e.g. `/example?limit=10` calls the service with `limit=10` |
+| **QueryService** | a SQL query (`query_statement`) and a service (`data_handler`) | `query_as=data`: the view gets `data` (service) and `module.queryData` (rows); `query_as=param`: the first row is sent to the service |
+| **ServiceLater** | nothing on the server | the page calls the service from the browser |
 | **Custom** | app code | consumer-provided module logic |
+
+A service's JSON answer reaches the view as lists and maps (PHP `->json()`), so a template reads
+`${data[0]['download_url']}`; an answer that is not JSON stays text. A module that fails to load or render is
+left out of the page and logged.
+
+### Where a module's values come from
+
+As in PHP, there are two sources, kept apart:
+
+- **The page's context values**: `site_id`, `lang_id`, `platform_id`, `category_id`, `store_id`, `iso_code`,
+  `platform_name` and the category's URL pattern values (`link_rewrite`, `year`, ... from a pattern such as
+  `{link_rewrite}`).
+- **The visitor's request parameters**: the query string or form body (PHP `request()->input()`).
+
+How each type uses them:
+
+| Type | SQL `:name` | Arguments sent to the service (later ones win) |
+|---|---|---|
+| **Query** | every `:name` the SQL uses, from the context values (whether `data_key_map` lists it or not); never the visitor's input | – |
+| **Service** | – | the URL's own query string, then `service_params` |
+| **UrlService** | – | the URL's own query string, then `service_params`, then each `data_key_map` key from the visitor's request. A key the visitor didn't send is left out, so the service uses its own default. `limit=:limit` in the URL is filled the same way. |
+| **QueryService** | as Query | `query_as=data`: the URL's own query string. `query_as=param`: the URL's query string, then the first row's columns. `service_params` are not used (as in PHP). |
+
+GET sends the arguments in the query string; POST and PUT send all of them, the URL's own query string included,
+as the JSON body (PHP `Http::post($url, $args)`). Java also fills `:name` placeholders in the URL path
+(`/users/:id`): from the visitor's values for UrlService, from the context values for the other types.
+`{{env.NAME}}` placeholders in the URL are resolved first ([configuration](03-configuration.md)).
+
+So a story at `/blog/my-post` always reads `my-post`: `?link_rewrite=other` cannot change a query. And
+`?limit=10` reaches only a UrlService module whose `data_key_map` names `limit`.
 
 ## 7. Events (extensibility)
 
@@ -286,6 +366,10 @@ Public POST endpoints backing page forms:
 | `htcms.frontend.version` | *(blank)* | frontend asset version, added as `?v=` (env `FE_RESOURCE_VERSION`) |
 | `htcms.frontend.domains` | *(blank)* | `host=context` pairs checked before the sites' own domains |
 | `htcms.frontend.data.mode` | `database` | `database` (in-process) or `api` (HTTP, no database) |
+| `htcms.frontend.google-tag-manager-key` | *(blank)* | Google Tag Manager id; adds the gtag script (env `GOOGLE_TAG_MANAGER_KEY`) |
+| `htcms.seo.redirect-default-prefix` | `true` | 301 other spellings of a page's prefix to its canonical address |
+| `htcms.seo.hreflang` | `true` | hreflang + x-default links in pages, load-data and the sitemap |
+| `htcms.seo.sitemap` | `true` | serve `/sitemap.xml` |
 
 See [04-config-reference.md](04-config-reference.md) for the full list.
 

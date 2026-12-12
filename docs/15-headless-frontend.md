@@ -169,7 +169,9 @@ the trip. So the frontend keeps its own copy, as PHP does:
 | Page data | site + lang + platform + category + query parameters | 30 minutes (PHP: `external_data_cache_ttl`) | `htcms.frontend.data.data-cache-ttl=30m` |
 
 - It uses the app's normal Spring cache, so Redis works when Redis is configured and
-  memory is used otherwise.
+  memory (Caffeine, at most `htcms.cache.max-entries` entries per cache) is used otherwise.
+- The visitor's query string goes to the API's load-data with the page, so a UrlService module gets it
+  (`?limit=10`), as in PHP.
 - Only successful answers are cached. Errors and timeouts are never cached.
 - Signed-in users and form posts are never served from the page cache.
 - The `htcms.cache.enabled=false` switch turns it off too (PHP: `enable_cache=false`).
@@ -287,6 +289,7 @@ Hindi and Chinese translations (Java reads PHP's translation files, converted to
 | Module data | `GET /service/v1/load-module` | Yes |
 | Blog listing | `GET /sites/v1/blog/latests` | Yes |
 | Blog story | `GET /sites/v1/blog/story` (`category`, `link_rewrite`; 404 when there is none) | Yes, since step 4 (Java and PHP) |
+| Sitemap (`/sitemap.xml`) | `GET /sites/v1/sitemap` (`site`) | Yes (Java and PHP) |
 | Login, logout, register | `POST /user/v1/login`, `/logout`, `/register` | Yes |
 | Current user, profile | `GET /user/v1/me`, `POST /user/v1/profile` | Yes |
 | Contact, newsletter | `POST /common/v1/contact`, `/common/v1/newsletter` | Yes |

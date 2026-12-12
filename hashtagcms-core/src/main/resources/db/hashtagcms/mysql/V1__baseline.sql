@@ -345,7 +345,9 @@ CREATE TABLE `galleries` (
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   `deleted_at` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `galleries_site_id_foreign` (`site_id`),
+  CONSTRAINT `galleries_site_id_foreign` FOREIGN KEY (`site_id`) REFERENCES `sites` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -875,7 +877,9 @@ CREATE TABLE `site_props` (
 /*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `site_user` (
   `site_id` bigint unsigned NOT NULL,
-  `user_id` bigint unsigned NOT NULL
+  `user_id` bigint unsigned NOT NULL,
+  KEY `site_user_site_id_foreign` (`site_id`),
+  CONSTRAINT `site_user_site_id_foreign` FOREIGN KEY (`site_id`) REFERENCES `sites` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

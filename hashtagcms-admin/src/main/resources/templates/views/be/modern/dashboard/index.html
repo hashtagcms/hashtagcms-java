@@ -16,7 +16,7 @@
                 <info-box th:data-title="${row.label}"
                           th:data-sub-title="${row.total == 0 ? '' : row.total}"
                           th:data-icon-css="${row.icon}"
-                          th:data-link="@{/admin/{link}(link=${row.link})}"
+                          th:data-link="@{${adminPrefix} + '/{link}'(link=${row.link})}"
                           th:data-color-index="${iter.count % 5}">
                 </info-box>
             </div>

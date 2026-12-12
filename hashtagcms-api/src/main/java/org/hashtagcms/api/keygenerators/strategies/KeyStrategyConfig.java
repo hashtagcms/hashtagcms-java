@@ -57,8 +57,15 @@ public class KeyStrategyConfig {
      */
     @Bean
     @ConditionalOnMissingBean(LoadDataCacheKeyStrategy.class)
-    public LoadDataCacheKeyStrategy loadDataCacheKeyStrategy() {
-        return new DefaultLoadDataCacheKeyStrategy();
+    public LoadDataCacheKeyStrategy loadDataCacheKeyStrategy(UrlServiceParamKeys urlServiceParamKeys) {
+        return new DefaultLoadDataCacheKeyStrategy(urlServiceParamKeys);
+    }
+
+    /** The visitor parameters a page can depend on (UrlService data_key_map keys), for the load-data cache key. */
+    @Bean
+    public UrlServiceParamKeys urlServiceParamKeys(
+            org.springframework.beans.factory.ObjectProvider<org.springframework.jdbc.core.JdbcTemplate> jdbc) {
+        return new UrlServiceParamKeys(jdbc);
     }
 
 }
