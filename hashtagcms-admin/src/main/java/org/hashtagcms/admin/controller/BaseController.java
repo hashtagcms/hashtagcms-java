@@ -952,6 +952,21 @@ public abstract class BaseController<T, ID> {
         return "edit".equals(data.get("actionPerformed"));
     }
 
+    /** The id of the record being edited, or null for a new one: what {@code Rule.unique(...).ignore(...)} takes. */
+    protected ID editingId(Map<String, Object> data) {
+        return isEdit(data) ? parseId(data) : null;
+    }
+
+    /** A submitted number as a Long, or null when it is missing or not a whole number (its own rule reports that). */
+    protected static Long longOrNull(Object value) {
+        if (value == null) return null;
+        try {
+            return Long.valueOf(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     protected String capitalize(String s) {
         if (s == null || s.isEmpty()) return s;
         return Character.toUpperCase(s.charAt(0)) + s.substring(1);

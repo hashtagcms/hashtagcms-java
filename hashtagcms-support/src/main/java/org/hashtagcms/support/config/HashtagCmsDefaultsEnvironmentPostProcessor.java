@@ -62,7 +62,16 @@ public class HashtagCmsDefaultsEnvironmentPostProcessor implements EnvironmentPo
                         "spring.data.redis.timeout", "2s",
                         // HashtagCMS keeps no Spring Data repositories in Redis: skip the scan
                         // that logs one line per JPA repository.
-                        "spring.data.redis.repositories.enabled", "false")));
+                        "spring.data.redis.repositories.enabled", "false",
+                        // Health checks: /actuator/health/liveness (the app is running) and
+                        // /actuator/health/readiness (it can serve: started and, where there is one,
+                        // the database answers). Only health is exposed, without details.
+                        "management.endpoint.health.probes.enabled", "true",
+                        "management.endpoint.health.group.readiness.include", "readinessState,db",
+                        // A website in api mode has no database: no "db" to check there.
+                        "management.endpoint.health.validate-group-membership", "false",
+                        // Mail falls back to sendmail, so an SMTP server that is down is not "unhealthy".
+                        "management.health.mail.enabled", "false")));
 
         if (!redisEnabled(environment)) {
             Map<String, Object> noRedis = new LinkedHashMap<>();

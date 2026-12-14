@@ -32,16 +32,4 @@ class ModuleSaveRulesTest {
         assertThat(ModuleController.viewName("story 2")).isEqualTo("story2");
         assertThat(ModuleController.viewName("Header")).isEqualTo("header");
     }
-
-    @Test
-    void aliasIsUniqueWithinTheSiteIgnoringItselfAndDeletedRows() {
-        jdbc.answer = 1;
-        assertThat(controller.aliasTaken(2L, "MODULE_X", 9L)).isTrue();
-        assertThat(jdbc.sql).contains("FROM modules").contains("site_id = ?").contains("alias = ?")
-                .contains("deleted_at IS NULL").contains("id <> ?");
-        assertThat(jdbc.args).containsExactly(2L, "MODULE_X", 9L);
-        jdbc.answer = 0;
-        assertThat(controller.aliasTaken(2L, "MODULE_X", null)).isFalse();
-        assertThat(jdbc.args).containsExactly(2L, "MODULE_X", 0L);
-    }
 }

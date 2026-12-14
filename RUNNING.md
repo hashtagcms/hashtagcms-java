@@ -56,9 +56,10 @@ never turns the `dev` profile on.
 | What | URL |
 |---|---|
 | Website | `http://localhost:8082/hashtag-cms/` |
-| Admin panel | `http://localhost:8082/hashtag-cms/admin` (sign-in page: `/hashtag-cms/login`) |
+| Admin panel | `http://localhost:8082/hashtag-cms/admin` (sign-in page: `/hashtag-cms/admin/login`) |
 | REST API | `http://localhost:8082/hashtag-cms/api/hashtagcms/` |
 | Health check | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
+| Probes | `http://localhost:8082/hashtag-cms/actuator/health/liveness` and `.../actuator/health/readiness` |
 
 The port is `server.port` (default 8082) and the path is `server.servlet.context-path` (default `/hashtag-cms`; set
 it to `/` to serve from the root), in `config/application.properties` or as the environment variables `SERVER_PORT`

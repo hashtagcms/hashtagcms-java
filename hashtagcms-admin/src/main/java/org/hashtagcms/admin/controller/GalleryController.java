@@ -1,5 +1,6 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.GalleryWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -410,7 +411,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
             // Add mode
             boolean hasExplicitPath = request.containsKey("path") && request.get("path") != null && !request.get("path").toString().isBlank();
             if (files.isEmpty() && !hasExplicitPath) {
-                return formWithErrors(request, model, "Please choose at least one file.");
+                return formWithErrors(request, model, Map.of("image", AdminMessages.get("admin.choose_file")));
             }
 
             if (!files.isEmpty()) {

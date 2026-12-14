@@ -143,10 +143,9 @@ public class BackgroundJobs {
         }
     }
 
-    /** Creates the job tables if needed and starts this server's queue (once). */
+    /** Starts this server's queue (once). */
     synchronized JobQueue ensureStarted() {
         if (queue != null) return queue;
-        BackgroundJobSchema.ensure(dataSource);
         JobQueue built = createQueue();
         built.start(this::attempt, consume);
         if (consume && !(built instanceof DatabaseJobQueue)) {

@@ -8,9 +8,6 @@ host application's own Flyway:
 - **History table:** `htcms_schema_history`, never the host's `flyway_schema_history`.
 - **Existing databases:** on a database that already has the host's tables, the baseline
   is version 0, so `V1__baseline.sql` still runs and creates the CMS tables beside them.
-- **Older installs:** a database installed before the CMS had its own history table
-  (CMS history in `flyway_schema_history`) is picked up at the last CMS version recorded
-  there, so nothing runs twice.
 
 They run from `cms:install` (bundle, or `java -jar my-app.jar cms:install` in an app built
 on the modules), the web installer, `cms:upgrade --migrate`, and at startup when
@@ -38,9 +35,10 @@ transaction. The SQLite baseline is a translation of the PostgreSQL one: generat
 foreign keys and CHECK constraints sit inside `CREATE TABLE`, since SQLite cannot add them
 later.
 
-`V1__baseline.sql` is the full structure of the reference schema (all tables and foreign
-keys; the MySQL one is wrapped in `SET FOREIGN_KEY_CHECKS=0/1` so create order is
-irrelevant), kept in sync with the JPA entities.
+`V1__baseline.sql` is the whole 1.0.0 schema: every table and foreign key (the MySQL one
+is wrapped in `SET FOREIGN_KEY_CHECKS=0/1` so create order is irrelevant), the background
+job tables (`scheduled_tasks`, `background_jobs`) and the seven default module types. It is
+kept in sync with the JPA entities.
 
 **Policy: released migrations are frozen.** Every schema change, including to tables the
 baseline already created, ships as a new `V2__`, `V3__`, ... migration, never as an edit

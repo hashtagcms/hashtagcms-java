@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.StaticModuleContentWrapper;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
@@ -43,19 +45,19 @@ public class StaticmoduleController extends BaseController<StaticModuleContent, 
      */
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
-        var validation = validator.validate(request, Map.of(
+        String alias = java.util.Objects.toString(request.get("alias"), "").trim().toUpperCase(java.util.Locale.ROOT);
+        Map<String, Object> data = new java.util.HashMap<>(request);
+        data.put("alias", alias); // checked as it is saved: upper case
+        var validation = validator.validate(data, Map.of(
                 "site_id", "required|numeric",
-                "alias", "required|max:60",
+                "alias", java.util.List.of("required", "max:60",
+                        Rule.unique("static_module_contents").where("site_id", longOrNull(request.get("site_id")))
+                                .whereNull("deleted_at").ignore(editingId(request))),
                 "lang_title", "required|max:255",
                 "lang_content", "required"
-        ));
+        ), Map.of("alias.unique", AdminMessages.get("admin.alias_taken.static_module", alias)));
         if (validation.fails()) return validationError(validation, request, model);
-
-        String alias = request.get("alias").toString().trim().toUpperCase(java.util.Locale.ROOT);
         Long siteId = Long.valueOf(request.get("site_id").toString().trim());
-        if (aliasTaken(siteId, alias, isEdit(request) ? parseId(request) : null)) {
-            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another static module of this site.");
-        }
 
         Map<String, Object> saveData = pick(request, "id");
         saveData.put("alias", alias);
@@ -69,13 +71,5 @@ public class StaticmoduleController extends BaseController<StaticModuleContent, 
                 "content", request.getOrDefault("lang_content", "")
         );
         return saveWithLang(request, saveData, langData, model);
-    }
-
-    /** True when another live static module of the site already uses this alias. */
-    boolean aliasTaken(Long siteId, String alias, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM static_module_contents WHERE site_id = ? AND alias = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, siteId, alias, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 }

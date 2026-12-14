@@ -4,26 +4,6 @@
 SET FOREIGN_KEY_CHECKS=0;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `cache` (
-  `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `value` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `expiration` bigint NOT NULL,
-  PRIMARY KEY (`key`),
-  KEY `cache_expiration_index` (`expiration`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `cache_locks` (
-  `key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `owner` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `expiration` bigint NOT NULL,
-  PRIMARY KEY (`key`),
-  KEY `cache_locks_expiration_index` (`expiration`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `categories` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `parent_id` bigint unsigned DEFAULT NULL,
@@ -148,6 +128,7 @@ CREATE TABLE `cms_modules` (
   `parent_id` int DEFAULT NULL,
   `icon_css` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `package` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'Package identifier (e.g., hashtagcms-pro)',
+  `menu_group` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `list_view_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `edit_view_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `position` int DEFAULT NULL,
@@ -400,36 +381,6 @@ CREATE TABLE `hooks` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `job_batches` (
-  `id` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `total_jobs` int NOT NULL,
-  `pending_jobs` int NOT NULL,
-  `failed_jobs` int NOT NULL,
-  `failed_job_ids` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `options` mediumtext COLLATE utf8mb4_unicode_ci,
-  `cancelled_at` int DEFAULT NULL,
-  `created_at` int NOT NULL,
-  `finished_at` int DEFAULT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `jobs` (
-  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
-  `queue` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `payload` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `attempts` tinyint unsigned NOT NULL,
-  `reserved_at` int unsigned DEFAULT NULL,
-  `available_at` int unsigned NOT NULL,
-  `created_at` int unsigned NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `jobs_queue_index` (`queue`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
 CREATE TABLE `lang_site` (
   `site_id` bigint unsigned NOT NULL,
   `lang_id` bigint unsigned NOT NULL,
@@ -536,15 +487,6 @@ CREATE TABLE `microsites` (
   KEY `microsites_site_id_foreign` (`site_id`),
   CONSTRAINT `microsites_site_id_foreign` FOREIGN KEY (`site_id`) REFERENCES `sites` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `migrations` (
-  `id` int unsigned NOT NULL AUTO_INCREMENT,
-  `migration` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `batch` int NOT NULL,
-  PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=51 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -1065,4 +1007,71 @@ CREATE TABLE `zones` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
+
+-- Durable background jobs (site clone, language copy). scheduled_tasks is db-scheduler's queue:
+-- one row per pending job, claimed by one server at a time and handed to another if that server
+-- stops sending heartbeats. background_jobs keeps each job's status, progress and results for the
+-- admin to read from any server; finished rows are removed after htcms.jobs.retention-days.
+CREATE TABLE scheduled_tasks (
+    task_name            varchar(100) NOT NULL,
+    task_instance        varchar(100) NOT NULL,
+    task_data            blob,
+    execution_time       timestamp(6) NOT NULL,
+    picked               boolean      NOT NULL,
+    picked_by            varchar(50),
+    last_success         timestamp(6) NULL,
+    last_failure         timestamp(6) NULL,
+    consecutive_failures int,
+    last_heartbeat       timestamp(6) NULL,
+    version              bigint       NOT NULL,
+    priority             smallint,
+    PRIMARY KEY (task_name, task_instance),
+    INDEX scheduled_tasks_execution_time_idx (execution_time),
+    INDEX scheduled_tasks_last_heartbeat_idx (last_heartbeat),
+    INDEX scheduled_tasks_priority_execution_time_idx (priority, execution_time)
+);
+
+CREATE TABLE background_jobs (
+    id           varchar(64)  NOT NULL,
+    job_type     varchar(40)  NOT NULL,
+    status       varchar(20)  NOT NULL,
+    payload      text,
+    step         int          NOT NULL DEFAULT 0,
+    total_steps  int          NOT NULL DEFAULT 0,
+    step_name    varchar(100),
+    step_message varchar(255),
+    results      longtext,
+    message      text,
+    attempts     int          NOT NULL DEFAULT 0,
+    created_by   bigint       NULL,
+    created_at   timestamp(6) NULL,
+    started_at   timestamp(6) NULL,
+    finished_at  timestamp(6) NULL,
+    updated_at   timestamp(6) NULL,
+    PRIMARY KEY (id),
+    INDEX background_jobs_status_updated_idx (status, updated_at)
+);
+
+-- The module form's Data Type list: PHP's seven default module types.
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Static', 'Static Content', 'fa fa-database', 'Reads data from the static_module_contents table. Enter the CONTENT_ALIAS value in the Data Handler field to identify which static content to load.', 'Data Handler → CONTENT_ALIAS', 'e.g. HERO_BANNER_CONTENT', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Query', 'Database Query', 'fa fa-code', 'Write a raw MySQL SELECT query directly in the Data Handler field. The system will execute it and pass the result set to the view.', 'Data Handler → MySQL query', 'e.g. SELECT * FROM articles WHERE site_id=:site_id AND status=1', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Service', 'External Service (API)', 'fa fa-globe', 'Write the external service/API URL in the Data Handler field. The system will call that endpoint and pass the JSON response to the view.', 'Data Handler → Service URL', 'e.g. https://api.example.com/v1/articles', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Custom', 'Custom Logic', 'fa fa-puzzle-piece', 'Renders the module view directly. A PHP class reference is optional — if provided, its return value is passed to the view as data.', 'Data Handler → Class reference (optional)', 'e.g. App\\Handlers\\MyHandler', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('QueryService', 'Query + Service', 'fa fa-exchange', 'Hybrid type: put the external service URL in the Data Handler field, and write the MySQL query in the Query field.', 'Data Handler → URL  |  Query → MySQL', 'e.g. https://api.example.com/v1/search', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('UrlService', 'URL Service', 'fa fa-link', 'Similar to Service, but automatically reads parameters from the current request URL and appends them to the API call.', 'Data Handler → Service URL (URL params auto-injected)', 'e.g. https://api.example.com/v1/detail', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('ServiceLater', 'Lazy Load Service', 'fa fa-clock-o', 'The system will not call the API immediately. Instead, it passes the service URL directly to the view so the frontend can call it on demand.', 'Data Handler → Service URL (passed to view, not called)', 'e.g. https://api.example.com/v1/products', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
 SET FOREIGN_KEY_CHECKS=1;

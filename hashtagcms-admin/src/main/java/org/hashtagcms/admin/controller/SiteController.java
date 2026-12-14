@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.support.exceptions.ResourceNotFoundException;
@@ -117,24 +119,21 @@ public class SiteController extends BaseController<Site, Long> {
         request = new java.util.HashMap<>(request);
         request.remove("favicon"); // only an uploaded file may set it
 
-        var validation = validator.validate(request, Map.of(
-                "name",       "required|max:100",
-                "domain",     "required|max:255",
-                "context",    "required|max:40",
-                "lang_title", "required|max:255"
-        ));
-        if (validation.fails()) {
-            String errorMsg = String.join("<br/>", validation.getErrors().values());
-            return formWithErrors(request, model, errorMsg);
-        }
         // PHP: domain and context are unique among live sites.
-        Long ownId = isEdit(request) ? parseId(request) : 0L;
+        Map<String, Object> data = new java.util.HashMap<>(request);
+        Map<String, String> messages = new java.util.HashMap<>();
         for (String column : List.of("domain", "context")) {
-            String value = String.valueOf(request.get(column)).trim();
-            if (siteValueTaken(column, value, ownId)) {
-                return formWithErrors(request, model, "The " + column + " \"" + value + "\" is already used by another site.");
-            }
+            String value = Objects.toString(request.get(column), "").trim();
+            data.put(column, value);
+            messages.put(column + ".unique", AdminMessages.get("admin.site_value_taken", column, value));
         }
+        var validation = validator.validate(data, Map.of(
+                "name",       "required|max:100",
+                "domain",     List.of("required", "max:255", Rule.unique("sites").whereNull("deleted_at").ignore(editingId(request))),
+                "context",    List.of("required", "max:40", Rule.unique("sites").whereNull("deleted_at").ignore(editingId(request))),
+                "lang_title", "required|max:255"
+        ), messages);
+        if (validation.fails()) return validationError(validation, request, model); // each error under its field, like PHP
 
         Map<String, Object> saveData = pick(request,
                 "name", "domain", "context", "id", "under_maintenance",
@@ -155,7 +154,7 @@ public class SiteController extends BaseController<Site, Long> {
             String faviconPath = imageFieldValue("site", favicon, "favicon", request);
             if (faviconPath != null) saveData.put("favicon", faviconPath);
         } catch (IllegalArgumentException e) {
-            return formWithErrors(request, model, e.getMessage());
+            return formWithErrors(request, model, Map.of("favicon", e.getMessage()));
         }
 
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
@@ -172,15 +171,6 @@ public class SiteController extends BaseController<Site, Long> {
             }
         }
         return view;
-    }
-
-    /** True when another live site already uses {@code value} in {@code column} (domain or context). */
-    boolean siteValueTaken(String column, String value, Long ownId) {
-        if (!"domain".equals(column) && !"context".equals(column)) throw new IllegalArgumentException(column);
-        Integer n = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM sites WHERE " + column + " = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, value, ownId != null ? ownId : 0L);
-        return n != null && n > 0;
     }
 
     // ── Settings panel ───────────────────────────────────────────────────────────

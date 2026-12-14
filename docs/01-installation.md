@@ -187,7 +187,7 @@ Every key is in the [Configuration Reference](04-config-reference.md).
 | Website | `http://localhost:8080/` |
 | Admin | `http://localhost:8080/admin` (sends you to `/admin/login`; sign in with the admin from `cms:install`) |
 | API | `http://localhost:8080/api/hashtagcms/health-check` answers `{"result":"okay"}` |
-| Health | `http://localhost:8080/health` answers `Health check OK` |
+| Health | `http://localhost:8080/health` answers `Health check OK`; for Docker or Kubernetes, `/actuator/health/liveness` and `/actuator/health/readiness` ([Health checks](03-configuration.md#health-checks)) |
 
 ---
 
@@ -392,7 +392,7 @@ admin. The first browser to open it owns the install; others see "installation i
 | Website | `http://localhost:8082/hashtag-cms/` |
 | Admin | `http://localhost:8082/hashtag-cms/admin` |
 | API | `http://localhost:8082/hashtag-cms/api/hashtagcms/health-check` |
-| Health | `http://localhost:8082/hashtag-cms/health` (works before install too) |
+| Health | `http://localhost:8082/hashtag-cms/health` (works before install too); probes at `/hashtag-cms/actuator/health/liveness` and `/hashtag-cms/actuator/health/readiness` |
 
 The port is `server.port` (8082) and the path is `server.servlet.context-path` (`/hashtag-cms`; set `/` to serve
 from the root), both in `config/application.properties`. Until the CMS is installed, pages answer 503 "Site is not installed" with a link to `/install`.
@@ -735,6 +735,11 @@ docker compose up -d --build
 - Bundle only: set `HTCMS_INSTALLER_ENABLED=false` if you install with `cms:install`.
 - Keep uploads on lasting storage: a persistent `uploads/` folder, or `htcms.storage.driver=s3`, `minio` or `gcs`.
 - Give the admin a strong password (`cms:user-password <email> <password>`).
+- Several servers or containers: sessions are already shared through the database (the default,
+  [Sessions on several servers](03-configuration.md#sessions-on-several-servers)); also give every server the same
+  `REMEMBER_ME_KEY` and shared uploads storage.
+- Point the load balancer or Kubernetes at `/actuator/health/readiness` (503 while the database is down) and
+  `/actuator/health/liveness` ([Health checks](03-configuration.md#health-checks)).
 
 ## Troubleshooting
 

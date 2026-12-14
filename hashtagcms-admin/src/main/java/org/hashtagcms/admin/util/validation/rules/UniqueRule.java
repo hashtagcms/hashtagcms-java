@@ -77,6 +77,47 @@ public class UniqueRule implements ValidationRule {
         return null;
     }
 
+    /**
+     * The {@link org.hashtagcms.admin.util.validation.Rule#unique} form, as Laravel's {@code Rule::unique}. Names are
+     * quoted for the database (so a reserved word such as {@code group} works) and every value is bound.
+     */
+    public String validate(String field, Object value, org.hashtagcms.admin.util.validation.Rule.Unique unique) {
+        if (value == null || value.toString().isEmpty()) return null;
+        org.hashtagcms.core.db.SqlDialect dialect = org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate);
+        java.util.function.Function<String, String> name = n -> {
+            if (n == null || !IDENTIFIER.matcher(n).matches() || n.contains(".")) {
+                throw new IllegalArgumentException("unique: invalid table or column name " + n);
+            }
+            return dialect.quote(n);
+        };
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM ").append(name.apply(unique.table()))
+                .append(" WHERE ").append(name.apply(unique.column() != null ? unique.column() : field)).append(" = ?");
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(value);
+        for (var c : unique.conditions()) {
+            String col = name.apply(c.column());
+            switch (c.kind()) {
+                case "null" -> sql.append(" AND ").append(col).append(" IS NULL");
+                case "notnull" -> sql.append(" AND ").append(col).append(" IS NOT NULL");
+                case "orempty" -> {
+                    sql.append(" AND COALESCE(").append(col).append(", '') = ?");
+                    args.add(c.value());
+                }
+                default -> {
+                    sql.append(" AND ").append(col).append(" = ?");
+                    args.add(c.value()); // bound as the caller gave it (pass a Long for a number column)
+                }
+            }
+        }
+        Object ignore = unique.ignoreId();
+        if (ignore != null && !ignore.toString().isBlank() && !"0".equals(ignore.toString().trim())) {
+            sql.append(" AND ").append(name.apply(unique.idColumn())).append(" <> ?");
+            args.add(typed(ignore));
+        }
+        Integer count = jdbcTemplate.queryForObject(sql.toString(), Integer.class, args.toArray());
+        return count != null && count > 0 ? "The " + FieldLabel.of(field) + " has already been taken." : null;
+    }
+
     /** A whole number as a Long (PostgreSQL will not compare bigint with varchar), anything else as it is. */
     static Object typed(Object v) {
         if (v instanceof Number) return v;

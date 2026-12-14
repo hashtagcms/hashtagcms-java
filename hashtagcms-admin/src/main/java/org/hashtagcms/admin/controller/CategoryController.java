@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.CategoryWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -431,18 +433,18 @@ public class CategoryController extends BaseController<Category, Long> {
         Long siteId = viewRenderer.getActiveAdminSiteId();
         request.put("site_id", siteId);
 
-        var validation = validator.validate(request, Map.of(
+        String linkRewrite = java.util.Objects.toString(lastSubmittedValue("link_rewrite", request.get("link_rewrite")), "").trim();
+        Map<String, Object> data = new HashMap<>(request);
+        data.put("link_rewrite", linkRewrite);
+        var validation = validator.validate(data, Map.of(
                 "lang_name", "required|max:255",
-                "link_rewrite", "required|max:255"
-        ));
+                "link_rewrite", List.of("required", "max:255",
+                        Rule.unique("categories").where("site_id", siteId).whereNull("deleted_at").ignore(editingId(request)))
+        ), Map.of("link_rewrite.unique", AdminMessages.get("admin.link_rewrite_taken.category", linkRewrite)));
         if (validation.fails()) return validationError(validation, request, model);
 
         boolean isEdit = isEdit(request);
         Long ownId = isEdit ? parseId(request) : 0L;
-        String linkRewrite = String.valueOf(lastSubmittedValue("link_rewrite", request.get("link_rewrite"))).trim();
-        if (linkRewriteTaken(siteId, linkRewrite, ownId)) {
-            return formWithErrors(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another category of this site.");
-        }
 
         Map<String, Object> saveData = pick(request,
                 "parent_id", "link_rewrite", "link_rewrite_pattern", "link_navigation",
@@ -562,14 +564,6 @@ public class CategoryController extends BaseController<Category, Long> {
         }
         jdbcTemplate.update("INSERT INTO category_site (" + cols + ", created_at, updated_at) VALUES (" + marks
                 + ", NOW(), NOW())", insertArgs.toArray());
-    }
-
-    /** True when another live category of the site already uses {@code linkRewrite}. */
-    boolean linkRewriteTaken(Long siteId, String linkRewrite, Long ownId) {
-        Integer n = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM categories WHERE site_id = ? AND link_rewrite = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, siteId, linkRewrite, ownId != null ? ownId : 0L);
-        return n != null && n > 0;
     }
 
     private Map<String, Object> categorySiteRow(Long categoryId, Long siteId, Long platformId) {

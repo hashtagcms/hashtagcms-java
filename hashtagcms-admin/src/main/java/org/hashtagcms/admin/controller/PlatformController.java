@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.PlatformWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -48,31 +50,20 @@ public class PlatformController extends BaseController<Platform, Long> {
      */
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
-        var validation = validator.validate(request, Map.of(
+        String linkRewrite = java.util.Objects.toString(request.get("link_rewrite"), "").trim();
+        Map<String, Object> data = new java.util.HashMap<>(request);
+        data.put("link_rewrite", linkRewrite.toLowerCase(java.util.Locale.ROOT)); // checked as it is saved: lower case
+        var validation = validator.validate(data, Map.of(
                 "name", "required|max:100",
-                "link_rewrite", "required|max:100"
-        ));
+                "link_rewrite", java.util.List.of("required", "max:100", "regex:" + LINK_REWRITE.pattern(),
+                        Rule.unique("platforms").whereNull("deleted_at").ignore(editingId(request)))
+        ), Map.of("link_rewrite.regex", AdminMessages.get("admin.link_rewrite_format"),
+                "link_rewrite.unique", AdminMessages.get("admin.link_rewrite_taken.platform", data.get("link_rewrite"))));
         if (validation.fails()) return validationError(validation, request, model);
-
-        String linkRewrite = request.get("link_rewrite").toString().trim();
-        if (!LINK_REWRITE.matcher(linkRewrite).matches()) {
-            return formWithErrors(request, model, "The link rewrite may only contain letters, digits and \"_\".");
-        }
         linkRewrite = linkRewrite.toLowerCase(java.util.Locale.ROOT);
-        if (linkRewriteTaken(linkRewrite, isEdit(request) ? parseId(request) : null)) {
-            return formWithErrors(request, model, "The link rewrite \"" + linkRewrite + "\" is already used by another platform.");
-        }
 
         Map<String, Object> saveData = pick(request, "id", "name");
         saveData.put("link_rewrite", linkRewrite);
         return saveEntityData(request, saveData, model);
-    }
-
-    /** True when another live platform already uses this link rewrite. */
-    boolean linkRewriteTaken(String linkRewrite, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM platforms WHERE link_rewrite = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, linkRewrite, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 }

@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.ModulePropWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -83,8 +85,8 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         if (validation.fails()) return validationError(validation, request, model);
         List<String> modules = submittedValues("module_id", request);
         List<String> platforms = submittedValues("platform_id", request);
-        if (modules.isEmpty()) return formWithErrors(request, model, "Please select a module.");
-        if (platforms.isEmpty()) return formWithErrors(request, model, "Please select a platform.");
+        if (modules.isEmpty()) return formWithErrors(request, model, Map.of("module_id", AdminMessages.get("admin.select_module")));
+        if (platforms.isEmpty()) return formWithErrors(request, model, Map.of("platform_id", AdminMessages.get("admin.select_platform")));
 
         boolean isEdit = isEdit(request);
         Long editId = isEdit ? parseId(request) : null;
@@ -95,12 +97,15 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         String name = request.get("name").toString().trim();
         if (isTicked(lastSubmittedValue("convert_camelcase", request.get("convert_camelcase")))) name = toCamelCase(name);
 
+        // PHP: one unique check per module and platform (module, site, platform, name, group), ignoring the row being edited.
         for (String moduleId : modules) {
             for (String platformId : platforms) {
-                if (propTaken(Long.valueOf(moduleId), siteId, Long.valueOf(platformId), name, group, editId)) {
-                    return formWithErrors(request, model, "A property named \"" + name
-                            + "\" already exists for this module / site / platform / group combination.");
-                }
+                var unique = validator.validate(Map.of("name", name), Map.of("name", List.of(
+                        Rule.unique("module_props").where("module_id", Long.valueOf(moduleId)).where("site_id", siteId)
+                                .where("platform_id", Long.valueOf(platformId)).whereOrEmpty("group", group)
+                                .whereNull("deleted_at").ignore(editId))),
+                        Map.of("name.unique", AdminMessages.get("admin.module_property_taken", name)));
+                if (unique.fails()) return validationError(unique, request, model);
             }
         }
 
@@ -134,16 +139,6 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         } catch (Exception e) {
             return formWithErrors(request, model, saveErrorMessage(e));
         }
-    }
-
-    /** True when a live property with this name and group exists for the module, site and platform. */
-    boolean propTaken(Long moduleId, Long siteId, Long platformId, String name, String group, Long ownId) {
-        String col = org.hashtagcms.core.db.SqlDialect.of(jdbcTemplate).quote("group");
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM module_props WHERE module_id = ? AND site_id = ? AND platform_id = ? AND name = ? "
-                        + "AND COALESCE(" + col + ", '') = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, moduleId, siteId, platformId, name, group, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 
     private static boolean isTicked(Object value) {

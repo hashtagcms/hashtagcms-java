@@ -25,6 +25,8 @@ public class CMSModuleDTO {
     private Date created_at;
     private Date updated_at;
     private Date deleted_at;
+    /** Left menu section heading (cms_modules.menu_group), e.g. "HashtagCMS"; null = none. */
+    private String menu_group;
 
     // For nested hierarchy
     private List<CMSModuleDTO> child = new ArrayList<>();
@@ -34,6 +36,15 @@ public class CMSModuleDTO {
                         String displayName, Long parentId, String iconCss,
                         String listViewName, String editViewName, Long position,
                         Date createdAt, Date updatedAt, Date deletedAt) {
+        this(id, name, controllerName, subTitle, displayName, parentId, iconCss, listViewName, editViewName, position,
+                createdAt, updatedAt, deletedAt, null);
+    }
+
+    /** As above, with the menu section heading. */
+    public CMSModuleDTO(Long id, String name, String controllerName, String subTitle,
+                        String displayName, Long parentId, String iconCss,
+                        String listViewName, String editViewName, Long position,
+                        Date createdAt, Date updatedAt, Date deletedAt, String menuGroup) {
         this.id = id;
         this.name = name;
         this.controller_name = controllerName;
@@ -47,5 +58,6 @@ public class CMSModuleDTO {
         this.created_at = createdAt;
         this.updated_at = updatedAt;
         this.deleted_at = deletedAt;
+        this.menu_group = menuGroup;
     }
 }

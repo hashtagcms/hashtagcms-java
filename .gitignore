@@ -62,3 +62,6 @@ node_modules/
 *.log
 hashtagcms-app.log
 .cms.pid
+
+# Files uploaded by the running app (htcms.storage.local.upload-dir)
+/uploads/

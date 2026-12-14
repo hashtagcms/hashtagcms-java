@@ -32,8 +32,9 @@ import java.util.Map;
  *
  * <p>PHP guards these behind {@code auth:sanctum} and {@code EnsureAdminApiAccess} on the {@code /private}
  * group. The Java security chain only protects {@code /admin/**}, so these endpoints self-guard: an API bearer
- * token of an admin is required ({@code 401} without a token, a session cookie included; {@code 403} for a user
- * who is not an admin).</p>
+ * token of an admin, or of a Staff user whose role has the {@code clear-cache} permission, is required
+ * ({@code 401} without a token, a session cookie included; {@code 403} for anyone else). PHP:
+ * {@code EnsureAdminApiAccess::class.':clear-cache'}.</p>
  *
  * <p>As in PHP, {@code keys} is GET and the clear actions are POST only.</p>
  *
@@ -259,11 +260,30 @@ public class CacheController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Unauthenticated.", "status", 401));
         }
-        if (!(auth.getPrincipal() instanceof CustomUserDetails cud) || !isAdmin(cud.getUser())) {
+        if (!(auth.getPrincipal() instanceof CustomUserDetails cud) || !mayUseCacheApi(cud.getUser())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "Forbidden. Admin access required.", "status", 403));
         }
         return null;
+    }
+
+    /** The permission that opens this API to Staff who are not admins. */
+    static final String CLEAR_CACHE_PERMISSION = "clear-cache";
+
+    /** An admin, or Staff with {@code clear-cache} on one of their roles. */
+    static boolean mayUseCacheApi(org.hashtagcms.core.model.User user) {
+        return isAdmin(user) || hasPermission(user, CLEAR_CACHE_PERMISSION);
+    }
+
+    /** True for Staff when one of their roles has {@code permission} (PHP {@code RoleManager::rights()}). */
+    static boolean hasPermission(org.hashtagcms.core.model.User user, String permission) {
+        if (user == null || user.getUserType() != UserType.Staff || user.getRoles() == null) {
+            return false;
+        }
+        return user.getRoles().stream()
+                .filter(r -> r != null && r.getPermissions() != null)
+                .flatMap(r -> r.getPermissions().stream())
+                .anyMatch(p -> p != null && permission.equals(p.getName()));
     }
 
     /** PHP {@code RoleManager::isAdmin()} for a non-Visitor: the admin, super-admin or super-duper-admin role. */

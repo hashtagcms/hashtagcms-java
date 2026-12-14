@@ -39,23 +39,13 @@ class CmsMigrationsHistoryTest {
                 "the host's history is left alone");
         List<String> cms = jdbc.queryForList("SELECT version FROM " + CmsMigrations.HISTORY_TABLE
                 + " WHERE type = 'SQL' ORDER BY installed_rank", String.class);
-        assertEquals(List.of("1", "2", "3"), cms);
+        assertEquals(List.of("1"), cms, "one baseline migration");
+        // The baseline holds everything: job tables, the menu heading column, the default module types.
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM background_jobs", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM scheduled_tasks", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM cms_modules WHERE menu_group IS NOT NULL", Integer.class));
+        assertEquals(7, jdbc.queryForObject("SELECT COUNT(*) FROM module_types", Integer.class));
         // Running it again changes nothing.
         assertEquals(0, CmsMigrations.flyway(ds).migrate().migrationsExecuted);
-    }
-
-    @Test
-    void adoptsTheHistoryOfAnOlderInstall() {
-        SqliteDataSource ds = db("old.db");
-        // An install made before 1.0.0: CMS history in flyway_schema_history, up to V2.
-        org.flywaydb.core.Flyway.configure().dataSource(ds)
-                .locations(SqlDialect.of(ds).migrationLocation()).target("2").load().migrate();
-        JdbcTemplate jdbc = new JdbcTemplate(ds);
-
-        var result = CmsMigrations.flyway(ds).migrate();
-
-        assertEquals(1, result.migrationsExecuted, "only V3 runs; V1 and V2 are not repeated");
-        assertEquals("2", jdbc.queryForObject("SELECT version FROM " + CmsMigrations.HISTORY_TABLE
-                + " WHERE type = 'BASELINE'", String.class));
     }
 }

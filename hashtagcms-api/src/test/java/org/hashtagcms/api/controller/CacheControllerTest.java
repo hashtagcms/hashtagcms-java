@@ -149,4 +149,44 @@ class CacheControllerTest {
         verify(sc, org.mockito.Mockito.never()).evict(org.mockito.ArgumentMatchers.any());
         assertThat(CacheController.siteContext("my-site_1.org", null)).isEqualTo("my-site_1.org");
     }
+
+    /** Staff whose role "keeper" holds the given permissions (no admin role). */
+    private void authenticateAsStaffWith(String... permissions) {
+        org.hashtagcms.core.model.Role r = new org.hashtagcms.core.model.Role();
+        r.setName("keeper");
+        r.setPermissions(java.util.Arrays.stream(permissions)
+                .map(n -> org.hashtagcms.core.model.Permission.builder().name(n).build()).toList());
+        User u = User.builder().name("Keeper").email("keeper@example.com").userType(UserType.Staff)
+                .roles(List.of(r)).build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new org.hashtagcms.api.security.ApiBearerAuthentication(new CustomUserDetails(u)));
+    }
+
+    @Test
+    void staffWithoutClearCacheIs403() {
+        authenticateAsStaffWith("read", "edit");
+        CacheManager cm = mock(CacheManager.class);
+        assertThat(controller(cm).clearAll().getStatusCode().value()).isEqualTo(403);
+        verify(cm, never()).getCacheNames();
+    }
+
+    @Test
+    void staffWithClearCacheMayClear() {
+        authenticateAsStaffWith("read", "clear-cache");
+        CacheManager cm = mock(CacheManager.class);
+        when(cm.getCacheNames()).thenReturn(List.of());
+        assertThat(controller(cm).clearAll().getStatusCode().value()).isEqualTo(200);
+        assertThat(controller(cm).index("*").getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    void aVisitorWithClearCacheIsStill403() {
+        org.hashtagcms.core.model.Role r = new org.hashtagcms.core.model.Role();
+        r.setName("keeper");
+        r.setPermissions(List.of(org.hashtagcms.core.model.Permission.builder().name("clear-cache").build()));
+        User u = User.builder().name("V").email("v@example.com").userType(UserType.Visitor).roles(List.of(r)).build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new org.hashtagcms.api.security.ApiBearerAuthentication(new CustomUserDetails(u)));
+        assertThat(controller(mock(CacheManager.class)).clearAll().getStatusCode().value()).isEqualTo(403);
+    }
 }

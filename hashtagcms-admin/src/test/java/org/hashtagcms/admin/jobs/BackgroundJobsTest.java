@@ -34,7 +34,7 @@ class BackgroundJobsTest {
         store = new BackgroundJobStore(jdbc);
         handler = new StepsHandler();
         jobs = new BackgroundJobs(dataSource, store, List.of(handler));
-        BackgroundJobSchema.ensure(dataSource);
+        JobTables.create(dataSource);
     }
 
     @AfterEach
@@ -43,11 +43,8 @@ class BackgroundJobsTest {
     }
 
     @Test
-    void schemaIsCreatedFromTheMigrationAndCanRunTwice() {
+    void jobTablesAreThereAndTheCmsIsNotInstalled() {
         assertThat(BackgroundJobSchema.tableExists(dataSource, "scheduled_tasks")).isTrue();
-        assertThat(BackgroundJobSchema.tableExists(dataSource, "background_jobs")).isTrue();
-        jdbc.execute("DROP TABLE background_jobs");
-        BackgroundJobSchema.ensure(dataSource);
         assertThat(BackgroundJobSchema.tableExists(dataSource, "background_jobs")).isTrue();
         assertThat(BackgroundJobSchema.cmsInstalled(dataSource)).isFalse();
     }

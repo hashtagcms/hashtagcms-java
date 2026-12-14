@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.HookWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -42,16 +44,15 @@ public class HookController extends BaseController<Hook, Long> {
     /** Saves a hook as PHP does: the alias is upper case and unique among live hooks; name and alias at most 64. */
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
-        var validation = validator.validate(request, Map.of(
+        String alias = java.util.Objects.toString(request.get("alias"), "").trim().toUpperCase(java.util.Locale.ROOT);
+        Map<String, Object> data = new java.util.HashMap<>(request);
+        data.put("alias", alias); // checked as it is saved: upper case
+        var validation = validator.validate(data, Map.of(
                 "name", "required|max:64",
-                "alias", "required|max:64"
-        ));
+                "alias", List.of("required", "max:64",
+                        Rule.unique("hooks").whereNull("deleted_at").ignore(editingId(request)))
+        ), Map.of("alias.unique", AdminMessages.get("admin.alias_taken.hook", alias)));
         if (validation.fails()) return validationError(validation, request, model);
-
-        String alias = request.get("alias").toString().trim().toUpperCase(java.util.Locale.ROOT);
-        if (aliasTaken(alias, isEdit(request) ? parseId(request) : null)) {
-            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another hook.");
-        }
 
         Map<String, Object> saveData = pick(request, "id", "name", "description", "direction");
         saveData.put("alias", alias);
@@ -60,13 +61,5 @@ public class HookController extends BaseController<Hook, Long> {
             saveData.put("direction", dir.startsWith("h") ? "horizotnal" : "vertical");
         }
         return saveEntityData(request, saveData, model);
-    }
-
-    /** True when another live hook already uses this alias. */
-    boolean aliasTaken(String alias, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM hooks WHERE alias = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, alias, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 }

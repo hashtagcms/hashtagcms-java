@@ -123,11 +123,13 @@ public class FestivalController extends BaseController<Festival, Long> {
                 "extra", "publish_status");
         Long siteId = Long.valueOf(request.get("site_id").toString().trim());
         saveData.put("site_id", siteId);
-        try {
-            saveData.put("start_date", parseDateTime(request.get("start_date")));
-            saveData.put("end_date", parseDateTime(request.get("end_date")));
-        } catch (IllegalArgumentException e) {
-            return formWithErrors(request, model, e.getMessage());
+        // each date error under its own field, like PHP
+        for (String dateField : new String[]{"start_date", "end_date"}) {
+            try {
+                saveData.put(dateField, parseDateTime(request.get(dateField)));
+            } catch (IllegalArgumentException e) {
+                return formWithErrors(request, model, Map.of(dateField, e.getMessage()));
+            }
         }
         saveData.put("z_index", blank(request.get("z_index")) ? 9999999 : request.get("z_index"));
         saveData.put("direction", blank(request.get("direction")) ? 1 : request.get("direction"));
@@ -145,6 +147,10 @@ public class FestivalController extends BaseController<Festival, Long> {
         try {
             String imagePath = imageFieldValue("festival", image, "image", request);
             if (imagePath != null) saveData.put("image", imagePath);
+        } catch (IllegalArgumentException e) {
+            return formWithErrors(request, model, Map.of("image", e.getMessage()));
+        }
+        try {
             String lottiePath = uploadJson("festival", lottie);
             if (lottiePath != null) {
                 saveData.put("lottie", lottiePath);
@@ -152,7 +158,7 @@ public class FestivalController extends BaseController<Festival, Long> {
                 saveData.put("lottie", "");
             }
         } catch (IllegalArgumentException e) {
-            return formWithErrors(request, model, e.getMessage());
+            return formWithErrors(request, model, Map.of("lottie", e.getMessage()));
         }
         if (!isEdit(request)) {
             Integer count = jdbcTemplate.queryForObject(

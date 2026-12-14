@@ -80,7 +80,7 @@
 # ------------------------------------------------------------------------------
 # ./htcms cms:version-bump writes these for you. Blank adds nothing.
 # htcms.frontend.version=
-# htcms.admin.version=101220261300
+# htcms.admin.version=131220261300
 
 # ------------------------------------------------------------------------------
 # 6. Paths and domains
@@ -186,6 +186,9 @@
 # Signs remember-me cookies. Set it in production (generate one with: openssl rand -base64 32);
 # without it, remember-me cookies don't survive a restart.
 # htcms.security.remember-me-key=
+# Sessions: database (default, the sessions table, shared by every server or container, like
+# Laravel) or memory (each server's own; use sticky sessions with several servers).
+# htcms.session.store=database
 # Web installer (/install): open only until the first admin exists, and only for the browser that
 # opened it first. false removes it (install with ./htcms cms:install).
 # htcms.installer.enabled=true

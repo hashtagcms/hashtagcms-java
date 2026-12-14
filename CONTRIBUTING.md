@@ -16,7 +16,7 @@ under the same terms as this project (see [LICENSE](LICENSE)).
   will notice, with upgrade steps if they need to do anything.
 - **New schema changes are a new Flyway migration.** Never edit
   `V1__baseline.sql`; add a new `V2__`, `V3__`, ... file under
-  `hashtagcms-core/src/main/resources/db/migration/` (see
+  `hashtagcms-core/src/main/resources/db/hashtagcms/mysql`, `postgresql` and `sqlite` (see
   [docs/02-console-commands.md](docs/02-console-commands.md)).
 - **One pull request per feature.** If you want to do more than one thing,
   send multiple pull requests.

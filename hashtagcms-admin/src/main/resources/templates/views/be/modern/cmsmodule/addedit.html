@@ -89,6 +89,12 @@
                                        th:value="${data != null ? data.iconCss : ''}"
                                        th:class="${inputCls}" placeholder="fa fa-cube" />
                             </div>
+                            <div class="space-y-2">
+                                <label for="menu_group" th:class="${labelCls}">Menu Section</label>
+                                <input type="text" id="menu_group" name="menu_group" maxlength="50"
+                                       th:value="${data != null ? data.menuGroup : ''}"
+                                       th:class="${inputCls}" placeholder="e.g. HashtagCMS (empty = no heading)" />
+                            </div>
                         </div>
                     </div>
 

@@ -155,6 +155,7 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.storage.*` | | | File storage, see [Configuration → Media & File Storage](03-configuration.md#media--file-storage-pluggable-drivers). |
 | `htcms.security.registration-enabled` | boolean | `true` | Public sign-up on `/register` (env `HTCMS_SECURITY_REGISTRATION_ENABLED`). |
 | `htcms.security.remember-me-key` | string | *(generated per start)* | Signs remember-me cookies (env `REMEMBER_ME_KEY`). Set it in production. |
+| `htcms.session.store` | string | `database` | `database` (PHP's `sessions` table, shared by every server, as in Laravel) or `memory` (each server's own memory); env `HTCMS_SESSION_STORE`. A website in `api` mode has no database and uses `memory`. Any other value, or `database` set in a website in `api` mode, stops startup. See [Configuration → Sessions on several servers](03-configuration.md#sessions-on-several-servers). |
 | `htcms.security.bcrypt-rounds` | int | `12` | BCrypt cost for new password hashes (env `BCRYPT_ROUNDS`). |
 | `htcms.security.password-reset.*` | | | `base-url`, `expire-minutes`, `from`, see [Configuration → Password reset mail](03-configuration.md#password-reset-mail). |
 | `htcms.mail.sendmail-path` | string | `/usr/sbin/sendmail` | sendmail used when no SMTP server is set up. |

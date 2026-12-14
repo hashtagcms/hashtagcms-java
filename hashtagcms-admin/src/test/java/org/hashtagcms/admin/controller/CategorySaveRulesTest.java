@@ -36,18 +36,6 @@ class CategorySaveRulesTest {
     }
 
     @Test
-    void linkRewriteIsCheckedWithinTheSiteIgnoringItselfAndDeletedRows() {
-        jdbc.answer = 1;
-        assertThat(controller.linkRewriteTaken(3L, "news", 7L)).isTrue();
-        assertThat(jdbc.sql).contains("site_id = ?").contains("link_rewrite = ?").contains("deleted_at IS NULL").contains("id <> ?");
-        assertThat(jdbc.args).containsExactly(3L, "news", 7L);
-
-        jdbc.answer = 0;
-        assertThat(controller.linkRewriteTaken(3L, "news", null)).isFalse();
-        assertThat(jdbc.args).containsExactly(3L, "news", 0L);
-    }
-
-    @Test
     void datesAcceptDatetimeLocalAndPlainFormats() {
         assertThat(CategoryController.parseDateTime(null)).isNull();
         assertThat(CategoryController.parseDateTime(" ")).isNull();

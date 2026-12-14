@@ -35,6 +35,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Health checks for Docker / Kubernetes: /actuator/health, /health/liveness, /health/readiness -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
         <!-- Spring Boot 4 moved cache auto-configuration (CacheManager) to its own module -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

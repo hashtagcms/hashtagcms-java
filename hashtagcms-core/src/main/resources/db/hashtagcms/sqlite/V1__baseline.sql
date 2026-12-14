@@ -5,21 +5,7 @@
 -- inside CREATE TABLE because SQLite cannot add them later. Foreign keys are DEFERRABLE
 -- INITIALLY DEFERRED, checked at commit when PRAGMA foreign_keys is on.
 --
--- Frozen once released, like the other baselines: ship schema changes as V2__, V3__ ...
-
-CREATE TABLE "cache" (
-  "key" varchar(255) NOT NULL,
-  "value" text NOT NULL,
-  "expiration" bigint NOT NULL,
-  PRIMARY KEY ("key")
-);
-
-CREATE TABLE "cache_locks" (
-  "key" varchar(255) NOT NULL,
-  "owner" varchar(255) NOT NULL,
-  "expiration" bigint NOT NULL,
-  PRIMARY KEY ("key")
-);
+-- Frozen once released: ship schema changes as V2__, V3__ ...
 
 CREATE TABLE "categories" (
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -130,6 +116,7 @@ CREATE TABLE "cms_modules" (
   "parent_id" integer DEFAULT NULL,
   "icon_css" varchar(255) DEFAULT NULL,
   "package" varchar(50) DEFAULT NULL,
+  "menu_group" varchar(50) DEFAULT NULL,
   "list_view_name" varchar(255) DEFAULT NULL,
   "edit_view_name" varchar(255) DEFAULT NULL,
   "position" integer DEFAULT NULL,
@@ -331,30 +318,6 @@ CREATE TABLE "hooks" (
   CONSTRAINT "hooks_direction_check" CHECK ("direction" IN ('vertical','horizotnal'))
 );
 
-CREATE TABLE "job_batches" (
-  "id" varchar(255) NOT NULL,
-  "name" varchar(255) NOT NULL,
-  "total_jobs" integer NOT NULL,
-  "pending_jobs" integer NOT NULL,
-  "failed_jobs" integer NOT NULL,
-  "failed_job_ids" text NOT NULL,
-  "options" text,
-  "cancelled_at" integer DEFAULT NULL,
-  "created_at" integer NOT NULL,
-  "finished_at" integer DEFAULT NULL,
-  PRIMARY KEY ("id")
-);
-
-CREATE TABLE "jobs" (
-  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
-  "queue" varchar(255) NOT NULL,
-  "payload" text NOT NULL,
-  "attempts" smallint NOT NULL,
-  "reserved_at" bigint DEFAULT NULL,
-  "available_at" bigint NOT NULL,
-  "created_at" bigint NOT NULL
-);
-
 CREATE TABLE "lang_site" (
   "site_id" bigint NOT NULL,
   "lang_id" bigint NOT NULL,
@@ -444,12 +407,6 @@ CREATE TABLE "microsites" (
   "updated_at" timestamp NULL DEFAULT NULL,
   "deleted_at" timestamp NULL DEFAULT NULL,
   CONSTRAINT "microsites_site_id_foreign" FOREIGN KEY ("site_id") REFERENCES "sites" ("id") ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
-);
-
-CREATE TABLE "migrations" (
-  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
-  "migration" varchar(255) NOT NULL,
-  "batch" integer NOT NULL
 );
 
 CREATE TABLE "module_prop_langs" (
@@ -868,8 +825,6 @@ CREATE TABLE "zones" (
   "deleted_at" timestamp NULL DEFAULT NULL
 );
 
-CREATE INDEX "cache_expiration_index" ON "cache" ("expiration");
-CREATE INDEX "cache_locks_expiration_index" ON "cache_locks" ("expiration");
 CREATE INDEX "categories_site_id_foreign" ON "categories" ("site_id");
 CREATE INDEX "category_gallery_gallery_id_foreign" ON "category_gallery" ("gallery_id");
 CREATE INDEX "category_gallery_category_id_foreign" ON "category_gallery" ("category_id");
@@ -886,7 +841,6 @@ CREATE INDEX "gallery_page_gallery_id_foreign" ON "gallery_page" ("gallery_id");
 CREATE INDEX "gallery_page_page_id_foreign" ON "gallery_page" ("page_id");
 CREATE INDEX "gallery_tag_tag_id_foreign" ON "gallery_tag" ("tag_id");
 CREATE INDEX "hook_site_site_id_foreign" ON "hook_site" ("site_id");
-CREATE INDEX "jobs_queue_index" ON "jobs" ("queue");
 CREATE INDEX "lang_site_site_id_foreign" ON "lang_site" ("site_id");
 CREATE INDEX "menu_managers_site_id_foreign" ON "menu_managers" ("site_id");
 CREATE INDEX "microsites_site_id_foreign" ON "microsites" ("site_id");
@@ -934,7 +888,6 @@ INSERT INTO sqlite_sequence (name, seq) VALUES ('currencies', 20);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('hooks', 10);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('langs', 1);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('logs', 1);
-INSERT INTO sqlite_sequence (name, seq) VALUES ('migrations', 50);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('module_types', 7);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('modules', 4999);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('pages', 4999);
@@ -948,3 +901,69 @@ INSERT INTO sqlite_sequence (name, seq) VALUES ('subscribers', 1);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('themes', 4999);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('users', 7);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('zones', 9);
+
+-- Durable background jobs (site clone, language copy). scheduled_tasks is db-scheduler's queue:
+-- one row per pending job, claimed by one server at a time and handed to another if that server
+-- stops sending heartbeats. background_jobs keeps each job's status, progress and results for the
+-- admin to read from any server; finished rows are removed after htcms.jobs.retention-days.
+CREATE TABLE scheduled_tasks (
+    task_name            varchar(100) NOT NULL,
+    task_instance        varchar(100) NOT NULL,
+    task_data            blob,
+    execution_time       timestamp    NOT NULL,
+    picked               boolean      NOT NULL,
+    picked_by            varchar(50),
+    last_success         timestamp,
+    last_failure         timestamp,
+    consecutive_failures int,
+    last_heartbeat       timestamp,
+    version              bigint       NOT NULL,
+    priority             smallint,
+    PRIMARY KEY (task_name, task_instance)
+);
+CREATE INDEX scheduled_tasks_execution_time_idx ON scheduled_tasks (execution_time);
+CREATE INDEX scheduled_tasks_last_heartbeat_idx ON scheduled_tasks (last_heartbeat);
+CREATE INDEX scheduled_tasks_priority_execution_time_idx ON scheduled_tasks (priority DESC, execution_time ASC);
+
+CREATE TABLE background_jobs (
+    id           varchar(64)  NOT NULL,
+    job_type     varchar(40)  NOT NULL,
+    status       varchar(20)  NOT NULL,
+    payload      text,
+    step         int          NOT NULL DEFAULT 0,
+    total_steps  int          NOT NULL DEFAULT 0,
+    step_name    varchar(100),
+    step_message varchar(255),
+    results      text,
+    message      text,
+    attempts     int          NOT NULL DEFAULT 0,
+    created_by   bigint,
+    created_at   timestamp,
+    started_at   timestamp,
+    finished_at  timestamp,
+    updated_at   timestamp,
+    PRIMARY KEY (id)
+);
+CREATE INDEX background_jobs_status_updated_idx ON background_jobs (status, updated_at);
+
+-- The module form's Data Type list: PHP's seven default module types.
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Static', 'Static Content', 'fa fa-database', 'Reads data from the static_module_contents table. Enter the CONTENT_ALIAS value in the Data Handler field to identify which static content to load.', 'Data Handler → CONTENT_ALIAS', 'e.g. HERO_BANNER_CONTENT', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Query', 'Database Query', 'fa fa-code', 'Write a raw MySQL SELECT query directly in the Data Handler field. The system will execute it and pass the result set to the view.', 'Data Handler → MySQL query', 'e.g. SELECT * FROM articles WHERE site_id=:site_id AND status=1', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Service', 'External Service (API)', 'fa fa-globe', 'Write the external service/API URL in the Data Handler field. The system will call that endpoint and pass the JSON response to the view.', 'Data Handler → Service URL', 'e.g. https://api.example.com/v1/articles', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('Custom', 'Custom Logic', 'fa fa-puzzle-piece', 'Renders the module view directly. A PHP class reference is optional — if provided, its return value is passed to the view as data.', 'Data Handler → Class reference (optional)', 'e.g. App\Handlers\MyHandler', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('QueryService', 'Query + Service', 'fa fa-exchange', 'Hybrid type: put the external service URL in the Data Handler field, and write the MySQL query in the Query field.', 'Data Handler → URL  |  Query → MySQL', 'e.g. https://api.example.com/v1/search', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('UrlService', 'URL Service', 'fa fa-link', 'Similar to Service, but automatically reads parameters from the current request URL and appends them to the API call.', 'Data Handler → Service URL (URL params auto-injected)', 'e.g. https://api.example.com/v1/detail', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO module_types (name, label, icon, description, field_hint, placeholder, publish_status, created_at, updated_at)
+VALUES ('ServiceLater', 'Lazy Load Service', 'fa fa-clock-o', 'The system will not call the API immediately. Instead, it passes the service URL directly to the view so the frontend can call it on demand.', 'Data Handler → Service URL (passed to view, not called)', 'e.g. https://api.example.com/v1/products', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

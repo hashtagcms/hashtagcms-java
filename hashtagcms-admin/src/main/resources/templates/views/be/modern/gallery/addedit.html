@@ -34,7 +34,7 @@
                     <div class="space-y-4">
                         <div class="space-y-2">
                             <label for="media_type" th:class="${labelCls}">Media Type (Category)</label>
-                            <hc-auto-suggest name="media_type" placeholder="e.g. image, video, document, audio"
+                            <hc-auto-suggest id="media_type" name="media_type" placeholder="e.g. image, video, document, audio"
                                              th:value="${data != null ? data.mediaType : 'image'}"
                                              th:endpoint="@{${adminPrefix} + '/gallery/getGalleryType'}"
                                              display-field="media_type" min-chars="0"></hc-auto-suggest>

@@ -1,5 +1,8 @@
 package org.hashtagcms.admin.controller;
 
+import java.util.Objects;
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.ThemeWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -73,22 +76,23 @@ public class ThemeController extends BaseController<Theme, Long> {
         request = new HashMap<>(request);
         request.remove("img_preview"); // only an uploaded file may set it
 
-        var validation = validator.validate(request, RULES);
+        String alias = Objects.toString(request.get("alias"), "").toUpperCase(Locale.ROOT);
+        Map<String, Object> data = new HashMap<>(request);
+        data.put("alias", alias); // checked as it is saved: upper case
+        Map<String, Object> rules = new HashMap<>(RULES);
+        rules.put("alias", List.of(RULES.get("alias"), Rule.unique("themes").where("site_id", longOrNull(request.get("site_id")))
+                .whereNull("deleted_at").ignore(editingId(request))));
+        var validation = validator.validate(data, rules, Map.of("alias.unique", AdminMessages.get("admin.alias_taken.theme", alias)));
         if (validation.fails()) return validationError(validation, request, model);
 
         Long siteId;
         try {
             siteId = Long.valueOf(request.get("site_id").toString().trim());
         } catch (NumberFormatException e) {
-            return formWithErrors(request, model, "The site id field must be an integer.");
-        }
-        Long ownId = isEdit(request) ? parseId(request) : null;
-        String alias = request.get("alias").toString().toUpperCase(Locale.ROOT);
-        if (aliasTaken(siteId, alias, ownId)) {
-            return formWithErrors(request, model, "The alias \"" + alias + "\" is already used by another theme of this site.");
+            return formWithErrors(request, model, AdminMessages.get("validation.integer", "site id"));
         }
         String skeletonError = skeletonError(request.get("skeleton").toString(), siteId);
-        if (skeletonError != null) return formWithErrors(request, model, skeletonError);
+        if (skeletonError != null) return formWithErrors(request, model, Map.of("skeleton", skeletonError)); // under the field, like PHP
 
         Map<String, Object> saveData = pick(request, "id", "name", "skeleton", "body_class", "header_content", "footer_content");
         saveData.put("alias", alias);
@@ -98,20 +102,12 @@ public class ThemeController extends BaseController<Theme, Long> {
             String preview = imageFieldValue("theme", imgPreview, "img_preview", request);
             if (preview != null) saveData.put("img_preview", preview);
         } catch (IllegalArgumentException e) {
-            return formWithErrors(request, model, e.getMessage());
+            return formWithErrors(request, model, Map.of("img_preview", e.getMessage()));
         }
 
         String view = saveEntityData(request, saveData, model);
         clearSiteConfigCache(siteId);
         return view;
-    }
-
-    /** True when another live theme of the site already uses this alias. */
-    boolean aliasTaken(Long siteId, String alias, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM themes WHERE site_id = ? AND alias = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, siteId, alias, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 
     /** PHP's skeleton checks; the message for the save page, or null when the skeleton is fine. */
@@ -122,17 +118,17 @@ public class ThemeController extends BaseController<Theme, Long> {
             if (tags.group().contains(" ")) withSpaces.add(tags.group());
         }
         if (!withSpaces.isEmpty()) {
-            return "The following tags contain spaces, which are not allowed: " + String.join(", ", withSpaces);
+            return AdminMessages.get("admin.skeleton.tags_with_spaces", String.join(", ", withSpaces));
         }
         Set<String> hooks = matches(HOOK_TAG, skeleton);
         if (!hooks.isEmpty()) {
             hooks.removeAll(existing("SELECT alias FROM hooks WHERE deleted_at IS NULL AND alias IN (%s)", hooks, null));
-            if (!hooks.isEmpty()) return "The following hooks are not available: " + String.join(", ", hooks);
+            if (!hooks.isEmpty()) return AdminMessages.get("admin.skeleton.hooks_missing", String.join(", ", hooks));
         }
         Set<String> modules = matches(MODULE_TAG, skeleton);
         if (!modules.isEmpty()) {
             modules.removeAll(existing("SELECT alias FROM modules WHERE deleted_at IS NULL AND site_id = ? AND alias IN (%s)", modules, siteId));
-            if (!modules.isEmpty()) return "The following modules are not available for this site: " + String.join(", ", modules);
+            if (!modules.isEmpty()) return AdminMessages.get("admin.skeleton.modules_missing", String.join(", ", modules));
         }
         return null;
     }

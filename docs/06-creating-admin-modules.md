@@ -293,6 +293,11 @@ Use the wizard:
 nests the item under a menu group (`0` = top level). Non-admin roles see a module only
 when granted via `cms_permissions`.
 
+**Menu section.** `cms_modules.menu_group` (nullable) is the heading a top-level item is shown under. HashtagCMS's own
+items use `HashtagCMS`; your app's items have none by default and sit in their own section, under a line. Give them a
+group (e.g. `Shop`) for their own heading: Settings > CMS Modules, "Menu Section". With no group on any item the menu
+has no headings at all.
+
 ---
 
 ## The `configure()` DSL

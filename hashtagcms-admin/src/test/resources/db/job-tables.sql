@@ -1,14 +1,5 @@
--- Durable background jobs (site clone, language copy).
---
--- scheduled_tasks is db-scheduler's queue: one row per pending job, claimed by one
--- server at a time and handed to another if that server stops sending heartbeats.
--- background_jobs keeps each job's status, progress and results for the admin to read
--- from any server; finished rows are removed after cms.jobs.retention-days.
---
--- Written with IF NOT EXISTS: the admin also creates these tables on startup for an
--- install that has not run this migration yet.
-
-CREATE TABLE IF NOT EXISTS scheduled_tasks (
+-- The job tables, as V1__baseline.sql (mysql) creates them, for the H2 job tests.
+CREATE TABLE scheduled_tasks (
     task_name            varchar(100) NOT NULL,
     task_instance        varchar(100) NOT NULL,
     task_data            blob,
@@ -27,7 +18,7 @@ CREATE TABLE IF NOT EXISTS scheduled_tasks (
     INDEX scheduled_tasks_priority_execution_time_idx (priority, execution_time)
 );
 
-CREATE TABLE IF NOT EXISTS background_jobs (
+CREATE TABLE background_jobs (
     id           varchar(64)  NOT NULL,
     job_type     varchar(40)  NOT NULL,
     status       varchar(20)  NOT NULL,

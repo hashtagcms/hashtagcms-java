@@ -13,10 +13,18 @@ import java.util.List;
 @Repository
 public interface ModulePropsRepository extends JpaRepository<ModuleProp, Integer> {
 
-    @Query(value = "select mp.*, mpl.value as value "
-            + "from module_props mp inner join module_prop_langs mpl on (mp.id=mpl.module_prop_id and mpl.lang_id=:langId) "
-            + "where mp.site_id = :siteId and mp.platform_id = :platformId and mp.module_id IN :moduleIds and mp.deleted_at is NULL",
-            nativeQuery = true)
+    /**
+     * The modules' properties with their value in one language, as plain (unmanaged) ModuleProp objects whose
+     * {@code value} is filled in. A native query could not fill {@code value} (it is not a column), so the frontend
+     * fell back to the lazy {@code langs} list outside a session and the page failed.
+     */
+    String VALUES_FOR_MODULES = "select new org.hashtagcms.core.model.ModuleProp(mp.id, mp.siteId, mp.platformId, mp.moduleId, "
+            + "mp.name, mp.group, l.value) "
+            + "from ModuleProp mp join mp.langs l "
+            + "where l.modulePropLangId.langId = :langId and mp.siteId = :siteId and mp.platformId = :platformId "
+            + "and mp.moduleId in :moduleIds";
+
+    @Query(VALUES_FOR_MODULES)
     List<ModuleProp> findAllByModuleIds(@Param("moduleIds") List<Long> moduleIds,
                                         @Param("siteId") long siteId,
                                         @Param("platformId") long platformId,
@@ -24,18 +32,14 @@ public interface ModulePropsRepository extends JpaRepository<ModuleProp, Integer
 
 
     @Cacheable(cacheNames = CacheConstant.JPA_REPOSITORY_CACHE, keyGenerator = CacheConstant.HASH_CODE_KEY_GENERATOR,  unless = "#result == null")
-    @Query(value = "select mp.*, mpl.value as value "
-            + "from module_props mp inner join module_prop_langs mpl on (mp.id=mpl.module_prop_id and mpl.lang_id=:langId) "
-            + "where mp.site_id = :siteId and mp.platform_id = :platformId and mp.module_id IN :moduleIds and mp.deleted_at is NULL",
-            nativeQuery = true)
+    @Query(VALUES_FOR_MODULES)
     List<ModuleProp> findAllByModuleIdsCached(@Param("moduleIds") List<Long> moduleIds,
                                         @Param("siteId") long siteId,
                                         @Param("platformId") long platformId,
                                         @Param("langId") long langId);
 
-    @Query(value = "select mp.*, mpl.value as value "
-            + "from module_props mp inner join module_prop_langs mpl on mp.id=mpl.module_prop_id and mpl.lang_id=:langId "
-            + "where mp.site_id = :siteId and mp.deleted_at is NULL", nativeQuery = true)
+    @Query("select new org.hashtagcms.core.model.ModuleProp(mp.id, mp.siteId, mp.platformId, mp.moduleId, mp.name, mp.group, l.value) "
+            + "from ModuleProp mp join mp.langs l where l.modulePropLangId.langId = :langId and mp.siteId = :siteId")
     List<ModuleProp> findAllBySiteIdAndLangId(@Param("siteId") long siteId,
                                         @Param("langId") long langId);
 

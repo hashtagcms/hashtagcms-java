@@ -1,6 +1,7 @@
 # Admin Permissions and Adding Your Own
 
-The admin panel ships with six permissions: `read`, `edit`, `delete`, `approve`, `publish` and `download`.
+The admin panel ships with seven permissions: `read`, `edit`, `delete`, `approve`, `publish`, `download` and
+`clear-cache`.
 You can add your own, such as `export`, `duplicate` or `assign`, without changing any HashtagCMS code.
 This is the same model as the PHP edition (its `docs/47-adding-your-own-permission.md`); only the syntax differs.
 
@@ -153,9 +154,20 @@ class InvoicePolicy implements ModulePolicy {
 
 ## The built-in Download
 
-Download (the listing's CSV export) needs the `download` permission; it used to need `read`. The seed gives
-`download` to every role that has `read`, and the Flyway migration `V3__download_permission` does the same on an
-installed site, so nobody loses it. To stop a role from downloading, untick `download` for it in Roles rights.
+Download (the listing's CSV export) needs the `download` permission. The seed gives `download` to every role
+that has `read`. To stop a role from downloading, untick `download` for it in Roles rights.
+
+## Clearing the cache over the API
+
+The private cache API (`{api prefix}/private/cache/v1/keys`, `clear-all`, `clear-key`, `clear-site-config`,
+`clear-load-data`; default prefix `/api/hashtagcms`) needs an API bearer token. Two kinds of users get through:
+
+- an admin (`admin`, `super-admin` or `super-duper-admin` role), as before;
+- a Staff user whose role has the `clear-cache` permission. The seed gives `clear-cache` to no role, so tick it
+  in Roles rights for a role that should clear the cache (for example a deploy or support account).
+
+Everyone else gets `403`, and a call without a token (a session cookie included) gets `401`. The clear actions are
+`POST` only. Same in the PHP edition.
 
 ## Records that can't be deleted
 

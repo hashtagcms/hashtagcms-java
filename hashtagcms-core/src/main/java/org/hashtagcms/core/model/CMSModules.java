@@ -32,4 +32,8 @@ public class CMSModules extends CrudTimeProp implements Serializable {
     /** Package the module belongs to, e.g. {@code hashtagcms-pro} (PHP {@code cms_modules.package}). */
     @Column(name = "package")
     private String packageName;
+
+    /** The left menu's section heading for a top-level row, e.g. {@code HashtagCMS}; null = no heading (shown as before). */
+    @Column(name = "menu_group")
+    private String menuGroup;
 }

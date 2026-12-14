@@ -59,7 +59,7 @@ use the web installer at `/install`.
 - Frontend: `http://localhost:8082/hashtag-cms/`
 - Admin: `http://localhost:8082/hashtag-cms/admin/dashboard`
 - API: `http://localhost:8082/hashtag-cms/api/hashtagcms/`
-- Health: `http://localhost:8082/hashtag-cms/health`
+- Health: `http://localhost:8082/hashtag-cms/health` (probes: `/hashtag-cms/actuator/health/liveness` and `/readiness`)
 
 Before the install, pages answer 503 "Site is not installed" with a link to `/install`.
 

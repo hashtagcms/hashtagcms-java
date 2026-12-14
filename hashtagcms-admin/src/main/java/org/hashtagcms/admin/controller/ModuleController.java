@@ -1,5 +1,6 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
 import org.hashtagcms.admin.cmsmodel.ModuleWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -35,7 +36,6 @@ public class ModuleController extends BaseController<Module, Long> {
 
 
     @Autowired private SiteRepository siteRepository;
-    @Autowired private org.hashtagcms.core.repo.jparepos.ModuleTypeRepository moduleTypeRepository;
     @Autowired private HashtagCmsValidator validator;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
@@ -66,9 +66,36 @@ public class ModuleController extends BaseController<Module, Long> {
                 Map.of("name", "GET", "value", "GET"),
                 Map.of("name", "POST", "value", "POST")
         ));
-        bindData("moduleTypes", () -> moduleTypeRepository.findAll());
+        bindData("moduleTypes", this::activeModuleTypes);
         bindData("dataTypes", () -> List.of("Query", "Custom", "Service"));
         bindData("dataTypesInfo", () -> Map.of("Query", "Database query based", "Custom", "Custom code based", "Service", "Service call based"));
+    }
+
+    /**
+     * PHP {@code ModuleType::getActiveTypes()}: the published module types, plus any data type a module already uses
+     * that has no module_types row (shown with a question-mark icon), with PHP's snake_case keys for the form.
+     */
+    List<Map<String, Object>> activeModuleTypes() {
+        List<Map<String, Object>> types = new java.util.ArrayList<>(jdbcTemplate.queryForList(
+                "SELECT id, name, label, icon, description, field_hint, placeholder, publish_status FROM module_types"
+                        + " WHERE publish_status = 1 AND deleted_at IS NULL ORDER BY id"));
+        java.util.Set<String> defined = new java.util.HashSet<>();
+        types.forEach(t -> defined.add(String.valueOf(t.get("name"))));
+        for (String inUse : jdbcTemplate.queryForList(
+                "SELECT DISTINCT data_type FROM modules WHERE deleted_at IS NULL AND data_type IS NOT NULL AND data_type <> ''", String.class)) {
+            if (defined.add(inUse)) {
+                Map<String, Object> t = new java.util.LinkedHashMap<>();
+                t.put("name", inUse);
+                t.put("label", inUse);
+                t.put("icon", "fa fa-question-circle");
+                t.put("description", "This data type is currently in use but not formally defined in the module types registry.");
+                t.put("field_hint", "Check module configuration");
+                t.put("placeholder", "Enter handler value...");
+                t.put("publish_status", 1);
+                types.add(t);
+            }
+        }
+        return types;
     }
 
     /** PHP {@code ModuleController::store} rules (the kit form posts JSON). */
@@ -102,15 +129,17 @@ public class ModuleController extends BaseController<Module, Long> {
         Map<String, Object> request = new HashMap<>(bodyParams != null && !bodyParams.isEmpty() ? bodyParams
                 : (formParams != null ? formParams : Map.of()));
 
-        Map<String, List<String>> errors = new LinkedHashMap<>();
-        validator.validate(request, RULES).getErrors().forEach((k, v) -> errors.put(k, List.of(v)));
         String alias = alias(request.get("alias"));
+        Map<String, Object> data = new HashMap<>(request);
+        data.put("alias", alias); // checked as it is saved: upper case, "_" for spaces
+        Map<String, Object> rules = new HashMap<>(RULES);
+        rules.put("alias", List.of(RULES.get("alias"), Rule.unique("modules").where("site_id", longOrNull(request.get("site_id")))
+                .whereNull("deleted_at").ignore(editingId(request))));
+        Map<String, List<String>> errors = new LinkedHashMap<>();
+        validator.validate(data, rules).getErrors().forEach((k, v) -> errors.put(k, List.of(v)));
         Long siteId = errors.containsKey("site_id") ? null : Long.valueOf(request.get("site_id").toString().trim());
         boolean isEdit = isEdit(request);
         Long id = isEdit ? parseId(request) : null;
-        if (!errors.containsKey("alias") && siteId != null && aliasTaken(siteId, alias, id)) {
-            errors.put("alias", List.of("The alias has already been taken."));
-        }
         if (!errors.isEmpty()) {
             // "errors" as PHP sends it; "message" fills the kit's error box beside the save button
             String message = String.join(" ", errors.values().stream().map(l -> l.get(0)).toList());
@@ -170,14 +199,6 @@ public class ModuleController extends BaseController<Module, Long> {
             if (site.getId() != null && site.getId().equals(currentSiteId)) currentId = savedId;
         }
         return currentId;
-    }
-
-    /** True when another live module of the site already uses this alias. */
-    boolean aliasTaken(Long siteId, String alias, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM modules WHERE site_id = ? AND alias = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, siteId, alias, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 
     private boolean aliasChanged(Long id, String alias) {

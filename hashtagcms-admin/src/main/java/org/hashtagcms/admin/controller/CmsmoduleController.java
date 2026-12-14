@@ -220,11 +220,15 @@ public class CmsmoduleController extends BaseController<CMSModules, Long> {
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
         var validation = validator.validate(request, Map.of(
-                "controller_name", "required|max:100"
+                "controller_name", "required|max:100",
+                "menu_group", "max:50"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        Map<String, Object> saveData = pick(request, "id", "name", "sub_title", "controller_name", "parent_id", "icon_css", "list_view_name", "edit_view_name");
+        Map<String, Object> saveData = pick(request, "id", "name", "sub_title", "controller_name", "parent_id", "icon_css", "list_view_name", "edit_view_name", "menu_group");
+        if (saveData.containsKey("menu_group") && String.valueOf(saveData.get("menu_group")).isBlank()) {
+            saveData.put("menu_group", null); // empty = no section heading
+        }
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
         boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
         if (isCreate) saveData.put("insert_by", userId);

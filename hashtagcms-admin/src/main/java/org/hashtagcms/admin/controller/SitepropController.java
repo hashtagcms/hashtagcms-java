@@ -1,5 +1,7 @@
 package org.hashtagcms.admin.controller;
 
+import org.hashtagcms.admin.util.validation.Rule;
+import org.hashtagcms.admin.util.AdminMessages;
 import org.hashtagcms.admin.cmsmodel.SitePropWrapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
@@ -92,7 +94,7 @@ public class SitepropController extends BaseController<SiteProp, Long> {
                 "group_name", "max:100"), MESSAGES);
         if (validation.fails()) return validationError(validation, request, model);
         List<String> platforms = submittedValues("platform_id", request);
-        if (platforms.isEmpty()) return formWithErrors(request, model, "Please select a platform.");
+        if (platforms.isEmpty()) return formWithErrors(request, model, Map.of("platform_id", AdminMessages.get("admin.select_platform")));
 
         boolean isEdit = isEdit(request);
         Long editId = isEdit ? parseId(request) : null;
@@ -102,11 +104,13 @@ public class SitepropController extends BaseController<SiteProp, Long> {
         Object camel = lastSubmittedValue("convert_camelcase", request.get("convert_camelcase"));
         if (camel != null && !camel.toString().isBlank() && !"0".equals(camel.toString())) name = toCamelCase(name);
 
+        // PHP: one unique check per platform (site, platform, name, group), ignoring the row being edited.
         for (String platformId : platforms) {
-            if (propTaken(siteId, Long.valueOf(platformId), name, group, editId)) {
-                return formWithErrors(request, model, "A property named \"" + name
-                        + "\" already exists for this site / platform / group combination.");
-            }
+            var unique = validator.validate(Map.of("name", name), Map.of("name", List.of(
+                    Rule.unique("site_props").where("site_id", siteId).where("platform_id", Long.valueOf(platformId))
+                            .whereOrEmpty("group_name", group).whereNull("deleted_at").ignore(editId))),
+                    Map.of("name.unique", AdminMessages.get("admin.site_property_taken", name)));
+            if (unique.fails()) return validationError(unique, request, model);
         }
 
         Object isPublic = lastSubmittedValue("is_public", request.get("is_public"));
@@ -132,14 +136,5 @@ public class SitepropController extends BaseController<SiteProp, Long> {
         } catch (Exception e) {
             return formWithErrors(request, model, saveErrorMessage(e));
         }
-    }
-
-    /** True when a live property with this name and group exists for the site and platform. */
-    boolean propTaken(Long siteId, Long platformId, String name, String group, Long ownId) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM site_props WHERE site_id = ? AND platform_id = ? AND name = ? "
-                        + "AND COALESCE(group_name, '') = ? AND deleted_at IS NULL AND id <> ?",
-                Integer.class, siteId, platformId, name, group, ownId == null ? 0L : ownId);
-        return count != null && count > 0;
     }
 }

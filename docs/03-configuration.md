@@ -260,6 +260,44 @@ Without the tick, sign-in lasts as long as the session. The cookie is signed wit
 after a restart. Remember-me is off in `api` mode ([Headless Frontend](15-headless-frontend.md#sign-in-in-api-mode)).
 Configured in `WebSecurityConfig`.
 
+## Sessions on several servers
+Sessions are kept in the database by default, as in Laravel (`htcms.session.store=database`, env
+`HTCMS_SESSION_STORE`), so one server or many behind one address work the same way with nothing to set up. In
+memory instead, a visitor's next request could reach a server that has never seen their session: they would look
+signed out, and an admin save would fail its CSRF check. The two stores:
+
+- **Sessions in the database (default):** `htcms.session.store=database`. Every server
+  reads and writes the same rows of the `sessions` table, the table PHP uses (`id`, `user_id`, `ip_address`,
+  `user_agent`, `payload`, `last_activity`), so no new table and no Redis is needed. A row is written only when
+  the session changes, otherwise `last_activity` moves forward at most once a minute. Signing out deletes the
+  row, so it ends on every server. Each server deletes expired rows every 10 minutes. The idle timeout is
+  `server.servlet.session.timeout` (default 30 minutes) and the cookie keeps its usual name
+  (`server.servlet.session.cookie.name`, default `JSESSIONID`). Session values must be `Serializable`; one that
+  isn't is left out of the row and logged once. Java and PHP can't read each other's session rows. Before the
+  CMS is installed the table doesn't exist yet, so the web installer's session is kept in memory and moves into
+  the table once it's there.
+- **Sessions in memory:** `htcms.session.store=memory`, each server's own memory. Fine for one server; with
+  several, turn on sticky sessions on the load balancer. A website in `api` mode has no database, so it always
+  keeps sessions in memory (setting `database` there stops startup with this advice).
+
+Either way, also set the same `htcms.security.remember-me-key` on every server, turn on Redis
+(`REDIS_ENABLED=true`) so an admin save clears the cache on every server, and keep uploads on shared storage
+(S3, MinIO, GCS or a shared volume, see [Media & File Storage](#media--file-storage-pluggable-drivers)).
+
+## Health checks
+For Docker, Kubernetes or a load balancer (Spring Boot Actuator; only `health` is exposed, without details):
+
+| URL | Answers 200 when | Use it for |
+| :--- | :--- | :--- |
+| `/actuator/health/liveness` | the app is running | restart checks (Kubernetes `livenessProbe`) |
+| `/actuator/health/readiness` | the app has started and its database answers (503 while the database is down) | sending traffic (`readinessProbe`, load balancer) |
+| `/actuator/health` | everything above, plus Redis when it's on | an overall view |
+| `/health` | the app is running (plain text `Health check OK`) | simple checks, as before |
+
+All of them answer before install too, and sit under the context path (`/hashtag-cms/actuator/health/...` when
+`server.servlet.context-path=/hashtag-cms`). A website in `api` mode has no database, so its readiness is just
+"started". Standard `management.*` keys change it, for example `management.endpoint.health.group.readiness.include`.
+
 ## Password reset mail
 The frontend's password reset and the API's `password/forgot` mail a link
 `<base>/password/reset/<token>?email=<email>`:
@@ -307,9 +345,8 @@ database, not a thread in one server's memory, so:
   `GET /admin/language/copy/status/{jobId}` return `queued`, `processing`, `retrying`,
   `completed` or `failed`, with progress, results and the last error.
 
-The jobs use two tables, `scheduled_tasks` (the queue) and `background_jobs` (status), from the
-`V2__background_jobs` migration. An install that has not run it gets them on startup. Finished
-jobs are deleted after `htcms.jobs.retention-days`.
+The jobs use two tables, `scheduled_tasks` (the queue) and `background_jobs` (status), created by
+the CMS baseline migration (`V1__baseline.sql`). Finished jobs are deleted after `htcms.jobs.retention-days`.
 
 | Key | Default | What it does |
 | :--- | :--- | :--- |

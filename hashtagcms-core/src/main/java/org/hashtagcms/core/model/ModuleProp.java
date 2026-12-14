@@ -64,5 +64,16 @@ public class ModuleProp extends CrudTimeProp implements Serializable {
     public void setValue(String value) {
         this.value = value;
     }
+
+    /** A property with its value in one language, not attached to the session (see ModulePropsRepository). */
+    public ModuleProp(long id, Long siteId, Long platformId, Long moduleId, String name, String group, String value) {
+        this.id = id;
+        this.siteId = siteId;
+        this.platformId = platformId;
+        this.moduleId = moduleId;
+        this.name = name;
+        this.group = group;
+        this.value = value;
+    }
 }
 

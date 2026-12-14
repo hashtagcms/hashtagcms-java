@@ -48,6 +48,7 @@ class JobQueueDriversTest {
         dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:queues_" + System.nanoTime() + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
         dataSource.setUser("sa");
+        JobTables.create(dataSource);
         store = new BackgroundJobStore(new JdbcTemplate(dataSource));
         handler = new BackgroundJobsTest.StepsHandler();
     }
