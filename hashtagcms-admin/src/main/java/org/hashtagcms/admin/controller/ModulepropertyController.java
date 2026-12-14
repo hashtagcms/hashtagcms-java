@@ -62,7 +62,7 @@ public class ModulepropertyController extends BaseController<ModuleProp, Long> {
         dataFields("id", "name", "lang.value as value", "group", "module.alias", "platform.name", "updated_at");
         dataWith("lang", "module", "platform");
         actionFields("edit", "delete");
-        bindData("modules", () -> moduleRepository.findAll());
+        bindData("modules", () -> moduleRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
         bindData("platforms", () -> platformRepository.findAll());
     }
 

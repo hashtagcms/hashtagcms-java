@@ -44,15 +44,15 @@ public class BlogController extends BaseController<Page, Long> {
         actionFields("edit", "delete");
         editView("page/addedit");
 
-        bindData("categories", () -> categoryRepository.findAll());
-        bindData("contentCategories", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAll(),
+        bindData("categories", () -> categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
+        bindData("contentCategories", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()),
                 viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null));
         bindData("platforms", () -> platformRepository.findAll());
         bindData("targetTypes", () -> List.of("_blank", "_self", "_parent", "_top"));
         bindData("relationTypes", () -> List.of("alternate", "author", "bookmark", "external", "help", "license", "next", "nofollow", "noreferrer", "noopener", "prev", "search", "tag"));
         bindData("menuPlacements", () -> List.of("header", "footer", "sidebar", "none"));
         bindData("defaultContentType", () -> "blog");
-        bindData("defaultCategory", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAll(),
+        bindData("defaultCategory", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()),
                         viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null).stream()
                 .filter(c -> "blog".equalsIgnoreCase(c.getLinkRewrite()))
                 .findFirst().map(Category::getId).orElse(0L));

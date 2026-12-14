@@ -280,7 +280,7 @@ public class ListingOperations<T, ID> {
 
         List<Object> fieldList = parseFields(data, info);
         data.put(Constants.FieldNames.DATA_FIELDS,  fieldList);
-        data.put(Constants.FieldNames.SUPPORTED_LANGS, getLangList(1L));
+        data.put(Constants.FieldNames.SUPPORTED_LANGS, getLangList(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
 
         boolean hasLangs = Arrays.stream(info.dataSourceClass().getDeclaredFields())
                 .anyMatch(f -> f.getName().equals("langs"));

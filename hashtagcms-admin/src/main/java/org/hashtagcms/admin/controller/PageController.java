@@ -70,8 +70,8 @@ public class PageController extends BaseController<Page, Long> {
         actionFields("edit", "delete");
         dataWhere(new DataWhere("content_type", "=", "page"));
 
-        bindData("categories", () -> categoryRepository.findAll());
-        bindData("contentCategories", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAll(),
+        bindData("categories", () -> categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
+        bindData("contentCategories", () -> PageSaveSupport.dynamicCategories(categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()),
                 viewRenderer != null ? viewRenderer.getActiveAdminSiteId() : null));
         bindData("platforms", () -> platformRepository.findAll());
         bindData("targetTypes", () -> List.of("_blank", "_self", "_parent", "_top"));

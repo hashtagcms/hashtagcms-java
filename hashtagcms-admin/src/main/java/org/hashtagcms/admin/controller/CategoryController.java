@@ -207,10 +207,8 @@ public class CategoryController extends BaseController<Category, Long> {
     @org.springframework.web.bind.annotation.ResponseBody
     public org.springframework.http.ResponseEntity<?> updateIndex(@org.springframework.web.bind.annotation.RequestBody Map<String, Object> payload) {
         Object rawData = payload.get("data");
-        Long siteId = 1L;
-        if (payload.get("site_id") != null) {
-            try { siteId = Long.valueOf(payload.get("site_id").toString()); } catch (Exception ignored) {}
-        }
+        // As in PHP: always the admin's own site, never a site_id from the request.
+        Long siteId = org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId();
         int count = 0;
         if (rawData instanceof List<?> list) {
             for (Object item : list) {
@@ -222,7 +220,6 @@ public class CategoryController extends BaseController<Category, Long> {
                     if (m.containsKey("where") && m.get("where") instanceof Map<?, ?> whereMap) {
                         Object cid = whereMap.get("category_id") != null ? whereMap.get("category_id") : whereMap.get("id");
                         if (cid != null) categoryId = Long.valueOf(cid.toString());
-                        if (whereMap.get("site_id") != null) itemSiteId = Long.valueOf(whereMap.get("site_id").toString());
                     } else if (m.get("category_id") != null || m.get("id") != null) {
                         Object cid = m.get("category_id") != null ? m.get("category_id") : m.get("id");
                         categoryId = Long.valueOf(cid.toString());

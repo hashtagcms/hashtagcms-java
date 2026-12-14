@@ -271,7 +271,7 @@ public class GalleryController extends BaseController<Gallery, Long> {
                 saveData.put("update_by", userId);
                 saveData(saveData);
                 Long newId = jdbcTemplate.queryForObject(
-                        "SELECT id FROM galleries WHERE path = ? ORDER BY id DESC LIMIT 1", Long.class, path);
+                        "SELECT id FROM galleries WHERE site_id = ? AND path = ? ORDER BY id DESC LIMIT 1", Long.class, siteId, path);
                 if (newId != null) {
                     ids.add(newId);
                     if (tags != null && !tags.isBlank()) saveTags(newId, tags.split(","));

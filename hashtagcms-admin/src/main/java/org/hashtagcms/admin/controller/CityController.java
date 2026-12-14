@@ -4,6 +4,7 @@ import org.hashtagcms.admin.cmsmodel.CityWrapper;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.common.web.HashtagAdminController;
+import org.hashtagcms.core.eloquent.scope.LangScope;
 import org.hashtagcms.core.model.City;
 import org.hashtagcms.core.repo.jparepos.CountryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,7 +43,8 @@ public class CityController extends BaseController<City, Long> {
         actionFields("edit", "delete");
 
         bindData("countries", () -> jdbcTemplate.queryForList(
-                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC"));
+                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND cl.lang_id = ? WHERE c.deleted_at IS NULL ORDER BY name ASC",
+                LangScope.currentLangId()));
     }
 
     @PostMapping("/save")

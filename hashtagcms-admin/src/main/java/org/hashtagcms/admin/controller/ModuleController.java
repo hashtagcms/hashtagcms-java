@@ -53,8 +53,8 @@ public class ModuleController extends BaseController<Module, Long> {
     public List<Map<String, Object>> getModuleAlias(@RequestParam(value = "q", required = false) String q) {
         String term = "%" + (q == null ? "" : q) + "%";
         return jdbcTemplate.query(
-                "SELECT alias FROM modules WHERE alias LIKE ? AND deleted_at IS NULL ORDER BY alias LIMIT 10",
-                (rs, rowNum) -> Map.of("alias", rs.getString("alias")), term);
+                "SELECT alias FROM modules WHERE site_id = ? AND alias LIKE ? AND deleted_at IS NULL ORDER BY alias LIMIT 10",
+                (rs, rowNum) -> Map.of("alias", rs.getString("alias")), org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId(), term);
     }
 
     protected void configure() {
@@ -82,7 +82,8 @@ public class ModuleController extends BaseController<Module, Long> {
         java.util.Set<String> defined = new java.util.HashSet<>();
         types.forEach(t -> defined.add(String.valueOf(t.get("name"))));
         for (String inUse : jdbcTemplate.queryForList(
-                "SELECT DISTINCT data_type FROM modules WHERE deleted_at IS NULL AND data_type IS NOT NULL AND data_type <> ''", String.class)) {
+                "SELECT DISTINCT data_type FROM modules WHERE site_id = ? AND deleted_at IS NULL AND data_type IS NOT NULL AND data_type <> ''",
+                String.class, org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId())) {
             if (defined.add(inUse)) {
                 Map<String, Object> t = new java.util.LinkedHashMap<>();
                 t.put("name", inUse);

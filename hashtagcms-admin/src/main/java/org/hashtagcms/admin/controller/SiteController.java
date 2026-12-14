@@ -5,6 +5,7 @@ import org.hashtagcms.admin.util.AdminMessages;
 import tools.jackson.databind.ObjectMapper;
 import org.hashtagcms.admin.util.HashtagCmsValidator;
 import org.hashtagcms.support.exceptions.ResourceNotFoundException;
+import org.hashtagcms.core.eloquent.scope.LangScope;
 import org.hashtagcms.core.model.*;
 import org.hashtagcms.core.model.Currency;
 import org.hashtagcms.core.model.Module;
@@ -97,9 +98,10 @@ public class SiteController extends BaseController<Site, Long> {
         minResults(1L);
         bindData("languages", () -> langRepository.findAll());
         bindData("countries", () -> jdbcTemplate.queryForList(
-                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = 1 OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC"));
-        bindData("themes", () -> themeRepository.findAll());
-        bindData("categories", () -> categoryRepository.findAll());
+                "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND cl.lang_id = ? WHERE c.deleted_at IS NULL ORDER BY name ASC",
+                LangScope.currentLangId()));
+        bindData("themes", () -> { Long sid = editedSiteId(); return sid == null ? List.of() : themeRepository.findThemeBySiteId(sid); });
+        bindData("categories", () -> { Long sid = editedSiteId(); return sid == null ? List.of() : categoryRepository.findAllBySiteId(sid); });
         bindData("platforms", () -> platformRepository.findAll());
         bindData("currencies", () -> currencyRepository.findAll());
         moreActions(List.of(
@@ -208,7 +210,6 @@ public class SiteController extends BaseController<Site, Long> {
         Map<String, Object> allData = new HashMap<>();
         String viewName = "settings";
 
-        Long defaultLangId = site.getLangId() != null ? site.getLangId() : 1L;
 
         switch (activeTab) {
             case "platforms" -> {
@@ -237,10 +238,25 @@ public class SiteController extends BaseController<Site, Long> {
             }
             case "countries" -> {
                 allData.put("label", "Countries");
-                allData.put("data", jdbcTemplate.queryForList(
-                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE c.deleted_at IS NULL ORDER BY name ASC", defaultLangId));
+                List<Map<String, Object>> countries = new ArrayList<>();
+                for (Map<String, Object> r : jdbcTemplate.queryForList(
+                        "SELECT c.id, c.iso_code, cl.name FROM countries c"
+                                + " LEFT JOIN country_langs cl ON cl.country_id = c.id AND cl.lang_id = ?"
+                                + " WHERE c.deleted_at IS NULL", LangScope.currentLangId())) {
+                    Object name = r.get("name") != null ? r.get("name") : r.get("iso_code");
+                    Map<String, Object> lang = new HashMap<>();
+                    lang.put("country_id", r.get("id"));
+                    lang.put("name", name);
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("id", r.get("id"));
+                    row.put("lang", lang);
+                    countries.add(row);
+                }
+                countries.sort(Comparator.comparing(
+                        m -> String.valueOf(((Map<?, ?>) m.get("lang")).get("name"))));
+                allData.put("data", countries);
                 selectedData = jdbcTemplate.queryForList(
-                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? AND c.deleted_at IS NULL ORDER BY name ASC", defaultLangId, id);
+                        "SELECT c.id, COALESCE(cl.name, c.iso_code) as name FROM countries c JOIN country_site cs ON c.id = cs.country_id LEFT JOIN country_langs cl ON c.id = cl.country_id AND (cl.lang_id = ? OR cl.lang_id IS NULL) WHERE cs.site_id = ? AND c.deleted_at IS NULL ORDER BY name ASC", LangScope.currentLangId(), id);
             }
             case "currencies" -> {
                 allData.put("label", "Currency");
@@ -260,7 +276,7 @@ public class SiteController extends BaseController<Site, Long> {
             }
             case "staticmodules" -> {
                 viewName = "copier";
-                List<StaticModuleContent> smc = staticModuleContentLangRepository.findAllBySiteIdAndLangId(id, defaultLangId);
+                List<StaticModuleContent> smc = staticModuleContentLangRepository.findAllBySiteIdAndLangId(id, LangScope.currentLangId());
                 selectedData = smc;
                 allData.put("label", "StaticModules");
                 allData.put("data", Map.of("allSites", siteRepository.findAll()));
@@ -301,8 +317,8 @@ public class SiteController extends BaseController<Site, Long> {
             }
             case "categories" -> {
                 viewName = "copier";
-                List<Category> cats = categoryRepository.findAllBySiteIdAndLangId(id, defaultLangId);
-                selectedData = categoriesWithLang(cats, defaultLangId);
+                List<Category> cats = categoryRepository.findAllBySiteIdAndLangId(id, LangScope.currentLangId());
+                selectedData = categoriesWithLang(cats, LangScope.currentLangId());
                 allData.put("label", "Categories");
                 allData.put("data", Map.of("allSites", siteRepository.findAll()));
                 allData.put("message", !cats.isEmpty()
@@ -322,6 +338,25 @@ public class SiteController extends BaseController<Site, Long> {
         viewData.put("title", "Sites - <small>Settings for <span class=\"ml-1 font-black text-green-600 tracking-widest underline\">" + site.getName() + "</span></small>");
 
         return viewRenderer.render(viewRenderer.view("site/" + viewName), viewData, model);
+    }
+
+    /**
+     * The site open in the add/edit form ({@code /site/edit/{id}}), or null on create. Its default theme and
+     * category can only be one of that site's own themes and categories, whichever site the admin has selected.
+     */
+    private Long editedSiteId() {
+        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attrs
+                && attrs.getRequest().getAttribute(org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE)
+                        instanceof Map<?, ?> vars
+                && vars.get("id") != null) {
+            try {
+                return Long.valueOf(String.valueOf(vars.get("id")).trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private List<Long> parseIds(Object idsObj) {
@@ -658,10 +693,10 @@ public class SiteController extends BaseController<Site, Long> {
         if (key == null) key = "modules";
         return switch (key.toLowerCase()) {
             case "modules" -> moduleRepository.findAllBySiteId(siteId);
-            case "staticmodules" -> staticModuleContentLangRepository.findAllBySiteIdAndLangId(siteId, 1L);
+            case "staticmodules" -> staticModuleContentLangRepository.findAllBySiteIdAndLangId(siteId, LangScope.currentLangId());
             case "siteproperties" -> sitePropRepository.findBySiteId(siteId);
             case "themes" -> themeRepository.findThemeBySiteId(siteId);
-            case "categories" -> categoriesWithLang(categoryRepository.findAllBySiteIdAndLangId(siteId, 1L), 1L);
+            case "categories" -> categoriesWithLang(categoryRepository.findAllBySiteIdAndLangId(siteId, LangScope.currentLangId()), LangScope.currentLangId());
             case "moduleproperties" -> jdbcTemplate.queryForList(
                     "SELECT mp.*, m.alias as module_alias FROM module_props mp JOIN modules m ON mp.module_id = m.id WHERE mp.site_id = ? AND mp.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY mp.module_id, mp.platform_id", siteId);
             default -> List.of();

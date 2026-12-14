@@ -64,7 +64,7 @@ class GalleryControllerTest {
         when(viewRenderer.getActiveAdminSiteId()).thenReturn(1L);
         when(mediaStorageService.upload(eq("gallery"), any(MultipartFile.class))).thenReturn("media/gallery/2026/09/banner.png");
 
-        when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), anyString())).thenReturn(101L);
+        when(jdbcTemplate.queryForObject(anyString(), eq(Long.class), eq(1L), anyString())).thenReturn(101L);
         when(jdbcTemplate.queryForList(anyString(), any(Object[].class))).thenReturn(List.of(
                 Map.of("id", 101L, "path", "gallery/2026/09/banner.png")
         ));

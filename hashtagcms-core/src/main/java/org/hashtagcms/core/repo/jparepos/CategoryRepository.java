@@ -85,6 +85,9 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
             + "where c.site_id = :siteId and cl.lang_id = :langId and c.deleted_at is null", nativeQuery = true)
     List<Category> findAllBySiteIdAndLangId(@Param("siteId") Long siteId, @Param("langId") Long langId);
 
+    /** The site's own categories (soft-deleted rows are hidden by the entity's restriction). */
+    List<Category> findAllBySiteId(Long siteId);
+
     @Query(value = "SELECT COALESCE(c.read_count, 0) as read_count, c.link_rewrite as link_rewrite "
             + "FROM categories c WHERE c.deleted_at IS NULL "
             + "ORDER BY c.read_count DESC LIMIT :limit", nativeQuery = true)

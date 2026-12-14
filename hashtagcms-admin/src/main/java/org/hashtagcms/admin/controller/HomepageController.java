@@ -4,6 +4,7 @@ import org.hashtagcms.admin.baseoperations.UserOperations;
 import org.hashtagcms.admin.service.PermissionService;
 import org.hashtagcms.admin.service.ViewRenderer;
 import org.hashtagcms.common.web.HashtagAdminController;
+import org.hashtagcms.core.eloquent.scope.LangScope;
 import org.hashtagcms.core.model.Category;
 import org.hashtagcms.core.model.Hook;
 import org.hashtagcms.core.model.Site;
@@ -225,8 +226,8 @@ public class HomepageController {
         if (jdbcTemplate != null && siteId != null) {
             try {
                 categories = jdbcTemplate.queryForList(
-                        "SELECT c.id, c.id as category_id, COALESCE(cl.name, c.link_rewrite) as name, c.link_rewrite FROM categories c LEFT JOIN category_langs cl ON c.id = cl.category_id AND cl.lang_id = 1 WHERE c.site_id = ? AND c.deleted_at IS NULL ORDER BY c.id ASC",
-                        siteId
+                        "SELECT c.id, c.id as category_id, COALESCE(cl.name, c.link_rewrite) as name, c.link_rewrite FROM categories c LEFT JOIN category_langs cl ON c.id = cl.category_id AND cl.lang_id = ? WHERE c.site_id = ? AND c.deleted_at IS NULL ORDER BY c.id ASC",
+                        LangScope.currentLangId(), siteId
                 );
             } catch (Exception ignored) {}
         }

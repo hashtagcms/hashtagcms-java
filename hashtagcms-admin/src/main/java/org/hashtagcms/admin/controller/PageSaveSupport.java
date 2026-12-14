@@ -53,7 +53,7 @@ final class PageSaveSupport {
         if (page.get("alias") == null || page.get("alias").toString().isBlank()) {
             page.put("alias", page.get("link_rewrite"));
         }
-        page.putIfAbsent("site_id", 1L);
+        page.putIfAbsent("site_id", org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId());
 
         Map<String, Object> postedLang = picker.pick(request,
                 "lang_name", "lang_title", "lang_description", "lang_page_content",
