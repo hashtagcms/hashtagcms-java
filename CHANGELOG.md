@@ -97,6 +97,9 @@ the admin and the pages behave as in HashtagCMS PHP.
   load-data-mobile, load-module, load-hook, blog latests and story, sitemap, comments, contact, newsletter,
   analytics, user register, login, profile and password reset, and the private cache routes.
 - Bearer tokens, the internal key for a trusted frontend, ETag / 304 on GET answers, and PHP's error bodies.
+- `format=html` on load-module and load-hook adds `html`, the module (or the hook's modules) rendered through the
+  theme templates as the website renders it; without it the answer is JSON only. A server without the frontend
+  answers `501` to `format=html`. See docs/15.
 
 ### Security
 - Rate limits for sign-in, password reset, forms, comments, profile and cache actions (`htcms.security.rate-limit.*`).

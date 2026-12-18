@@ -49,20 +49,32 @@ public class ApiCommonController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private tools.jackson.databind.ObjectMapper objectMapper;
 
+    /** The frontend's module renderer, for {@code format=html}; absent on a server without the frontend. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.hashtagcms.api.spi.ModuleHtmlRenderer moduleHtmlRenderer;
+
     /**
      * PHP {@code ServiceController::loadModule}: {@code GET api/hashtagcms/public/service/v1/load-module?name=ALIAS}
      * plus the load-data-mobile parameters. Answers {@code {meta, module}} for the module with that alias on the
-     * category's theme (its own modules or a hook's), 400 without a name, 404 for an unknown alias.
+     * category's theme (its own modules or a hook's), 400 without a name, 404 for an unknown alias. With
+     * {@code format=html} the answer also has {@code html}: the module rendered through its theme view, as the
+     * website renders it. Without {@code format} (or with any other value) the answer is the JSON alone.
      */
     @GetMapping("/public/service/v1/load-module")
     public ResponseEntity<?> loadModule(HttpServletRequest httpRequest,
                                         org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
                                         @RequestParam(value = "name", required = false) String name,
+                                        @RequestParam(value = "format", required = false) String format,
                                         @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
         if (name == null || name.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Module alias is missing", "status", 400));
         }
-        Map<String, Object> meta = asMap(mobileData(httpRequest, loadDataRequest, clientType).get("meta"));
+        boolean wantsHtml = wantsHtml(format);
+        if (wantsHtml && moduleHtmlRenderer == null) {
+            return htmlNotAvailable();
+        }
+        org.hashtagcms.api.dto.ContentResponse page = mobilePage(httpRequest, loadDataRequest, clientType);
+        Map<String, Object> meta = asMap(toMap(page).get("meta"));
         Map<String, Object> theme = asMap(meta.get("theme"));
         List<Object> modules = new java.util.ArrayList<>(asList(theme.get("modules")));
         for (Object hook : asList(theme.get("hooks"))) {
@@ -70,7 +82,13 @@ public class ApiCommonController {
         }
         for (Object module : modules) {
             if (name.equals(asMap(module).get("alias"))) {
-                return ResponseEntity.ok(Map.of("meta", metaWithoutTheme(meta), "module", module));
+                Map<String, Object> answer = new java.util.LinkedHashMap<>();
+                answer.put("meta", metaWithoutTheme(meta));
+                answer.put("module", module);
+                if (wantsHtml) {
+                    answer.put("html", moduleHtmlRenderer.renderModules(page, typedModules(page, name)));
+                }
+                return ResponseEntity.ok(answer);
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the module alias", "status", 404));
@@ -78,30 +96,93 @@ public class ApiCommonController {
 
     /**
      * PHP {@code ServiceController::loadHook}: {@code GET api/hashtagcms/public/service/v1/load-hook?name=ALIAS},
-     * answering {@code {meta, hook}}.
+     * answering {@code {meta, hook}}. With {@code format=html} the answer also has {@code html}: the hook's modules
+     * rendered in their order, as the website renders them.
      */
     @GetMapping("/public/service/v1/load-hook")
     public ResponseEntity<?> loadHook(HttpServletRequest httpRequest,
                                       org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
                                       @RequestParam(value = "name", required = false) String name,
+                                      @RequestParam(value = "format", required = false) String format,
                                       @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
         if (name == null || name.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Hook alias is missing", "status", 400));
         }
-        Map<String, Object> meta = asMap(mobileData(httpRequest, loadDataRequest, clientType).get("meta"));
+        boolean wantsHtml = wantsHtml(format);
+        if (wantsHtml && moduleHtmlRenderer == null) {
+            return htmlNotAvailable();
+        }
+        org.hashtagcms.api.dto.ContentResponse page = mobilePage(httpRequest, loadDataRequest, clientType);
+        Map<String, Object> meta = asMap(toMap(page).get("meta"));
         for (Object hook : asList(asMap(meta.get("theme")).get("hooks"))) {
             if (name.equals(asMap(hook).get("alias"))) {
-                return ResponseEntity.ok(Map.of("meta", metaWithoutTheme(meta), "hook", hook));
+                Map<String, Object> answer = new java.util.LinkedHashMap<>();
+                answer.put("meta", metaWithoutTheme(meta));
+                answer.put("hook", hook);
+                if (wantsHtml) {
+                    answer.put("html", moduleHtmlRenderer.renderModules(page, typedHookModules(page, name)));
+                }
+                return ResponseEntity.ok(answer);
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the hook alias", "status", 404));
     }
 
-    private Map<String, Object> mobileData(HttpServletRequest httpRequest, org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
-                                           String clientType) throws Exception {
-        Object body = loadDataController.loadDataMobile(httpRequest, loadDataRequest, clientType).getBody();
+    /** {@code format=html} (any case) asks for the rendered HTML; anything else keeps the JSON alone. */
+    private static boolean wantsHtml(String format) {
+        return format != null && "html".equalsIgnoreCase(format.trim());
+    }
+
+    /** {@code format=html} on a server that runs the API without the frontend (no theme templates to render with). */
+    private static ResponseEntity<?> htmlNotAvailable() {
+        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).body(Map.of(
+                "message", "HTML is not available on this server: it runs the API without the frontend", "status", 501));
+    }
+
+    private org.hashtagcms.api.dto.ContentResponse mobilePage(HttpServletRequest httpRequest,
+                                                              org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
+                                                              String clientType) throws Exception {
+        return loadDataController.loadDataMobile(httpRequest, loadDataRequest, clientType).getBody();
+    }
+
+    private Map<String, Object> toMap(org.hashtagcms.api.dto.ContentResponse page) {
         // The same JSON names as the load-data-mobile response.
-        return body == null ? Map.of() : objectMapper.convertValue(body, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+        return page == null ? Map.of() : objectMapper.convertValue(page, new tools.jackson.core.type.TypeReference<Map<String, Object>>() {});
+    }
+
+    /** The module with this alias on the page (the theme's own first, then each hook's), as the renderer takes it. */
+    private static List<org.hashtagcms.api.dto.ModuleData> typedModules(org.hashtagcms.api.dto.ContentResponse page, String alias) {
+        org.hashtagcms.api.dto.ThemeData theme = page.getMetaData() != null ? page.getMetaData().getTheme() : null;
+        if (theme == null) {
+            return List.of();
+        }
+        List<org.hashtagcms.api.dto.ModuleData> all = new java.util.ArrayList<>();
+        if (theme.getModules() != null) {
+            all.addAll(theme.getModules());
+        }
+        if (theme.getHooks() != null) {
+            theme.getHooks().forEach(h -> {
+                if (h.getModules() != null) {
+                    all.addAll(h.getModules());
+                }
+            });
+        }
+        return all.stream().filter(m -> m != null && alias.equals(m.getAlias())).limit(1).toList();
+    }
+
+    /** The hook's modules in their position order, as the website renders a hook. */
+    private static List<org.hashtagcms.api.dto.ModuleData> typedHookModules(org.hashtagcms.api.dto.ContentResponse page, String alias) {
+        org.hashtagcms.api.dto.ThemeData theme = page.getMetaData() != null ? page.getMetaData().getTheme() : null;
+        if (theme == null || theme.getHooks() == null) {
+            return List.of();
+        }
+        return theme.getHooks().stream()
+                .filter(h -> alias.equals(h.getAlias()) && h.getModules() != null)
+                .findFirst()
+                .map(h -> h.getModules().stream()
+                        .sorted(java.util.Comparator.comparingInt(org.hashtagcms.api.dto.ModuleData::getPosition))
+                        .toList())
+                .orElse(List.of());
     }
 
     private static Map<String, Object> metaWithoutTheme(Map<String, Object> meta) {

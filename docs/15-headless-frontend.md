@@ -301,6 +301,27 @@ All of these are under `/public` (for example `/public/sites/v1/load-data`), exc
 `/user/v1/me`, `/user/v1/profile` and `/user/v1/logout`. An unknown site or category
 answers 404 in both APIs, and the frontend then shows the theme's 404 page.
 
+### One module or hook as HTML
+
+`GET /public/service/v1/load-module?name=<module alias>` and `GET /public/service/v1/load-hook?name=<hook alias>` take
+the load-data parameters (`site`, `lang`, `platform`, `category`) and answer `{"meta", "module"}` or `{"meta", "hook"}`.
+Add `format=html` and the answer also has `html`: the module, or the hook's modules in their order, rendered through
+the theme's templates exactly as the website renders them. Without `format`, or with any other value, the answer is
+JSON only, as before. PHP answers the same.
+
+```bash
+curl "http://localhost:8080/api/hashtagcms/public/service/v1/load-module?name=MODULE_HEADER&site=<context>&lang=en&platform=web&category=/&format=html"
+```
+
+What `html` holds:
+- Only the module's own markup. The page layout and the theme's CSS and JS are not in it, so the page that shows it
+  loads the theme's `app.css` and `app.js` itself. A module's `data-stack` script or style stays where the module
+  printed it.
+- A Static module comes back as its stored content. A module whose template fails is left out, as on the website.
+- The rendering comes from `hashtagcms-frontend` (`PageRenderer`, through the `ModuleHtmlRenderer` interface in
+  `hashtagcms-contract`). A server that runs the API without the frontend answers `501` with
+  `"HTML is not available on this server: it runs the API without the frontend"`; the JSON form still works there.
+
 ## How it was built
 
 Each step is its own commit, and the bundle keeps working after every step.

@@ -29,7 +29,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
-public class PageRenderer {
+public class PageRenderer implements org.hashtagcms.api.spi.ModuleHtmlRenderer {
 
     /**
      * Extras key: a {@code Map<String, ViewOverride>} keyed by a module's view name, to show
@@ -259,6 +259,37 @@ public class PageRenderer {
 
         // 3) Substitute asset-path placeholders; clear any unresolved CMS placeholders.
         return replaceAssetPlaceholders(doc.toString(), assetBase, themedHelper.getVersion())
+                .replace(CSRF_PLACEHOLDER, escape(currentCsrfToken()))
+                .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
+                .replaceAll("%\\{cms\\.module\\.[^}]*\\}%", "")
+                .replaceAll("%\\{cms\\.data[^}]*\\}%", "");
+    }
+
+    /**
+     * The API's {@code format=html} for load-module and load-hook: {@code modules} rendered through the page's theme
+     * views with the same helper a page render gives them (theme assets, language, site and page), then the asset
+     * placeholders filled. Only the modules' own HTML: no layout, theme CSS or JS. A module's
+     * {@code data-stack} script or style stays where the module printed it.
+     */
+    @Override
+    public String renderModules(ContentResponse response, List<ModuleData> modules) {
+        MetaData meta = response != null ? response.getMetaData() : null;
+        if (meta == null || meta.getTheme() == null || resolveThemeDir(meta.getTheme()) == null || modules == null) {
+            return "";
+        }
+        ThemeData theme = meta.getTheme();
+        String localeIso = meta.getLang() != null ? meta.getLang().getIsoCode() : null;
+        FrontendHelper themedHelper = helper.withThemeAssets(resolveThemeAssets(theme)).withLocale(localeIso)
+                .withHost(requestHost()).withPage(new PageState(meta, null, pageModules(theme)));
+        Map<String, Object> ex = java.util.Collections.emptyMap();
+        StringBuilder sb = new StringBuilder();
+        for (ModuleData module : modules) {
+            if (module != null) {
+                sb.append(renderModule(module, meta, ex, themedHelper));
+            }
+        }
+        String body = sb.toString().replace("%{cms.performance.render_time}%", "");
+        return replaceAssetPlaceholders(body, themedHelper.assetBase(), themedHelper.getVersion())
                 .replace(CSRF_PLACEHOLDER, escape(currentCsrfToken()))
                 .replaceAll("%\\{cms\\.hook\\.[^}]*\\}%", "")
                 .replaceAll("%\\{cms\\.module\\.[^}]*\\}%", "")

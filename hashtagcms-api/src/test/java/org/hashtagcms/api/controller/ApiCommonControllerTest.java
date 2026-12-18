@@ -98,13 +98,84 @@ class ApiCommonControllerTest {
 
     @Test
     void loadModuleAndHookNeedAName() throws Exception {
-        ResponseEntity<?> mod = controller.loadModule(null, null, null, null);
+        ResponseEntity<?> mod = controller.loadModule(null, null, null, null, null);
         assertThat(mod.getStatusCode().value()).isEqualTo(400);
         assertThat(((Map<?, ?>) mod.getBody()).get("message")).isEqualTo("Module alias is missing");
 
-        ResponseEntity<?> hook = controller.loadHook(null, null, " ", null);
+        ResponseEntity<?> hook = controller.loadHook(null, null, " ", null, null);
         assertThat(hook.getStatusCode().value()).isEqualTo(400);
         assertThat(((Map<?, ?>) hook.getBody()).get("message")).isEqualTo("Hook alias is missing");
+    }
+
+    /** A page with one hook (two modules, out of position order) and one module placed straight in the skeleton. */
+    private org.hashtagcms.api.dto.ContentResponse page() {
+        org.hashtagcms.api.dto.ModuleData header = org.hashtagcms.api.dto.ModuleData.builder().alias("MODULE_HEADER").position(1).build();
+        org.hashtagcms.api.dto.ModuleData second = org.hashtagcms.api.dto.ModuleData.builder().alias("MODULE_SECOND").position(2).build();
+        org.hashtagcms.api.dto.ModuleData first = org.hashtagcms.api.dto.ModuleData.builder().alias("MODULE_FIRST").position(1).build();
+        org.hashtagcms.api.dto.HookDataWithModule hook = org.hashtagcms.api.dto.HookDataWithModule.builder()
+                .alias("HOOK_BODY").modules(List.of(second, first)).build();
+        org.hashtagcms.api.dto.ThemeData theme = org.hashtagcms.api.dto.ThemeData.builder()
+                .modules(List.of(header)).hooks(List.of(hook)).build();
+        org.hashtagcms.api.dto.ContentResponse page = new org.hashtagcms.api.dto.ContentResponse();
+        page.setMetaData(org.hashtagcms.api.dto.MetaData.builder().theme(theme).build());
+        return page;
+    }
+
+    /** The controller wired to a load-data that answers {@link #page()}, and to {@code renderer} (null: no frontend). */
+    private void wirePage(org.hashtagcms.api.spi.ModuleHtmlRenderer renderer) throws Exception {
+        LoadDataController loadData = mock(LoadDataController.class);
+        when(loadData.loadDataMobile(any(), any(), any())).thenReturn(ResponseEntity.ok(page()));
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "loadDataController", loadData);
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "objectMapper", tools.jackson.databind.json.JsonMapper.builder().build());
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "moduleHtmlRenderer", renderer);
+    }
+
+    /** A renderer that prints each module's alias, so the test sees which modules it got and in which order. */
+    private static final org.hashtagcms.api.spi.ModuleHtmlRenderer ALIASES = (page, modules) ->
+            modules.stream().map(m -> "<div>" + m.getAlias() + "</div>").reduce("", String::concat);
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void loadModuleAndHookAreJsonOnlyWithoutFormatHtml() throws Exception {
+        wirePage(ALIASES);
+        for (String format : new String[]{null, "json", ""}) {
+            Map<String, Object> mod = (Map<String, Object>) controller.loadModule(null, null, "MODULE_HEADER", format, null).getBody();
+            assertThat(mod).containsOnlyKeys("meta", "module");
+            Map<String, Object> hook = (Map<String, Object>) controller.loadHook(null, null, "HOOK_BODY", format, null).getBody();
+            assertThat(hook).containsOnlyKeys("meta", "hook");
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void formatHtmlAddsTheRenderedModuleOrHook() throws Exception {
+        wirePage(ALIASES);
+        ResponseEntity<?> mod = controller.loadModule(null, null, "MODULE_FIRST", "html", null);
+        assertThat(mod.getStatusCode().value()).isEqualTo(200);
+        Map<String, Object> body = (Map<String, Object>) mod.getBody();
+        assertThat(body).containsKeys("meta", "module");
+        assertThat(body.get("html")).isEqualTo("<div>MODULE_FIRST</div>");
+
+        // A hook renders its modules in position order, as the website does; format is not case sensitive.
+        Map<String, Object> hook = (Map<String, Object>) controller.loadHook(null, null, "HOOK_BODY", "HTML", null).getBody();
+        assertThat(hook.get("html")).isEqualTo("<div>MODULE_FIRST</div><div>MODULE_SECOND</div>");
+    }
+
+    @Test
+    void formatHtmlKeepsTheErrors() throws Exception {
+        wirePage(ALIASES);
+        assertThat(controller.loadModule(null, null, "NO_SUCH", "html", null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.loadHook(null, null, "NO_SUCH", "html", null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.loadModule(null, null, null, "html", null).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void formatHtmlWithoutTheFrontendIs501AndJsonStillWorks() throws Exception {
+        wirePage(null);
+        ResponseEntity<?> r = controller.loadModule(null, null, "MODULE_HEADER", "html", null);
+        assertThat(r.getStatusCode().value()).isEqualTo(501);
+        assertThat(controller.loadHook(null, null, "HOOK_BODY", "html", null).getStatusCode().value()).isEqualTo(501);
+        assertThat(controller.loadModule(null, null, "MODULE_HEADER", null, null).getStatusCode().value()).isEqualTo(200);
     }
 
     @Test
