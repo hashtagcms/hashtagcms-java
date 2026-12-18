@@ -23,6 +23,7 @@ edition uses the same data model, so the PHP concept pages apply.
 15. [Headless Frontend](15-headless-frontend.md) - A website with no database of its own that reads another install's API (`htcms.frontend.data.mode=api`).
 
 ### Development
+22. [Building on HashtagCMS](22-building-on-hashtagcms.md) — start here to build a product or an in-house feature: every extension point, one add-on jar from start to Maven Central, selling and licences.
 2. [Console Commands](02-console-commands.md) — the `./htcms` console (`cms:*` commands): install/seed, code generators, the module wizard, and data ops.
 6. [Creating an Admin Module](06-creating-admin-modules.md) — add a new admin CRUD module (like Country): entity, wrapper, controller, view, and the `cms:*` generators that scaffold them.
 7. [Extending HashtagCMS](07-extending-hashtagcms.md) — how the example consumer app works and how to add modules, override controllers, and swap the data provider **without modifying core**.
