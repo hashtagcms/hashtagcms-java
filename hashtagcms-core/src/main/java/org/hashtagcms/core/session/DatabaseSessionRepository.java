@@ -188,6 +188,18 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
         jdbc.update("DELETE FROM sessions WHERE id = ?", id);
     }
 
+    /** Ends every session of this user except {@code keepId} (log out other devices); returns how many. */
+    public int deleteOtherSessionsOf(Long userId, String keepId) {
+        if (userId == null) {
+            return 0;
+        }
+        beforeInstall.entrySet().removeIf(e -> !e.getKey().equals(keepId) && userId.equals(userId(e.getValue())));
+        if (!tableReady()) {
+            return 0;
+        }
+        return jdbc.update("DELETE FROM sessions WHERE user_id = ? AND id <> ?", userId, keepId == null ? "" : keepId);
+    }
+
     /** Deletes the sessions idle for longer than the default timeout; returns how many. */
     public int deleteExpired(Instant now) {
         beforeInstall.values().removeIf(s -> s.isExpired(now));

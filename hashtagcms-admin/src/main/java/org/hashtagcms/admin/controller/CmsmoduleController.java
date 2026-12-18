@@ -163,7 +163,12 @@ public class CmsmoduleController extends BaseController<CMSModules, Long> {
      */
     @PostMapping("/createModule")
     @org.springframework.web.bind.annotation.ResponseBody
-    public org.springframework.http.ResponseEntity<?> createModule(@RequestParam Map<String, Object> request) {
+    public org.springframework.http.ResponseEntity<?> createModule(
+            @RequestParam(required = false) Map<String, Object> formParams,
+            @org.springframework.web.bind.annotation.RequestBody(required = false) Map<String, Object> bodyParams) {
+        // The kit's module creator posts JSON; a plain form post still works.
+        Map<String, Object> request = new java.util.HashMap<>(bodyParams != null && !bodyParams.isEmpty() ? bodyParams
+                : (formParams != null ? formParams : Map.of()));
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
         if (userId != null && !permissionService.can(userId, "cmsmodule", "edit")) {
             return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)

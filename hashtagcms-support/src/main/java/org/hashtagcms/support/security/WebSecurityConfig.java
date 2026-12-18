@@ -32,6 +32,10 @@ public class WebSecurityConfig {
     @Autowired
     private org.springframework.beans.factory.ObjectProvider<org.springframework.security.core.userdetails.UserDetailsService> userDetailsServices;
 
+    /** Core's per-user remember-me stamp ({@code users.remember_token}), when core is present. */
+    @Autowired
+    private org.springframework.beans.factory.ObjectProvider<RememberMeStamp> rememberMeStamps;
+
     /**
      * Admin URL prefix — the security counterpart of the admin module's
      * {@code htcms.admin.prefix} (PHP: {@code cmsInfo.base_path}). Read here so the
@@ -149,13 +153,11 @@ public class WebSecurityConfig {
         // visitor in from the local store without an API token (PHP has none there either).
         org.springframework.security.core.userdetails.UserDetailsService userDetailsService = userDetailsServices.getIfAvailable();
         if (!apiMode() && userDetailsService != null) {
+            String key = resolveRememberMeKey();
             httpSecurity.rememberMe(rm -> rm
-                    .key(resolveRememberMeKey())
-                    .rememberMeParameter("remember")
-                    .rememberMeCookieName("remember-me")
-                    .alwaysRemember(false)
-                    .tokenValiditySeconds(60 * 60 * 24 * 14)
-                    .userDetailsService(userDetailsService));
+                    .key(key)
+                    .rememberMeServices(new CmsRememberMeServices(key, userDetailsService,
+                            rememberMeStamps.getIfAvailable())));
         }
         return httpSecurity.build();
     }

@@ -81,6 +81,14 @@
                             </div>
                         </form>
                     </div>
+                    <div th:if="${user != null and canLogoutOtherDevices}" class="modern-card bg-white border-slate-100 shadow-sm p-8 lg:p-12 mt-10">
+                        <h2 class="text-xs font-bold text-slate-400 tracking-widest uppercase mb-4" th:text="${h.trans('hashtagcms::messages.your_signins','Your sign-ins')}">Your sign-ins</h2>
+                        <p class="text-sm text-slate-500 mb-6" th:text="${h.trans('hashtagcms::messages.logout_other_devices_desc','Signed in on a computer or phone you no longer use? Sign out everywhere else, including browsers that chose Remember me. This browser stays signed in.')}">Signed in on a computer or phone you no longer use? Sign out everywhere else. This browser stays signed in.</p>
+                        <form method="POST" th:action="${h.path('profile/logout-other-devices')}" action="/profile/logout-other-devices">
+                            <input type="hidden" name="_csrf" value="%{csrf_token}%"/>
+                            <button type="submit" class="modern-button w-full sm:w-auto" th:text="${h.trans('hashtagcms::messages.logout_other_devices','Log out other devices')}">Log out other devices</button>
+                        </form>
+                    </div>
                     <div th:if="${user == null}" class="modern-card bg-white border-slate-100 shadow-sm p-20 text-center">
                         <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6 border border-slate-100 text-slate-300"><i class="fa fa-lock text-2xl"></i></div>
                         <h2 class="text-xl font-bold text-slate-900 tracking-tight"

@@ -34,6 +34,8 @@ the admin and the pages behave as in HashtagCMS PHP.
 - **Several servers or containers:** sessions are kept in PHP's `sessions` table by default, as in Laravel, so
   every server sees the same sign-in, admin site and form tokens, with no Redis needed
   (`htcms.session.store=memory` keeps them in memory; docs/03).
+- **Log out other devices:** a button on the admin dashboard and the website profile page ends the user's other
+  sessions and remember-me cookies; this browser stays signed in (docs/03).
 - **`clear-cache` permission:** the private cache API (`/private/cache/v1/*`) takes an admin, or a Staff user
   whose role has `clear-cache` (seeded, given to no role).
 - **Health checks:** `/actuator/health/liveness` and `/actuator/health/readiness` (database included) for Docker,

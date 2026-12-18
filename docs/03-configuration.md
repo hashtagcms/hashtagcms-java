@@ -258,6 +258,14 @@ Without the tick, sign-in lasts as long as the session. The cookie is signed wit
 `htcms.security.remember-me-key` (env `REMEMBER_ME_KEY`): set it in production (for example
 `openssl rand -base64 32`). Unset, a key is generated at each start, so remember-me cookies stop working
 after a restart. Remember-me is off in `api` mode ([Headless Frontend](15-headless-frontend.md#sign-in-in-api-mode)).
+
+**Log out other devices.** A signed-in user can end every other sign-in they have: the button is on the admin
+dashboard (`POST <admin prefix>/logout-other-devices`) and on the website's profile page
+(`POST /profile/logout-other-devices`). It deletes the user's other sessions and gives them a new
+`users.remember_token`, which every remember-me cookie is signed with, so no other browser can sign straight back
+in. The browser that asked stays signed in (its remember-me cookie is re-issued). API tokens are not touched. With
+`htcms.session.store=memory` only sessions on the same server are ended; their remember-me cookies stop working on
+every server. Not available in `api` mode, which has no user store of its own.
 Configured in `WebSecurityConfig`.
 
 ## Sessions on several servers
@@ -275,7 +283,9 @@ signed out, and an admin save would fail its CSRF check. The two stores:
   (`server.servlet.session.cookie.name`, default `JSESSIONID`). Session values must be `Serializable`; one that
   isn't is left out of the row and logged once. Java and PHP can't read each other's session rows. Before the
   CMS is installed the table doesn't exist yet, so the web installer's session is kept in memory and moves into
-  the table once it's there.
+  the table once it's there. Because sessions live in the table, people stay signed in when the app restarts
+  or is redeployed. After an upgrade that changes a class stored in the session, an old row may no longer be
+  readable: it is deleted (with a warning in the log) and that visitor simply signs in again.
 - **Sessions in memory:** `htcms.session.store=memory`, each server's own memory. Fine for one server; with
   several, turn on sticky sessions on the load balancer. A website in `api` mode has no database, so it always
   keeps sessions in memory (setting `database` there stops startup with this advice).

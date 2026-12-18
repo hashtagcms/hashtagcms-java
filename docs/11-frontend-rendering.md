@@ -7,6 +7,34 @@ the theme skeleton with each module's rendered view.
 
 > TL;DR: `URL → HomeController → LoadDataProvider (load-data) → ContentResponse → PageRenderer → HTML`
 
+```mermaid
+flowchart TD
+    U["Browser Request (e.g. /contact)"] --> F1["NotInstalledFilter"]
+    F1 -->|"Installed"| F2["LangPlatformResolveFilter (extracts /{lang}/{platform})"]
+    F2 --> HC["HomeController"]
+    HC -->|"Selects Data Mode"| LDP{"LoadDataProvider"}
+
+    LDP -->|"database mode"| LOCAL["LocalLoadDataProvider -> LoadDataService"]
+    LDP -->|"api mode (headless)"| REMOTE["RemoteLoadDataProvider -> /api/hashtagcms/public/sites/v1/load-data"]
+
+    LOCAL --> CMS["ComputeModuleService (Parallel / Virtual Threads)"]
+    CMS --> ML["DelegatingModuleLoader: Static / Query / Service / QueryService / UrlService / ServiceLater / Custom"]
+    ML --> CR["ContentResponse (Theme Skeleton + Hooks + Modules + Meta)"]
+    REMOTE --> CR
+
+    CR --> PR["PageRenderer (Thymeleaf + %{cms.hook.*}% + %{cms.module.*}% + Festival CSS + Flash)"]
+    PR --> HTML["Rendered HTML Response"]
+
+    subgraph Admin["Admin Page Manager (/admin/homepage)"]
+        PM["Drag/Remove Module -> Save Configuration"] --> SAVE["HomepageController.saveSettings() / removeModules()"]
+        SAVE --> DB[("module_site table")]
+        SAVE --> EVICT["AdminCacheEvictionInterceptor -> SiteConfigCacheEvictor"]
+    end
+
+    EVICT -.->|"Evicts SITE_CONFIG / LOAD_DATA / JPA caches"| LOCAL
+    DB -.->|"Reads updated hook-module bindings"| LOCAL
+```
+
 ---
 
 ## 1. The request enters `HomeController`

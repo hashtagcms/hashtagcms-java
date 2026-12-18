@@ -29,7 +29,7 @@
         <input type="submit" value="Logout">
     </form>
     <div class="small" style="padding:10px; text-align: center;">
-        <a title="#CMS" href="https://www.hashtagcms.org/" th:text="${h != null ? h.trans('hashtagcms::links.powered_by', 'Powered by') + ' HashtagCMS' : 'Powered by HashtagCMS'}">Powered by HashtagCMS</a>
+        <a title="HashtagCMS" href="https://www.hashtagcms.org/" th:utext="${h != null ? h.transHtml('hashtagcms::links.powered_by', 'Powered by :name', {name: 'HashtagCMS Java'}) : 'Powered by HashtagCMS Java'}">Powered by HashtagCMS Java</a>
     </div>
     <!-- The theme's footer markup (Themes > footer content): its scripts live here. -->
     <th:block th:if="${footerContent != null}" th:utext="${footerContent}"></th:block>

@@ -792,7 +792,11 @@ public abstract class BaseController<T, ID> {
             requestData.forEach((k, v) -> {
                 String key = k == null ? "" : k.toLowerCase();
                 if (key.isEmpty() || key.contains("password") || key.startsWith("_csrf") || key.equals("_token")) return;
-                if (v == null || v instanceof String || v instanceof Number || v instanceof Boolean) {
+                // A ticked checkbox posts its hidden "0" and then "1": keep every value, or it comes back unticked.
+                String[] posted = submittedParameterValues(k);
+                if (posted != null && posted.length > 1) {
+                    old.put(k, java.util.List.of(posted));
+                } else if (v == null || v instanceof String || v instanceof Number || v instanceof Boolean) {
                     old.put(k, v);
                 } else if (v instanceof java.util.Collection<?> c) {
                     old.put(k, new java.util.ArrayList<>(c.stream().map(String::valueOf).toList()));
@@ -820,6 +824,20 @@ public abstract class BaseController<T, ID> {
             log.warn("Could not re-render the {} form with errors: {}", moduleName, e.getMessage());
             return renderSaveInfo(requestData, model, String.join("<br/>", errors.values()));
         }
+    }
+
+    /** Every value the current request posted for {@code key}, or null when there is no request. */
+    private static String[] submittedParameterValues(String key) {
+        try {
+            org.springframework.web.context.request.RequestAttributes attrs =
+                    org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sAttrs) {
+                return sAttrs.getRequest().getParameterValues(key);
+            }
+        } catch (Exception ignored) {
+            // no request bound
+        }
+        return null;
     }
 
     protected String formWithErrors(Map<String, Object> requestData, Model model, String error) {

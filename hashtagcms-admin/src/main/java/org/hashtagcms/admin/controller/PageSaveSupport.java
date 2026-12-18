@@ -45,7 +45,13 @@ final class PageSaveSupport {
         Map<String, Object> page = picker.pick(request,
                 "id", "category_id", "platform_id", "link_rewrite", "content_type",
                 "publish_status", "enable_comments", "exclude_in_listing", "menu_placement", "site_id",
-                "alias", "required_login", "parent_id", "header_content", "footer_content");
+                "alias", "required_login", "parent_id", "header_content", "footer_content",
+                "link_navigation", "author", "content_source");
+        // PHP BlogPageCommon: publish_at / expire_at, an empty field clears the date.
+        for (String date : new String[] {"publish_at", "expire_at"}) {
+            Map<String, Object> posted = picker.pick(request, date);
+            if (posted.containsKey(date)) page.put(date, BaseController.parseDateTime(posted.get(date)));
+        }
         Object posted = page.get("content_type");
         if (!fromForm || posted == null || posted.toString().isBlank()) {
             page.put("content_type", contentType);
@@ -79,5 +85,34 @@ final class PageSaveSupport {
         if (isCreate) page.put("insert_by", userId);
         page.put("update_by", userId);
         return new PageRows(page, lang);
+    }
+
+    /**
+     * PHP {@code BlogPageCommon::saveBlogPageData} media handling, in the same order: a non-"0"
+     * {@code img_deleted} / {@code attachment_deleted} empties the column, a typed {@code image_path}
+     * sets the image, and an uploaded {@code img} / {@code attachment} file wins over both. A column
+     * none of these touch is left as it is. A file type that is not allowed throws
+     * {@link IllegalArgumentException} from {@code upload}.
+     */
+    static void putMedia(Map<String, Object> page, Picker picker, Map<String, Object> request,
+                         java.util.function.Function<org.springframework.web.multipart.MultipartFile, String> upload,
+                         org.springframework.web.multipart.MultipartFile img,
+                         org.springframework.web.multipart.MultipartFile attachment) {
+        Map<String, Object> posted = picker.pick(request, "img_deleted", "attachment_deleted", "image_path");
+        if (isSet(posted.get("img_deleted"))) page.put("img", "");
+        if (isSet(posted.get("attachment_deleted"))) page.put("attachment", "");
+
+        Object imagePath = posted.get("image_path");
+        if (imagePath != null && !imagePath.toString().isBlank()) page.put("img", imagePath.toString().trim());
+
+        String uploadedImg = upload.apply(img);
+        if (uploadedImg != null) page.put("img", uploadedImg);
+
+        String uploadedAttachment = upload.apply(attachment);
+        if (uploadedAttachment != null) page.put("attachment", uploadedAttachment);
+    }
+
+    private static boolean isSet(Object flag) {
+        return flag != null && !flag.toString().isBlank() && !"0".equals(flag.toString());
     }
 }

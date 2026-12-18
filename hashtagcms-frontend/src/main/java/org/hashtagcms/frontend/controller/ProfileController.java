@@ -24,6 +24,9 @@ public class ProfileController {
 
     private final UserGateway userGateway;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<org.hashtagcms.support.security.OtherDevicesLogout> otherDevicesLogout;
+
 
     /**
      * PHP-parity: {@code ProfileController::index} data — the logged-in user's profile
@@ -70,6 +73,29 @@ public class ProfileController {
 
         ra.addFlashAttribute("success", "Your profile has been saved.");
         ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE, "Your profile has been saved.");
+        return profileRedirect;
+    }
+
+    /**
+     * "Log out other devices": signs the visitor out on every other browser and device (sessions and remember-me
+     * cookies), keeping this one signed in. Only where the website has its own user store (not in {@code api} mode).
+     */
+    @PostMapping("/profile/logout-other-devices")
+    public String logoutOtherDevices(jakarta.servlet.http.HttpServletRequest request,
+                                     jakarta.servlet.http.HttpServletResponse response,
+                                     RedirectAttributes ra) {
+        String profileRedirect = "redirect:" + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/profile");
+        org.hashtagcms.support.security.OtherDevicesLogout logout = otherDevicesLogout.getIfAvailable();
+        if (logout == null) {
+            return profileRedirect;
+        }
+        if (logout.logoutOtherDevices(request, response) < 0) {
+            String profile = org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/profile");
+            return "redirect:" + org.hashtagcms.support.web.LangPlatformRedirects.apply(request, "/login")
+                    + "?redirect=" + request.getContextPath() + profile;
+        }
+        ra.addFlashAttribute(org.hashtagcms.frontend.render.PageRenderer.CMS_MESSAGE,
+                "You are now signed out on all your other devices.");
         return profileRedirect;
     }
 

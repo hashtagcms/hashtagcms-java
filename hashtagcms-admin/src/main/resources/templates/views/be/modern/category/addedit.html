@@ -109,8 +109,10 @@
                 </section>
 
                 <!-- Section 3: SEO & Specialized -->
-                <section class="rounded-2xl border border-slate-100 overflow-hidden" data-collapsible>
-                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" data-collapsible-trigger>
+                <!-- overflow stays visible so the Special Module Alias suggestions (last field here) are not clipped;
+                     the collapsible body clips itself when collapsed, and the header keeps the rounded top corners. -->
+                <section class="rounded-2xl border border-slate-100" style="overflow: visible;" data-collapsible>
+                    <div class="flex items-center gap-4 px-6 py-4 bg-slate-50/60 hover:bg-slate-100/60 cursor-pointer select-none transition-colors" style="border-radius: 1rem 1rem 0 0;" data-collapsible-trigger>
                         <div class="w-8 h-8 bg-violet-100 text-violet-600 rounded-lg flex items-center justify-center shrink-0"><i class="fa fa-search text-xs"></i></div>
                         <h4 class="text-[10px] font-black uppercase tracking-widest text-slate-700 flex-1">SEO &amp; Specialized</h4>
                         <i class="fa fa-chevron-down text-slate-400 text-xs transition-transform duration-300" data-collapsible-chevron></i>
@@ -205,6 +207,11 @@
                                 <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                                     <input type="file" id="icon" name="icon" accept="image/*" class="text-sm text-slate-600"/>
                                     <th:block th:if="${cs['icon'] != null and !#strings.isEmpty(cs['icon'])}">
+                                        <!-- PHP parity (FormHelper::file with preview): thumbnail of the saved icon, up to 100px tall, linked to the full image -->
+                                        <a target="_blank" th:with="iconSrc=${cs['icon'].startsWith('http://') || cs['icon'].startsWith('https://')} ? ${cs['icon']} : (${cs['icon'].startsWith('/')} ? @{${cs['icon']}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + cs['icon']})"
+                                           th:href="${iconSrc}" class="block">
+                                            <img th:src="${iconSrc}" alt="Preview" style="max-height:100px;" class="max-w-full rounded-lg border border-slate-200"/>
+                                        </a>
                                         <span class="block text-xs text-slate-500" th:text="'Current: ' + ${cs['icon']}"></span>
                                         <label class="flex items-center gap-2 text-xs text-slate-600">
                                             <input type="hidden" name="icon_deleted" value="0"/>

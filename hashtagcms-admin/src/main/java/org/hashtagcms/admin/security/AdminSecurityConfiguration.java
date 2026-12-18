@@ -3,7 +3,9 @@ package org.hashtagcms.admin.security;
 import org.hashtagcms.support.security.CsrfProtectionMatcher;
 import org.hashtagcms.support.security.HashtagCmsSecurityFilterChain;
 import org.hashtagcms.support.security.LoginFailureHandler;
+import org.hashtagcms.support.security.CmsRememberMeServices;
 import org.hashtagcms.support.security.RememberMeKey;
+import org.hashtagcms.support.security.RememberMeStamp;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -49,7 +51,8 @@ public class AdminSecurityConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE + 10)
     @ConditionalOnMissingBean(name = BEAN_NAME)
     public HashtagCmsSecurityFilterChain htcmsAdminSecurityFilterChain(
-            HttpSecurity http, ObjectProvider<UserDetailsService> userDetailsServices) throws Exception {
+            HttpSecurity http, ObjectProvider<UserDetailsService> userDetailsServices,
+            ObjectProvider<RememberMeStamp> rememberMeStamps) throws Exception {
         final String prefix = normalizePrefix(adminPrefix);
         final String loginPage = prefix + "/login";
         http.securityMatcher(prefix, prefix + "/**")
@@ -83,13 +86,10 @@ public class AdminSecurityConfiguration {
         UserDetailsService users = userDetailsServices.getIfAvailable();
         if (users != null) {
             // Same key, parameter and cookie as the website's chain, so the cookie works in both.
+            String key = RememberMeKey.resolve(rememberMeKey);
             http.rememberMe(rm -> rm
-                    .key(RememberMeKey.resolve(rememberMeKey))
-                    .rememberMeParameter("remember")
-                    .rememberMeCookieName("remember-me")
-                    .alwaysRemember(false)
-                    .tokenValiditySeconds(60 * 60 * 24 * 14)
-                    .userDetailsService(users));
+                    .key(key)
+                    .rememberMeServices(new CmsRememberMeServices(key, users, rememberMeStamps.getIfAvailable())));
         }
         return new HashtagCmsSecurityFilterChain(http.build());
     }

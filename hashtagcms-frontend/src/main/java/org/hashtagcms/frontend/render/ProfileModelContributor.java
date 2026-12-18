@@ -23,6 +23,7 @@ import java.util.Map;
 public class ProfileModelContributor implements PageModelContributor {
 
     private final UserGateway userGateway;
+    private final org.springframework.beans.factory.ObjectProvider<org.hashtagcms.support.security.OtherDevicesLogout> otherDevicesLogout;
 
     @Override
     public Map<String, Object> forModule(ModuleData module, MetaData meta) {
@@ -33,6 +34,7 @@ public class ProfileModelContributor implements PageModelContributor {
         out.put("user", null);
         out.put("profile", Map.of());
         out.put("genders", List.of());
+        out.put("canLogoutOtherDevices", otherDevicesLogout.getIfAvailable() != null);
         UserGateway.UserSession visitor = CurrentVisitor.session();
         if (visitor == null) {
             return out;

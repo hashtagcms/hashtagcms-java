@@ -40,11 +40,13 @@ public class RolesrightController extends BaseController<Permission, Long> {
     @PostMapping("/save")
     public String store(@RequestParam Map<String, Object> request, Model model) {
         var validation = validator.validate(request, Map.of(
-                "name", "required|max:255"
+                "name", "required|max:255",
+                "label", "max:255",
+                "description", "max:1000"
         ));
         if (validation.fails()) return validationError(validation, request, model);
 
-        Map<String, Object> saveData = pick(request, "id", "name", "label");
+        Map<String, Object> saveData = pick(request, "id", "name", "label", "description");
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
         boolean isCreate = !request.containsKey("id") || "0".equals(String.valueOf(request.get("id"))) || String.valueOf(request.get("id")).isBlank();
         if (isCreate) saveData.put("insert_by", userId);

@@ -21,4 +21,7 @@ public class Permission extends CrudTimeProp implements Serializable {
     private Long Id;
     private String name;
     private String label;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
 }

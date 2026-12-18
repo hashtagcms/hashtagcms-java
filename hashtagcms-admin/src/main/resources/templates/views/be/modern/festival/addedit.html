@@ -177,7 +177,7 @@
                                     <input type="hidden" name="autoplay" value="0"/>
                                     <input type="checkbox" id="autoplay" name="autoplay" value="1"
                                            class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
-                                           th:checked="${data == null or data.autoplay == null or data.autoplay == 1}"/>
+                                           th:checked="${data == null or data.autoplay == null or data.autoplay == 1 or data.autoplay == true}"/>
                                     <label for="autoplay" class="text-sm font-medium text-slate-700">Autoplay</label>
                                 </div>
                                 <span class="text-[10px] text-slate-400 font-medium ml-7">Play on load</span>
@@ -187,7 +187,7 @@
                                     <input type="hidden" name="loop" value="0"/>
                                     <input type="checkbox" id="loop" name="loop" value="1"
                                            class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
-                                           th:checked="${data == null or data.loop == null or data.loop == 1}"/>
+                                           th:checked="${data == null or data.loop == null or data.loop == 1 or data.loop == true}"/>
                                     <label for="loop" class="text-sm font-medium text-slate-700">Loop</label>
                                 </div>
                                 <span class="text-[10px] text-slate-400 font-medium ml-7">Continuous play</span>
@@ -197,7 +197,7 @@
                                     <input type="hidden" name="hover" value="0"/>
                                     <input type="checkbox" id="hover" name="hover" value="1"
                                            class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
-                                           th:checked="${data != null and data.hover == 1}"/>
+                                           th:checked="${data != null and (data.hover == 1 or data.hover == true)}"/>
                                     <label for="hover" class="text-sm font-medium text-slate-700">Hover</label>
                                 </div>
                                 <span class="text-[10px] text-slate-400 font-medium ml-7">Play on mouseover</span>
@@ -207,7 +207,7 @@
                                     <input type="hidden" name="controls" value="0"/>
                                     <input type="checkbox" id="controls" name="controls" value="1"
                                            class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
-                                           th:checked="${data != null and data.controls == 1}"/>
+                                           th:checked="${data != null and (data.controls == 1 or data.controls == true)}"/>
                                     <label for="controls" class="text-sm font-medium text-slate-700">Show Controls</label>
                                 </div>
                                 <span class="text-[10px] text-slate-400 font-medium ml-7">Show player UI</span>
@@ -217,7 +217,7 @@
                                     <input type="hidden" name="hide_on_complete" value="0"/>
                                     <input type="checkbox" id="hide_on_complete" name="hide_on_complete" value="1"
                                            class="w-5 h-5 rounded text-blue-600 focus:ring-blue-500"
-                                           th:checked="${data == null or data.hideOnComplete == null or data.hideOnComplete == 1}"/>
+                                           th:checked="${data == null or data.hideOnComplete == null or data.hideOnComplete == 1 or data.hideOnComplete == true}"/>
                                     <label for="hide_on_complete" class="text-sm font-medium text-slate-700">Auto-hide Player</label>
                                 </div>
                                 <span class="text-[10px] text-slate-400 font-medium ml-7">Hide the player after animation completes</span>

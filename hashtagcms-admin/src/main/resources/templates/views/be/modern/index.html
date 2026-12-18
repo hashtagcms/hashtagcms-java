@@ -111,6 +111,12 @@
                     Array.prototype.forEach.call(el.options, function (o) { o.selected = values.indexOf(o.value) !== -1; });
                 } else {
                     el.value = values[0];
+                    // A rich text field (TinyMCE) shows its editor, not the textarea: put the value there too.
+                    var editor = window.tinymce && el.id ? window.tinymce.get(el.id) : null;
+                    if (editor) {
+                        if (editor.initialized) { editor.setContent(values[0]); }
+                        else { editor.on("init", function () { editor.setContent(values[0]); }); }
+                    }
                 }
                 el.dispatchEvent(new Event("input", { bubbles: true }));
                 el.dispatchEvent(new Event("change", { bubbles: true }));

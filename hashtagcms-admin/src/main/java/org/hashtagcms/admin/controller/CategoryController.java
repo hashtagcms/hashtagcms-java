@@ -62,8 +62,8 @@ public class CategoryController extends BaseController<Category, Long> {
         // the platform_site pivot, so only platforms enabled for this site are offered.
         extraData("platforms", () -> platformRepository.findAllBySiteId(viewRenderer.getActiveAdminSiteId()));
 
-        bindData("categories", () -> categoryRepository.findAll());
-        bindData("themes", () -> themeRepository.findAll());
+        bindData("categories", () -> categoryRepository.findAllBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
+        bindData("themes", () -> themeRepository.findThemeBySiteId(org.hashtagcms.core.eloquent.scope.SiteScope.currentSiteId()));
         bindData("target_types", () -> List.of("_blank", "_self", "_parent", "_top"));
         bindData("relation_types", () -> List.of("alternate", "author", "bookmark", "external", "help", "license", "next", "nofollow", "noreferrer", "noopener", "prev", "search", "tag"));
         moreActionBarItems(List.of(
@@ -174,7 +174,7 @@ public class CategoryController extends BaseController<Category, Long> {
         } catch (Exception e) {
             try {
                 categories = jdbcTemplate.queryForList(
-                        "SELECT cs.*, c.link_rewrite as name, c.link_rewrite as category_name FROM category_site cs JOIN categories c ON cs.category_id = c.id WHERE cs.site_id = ? AND cs.platform_id = ? ORDER BY cs.position ASC",
+                        "SELECT cs.*, c.link_rewrite as name, c.link_rewrite as category_name FROM category_site cs JOIN categories c ON cs.category_id = c.id WHERE cs.site_id = ? AND cs.platform_id = ? AND cs.deleted_at IS NULL AND c.deleted_at IS NULL ORDER BY cs.position ASC",
                         siteId, platformId
                 );
             } catch (Exception ignored) {}
@@ -528,7 +528,8 @@ public class CategoryController extends BaseController<Category, Long> {
             Long platformId = pid != null ? Long.valueOf(pid.toString()) : firstPlatformId(siteId);
             upsertCategorySite(categoryId, siteId, platformId, row, null);
         } else {
-            Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM categories", Integer.class);
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM categories WHERE site_id = ?", Integer.class, siteId);
             int position = (count != null ? count : 0) + 1; // PHP: Category::count() + 1
             for (Long platformId : platformIds(siteId)) {
                 upsertCategorySite(categoryId, siteId, platformId, row, position);

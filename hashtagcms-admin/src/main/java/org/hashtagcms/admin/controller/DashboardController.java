@@ -68,8 +68,37 @@ public class DashboardController {
         data.put("moduleName", "Dashboard");
         data.put("data", dashboardData);
         data.put("graphData", graphData);
+        data.put("canLogoutOtherDevices", otherDevicesLogout() != null);
 
         return viewRenderer.render(viewRenderer.view("dashboard/index"), data, model);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<org.hashtagcms.support.security.OtherDevicesLogout> otherDevicesLogout;
+
+    private org.hashtagcms.support.security.OtherDevicesLogout otherDevicesLogout() {
+        return otherDevicesLogout == null ? null : otherDevicesLogout.getIfAvailable();
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${htcms.admin.prefix:/admin}")
+    private String adminPrefix;
+
+    /**
+     * "Log out other devices": signs the current user out on every other browser and device (their sessions and
+     * remember-me cookies); this browser stays signed in.
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/logout-other-devices")
+    public String logoutOtherDevices(jakarta.servlet.http.HttpServletRequest request,
+                                     jakarta.servlet.http.HttpServletResponse response,
+                                     org.springframework.web.servlet.mvc.support.RedirectAttributes ra) {
+        org.hashtagcms.support.security.OtherDevicesLogout logout = otherDevicesLogout();
+        if (logout != null && logout.logoutOtherDevices(request, response) >= 0) {
+            ra.addFlashAttribute("otherDevicesMessage", "You are now signed out on all your other devices.");
+        }
+        String prefix = adminPrefix == null || adminPrefix.isBlank() ? "/admin" : adminPrefix.trim();
+        if (!prefix.startsWith("/")) prefix = "/" + prefix;
+        while (prefix.length() > 1 && prefix.endsWith("/")) prefix = prefix.substring(0, prefix.length() - 1);
+        return "redirect:" + prefix + "/dashboard";
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)

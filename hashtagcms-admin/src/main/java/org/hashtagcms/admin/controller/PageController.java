@@ -81,7 +81,10 @@ public class PageController extends BaseController<Page, Long> {
     }
 
     @PostMapping("/save")
-    public String store(@RequestParam Map<String, Object> request, Model model) {
+    public String store(@RequestParam Map<String, Object> request,
+                        @RequestParam(value = "img", required = false) org.springframework.web.multipart.MultipartFile img,
+                        @RequestParam(value = "attachment", required = false) org.springframework.web.multipart.MultipartFile attachment,
+                        Model model) {
         var validation = validator.validate(request, Map.of(
                 "lang_name", "required|max:255",
                 "link_rewrite", "required|max:255",
@@ -92,7 +95,14 @@ public class PageController extends BaseController<Page, Long> {
         if (validation.fails()) return validationError(validation, request, model);
 
         Long userId = (viewRenderer != null && viewRenderer.getUser() != null) ? viewRenderer.getUser().getId() : 1L;
-        var rows = PageSaveSupport.fromRequest(this::pick, request, "page", true, userId);
+        PageSaveSupport.PageRows rows;
+        try {
+            rows = PageSaveSupport.fromRequest(this::pick, request, "page", true, userId);
+            // PHP BlogPageCommon: uploads go under the module's own folder ("page").
+            PageSaveSupport.putMedia(rows.page(), this::pick, request, file -> upload("page", file), img, attachment);
+        } catch (IllegalArgumentException e) {
+            return formWithErrors(request, model, e.getMessage());
+        }
         return saveWithLang(request, rows.page(), rows.lang(), model);
     }
 }

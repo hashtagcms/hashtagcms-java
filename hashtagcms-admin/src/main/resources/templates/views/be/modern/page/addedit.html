@@ -172,9 +172,15 @@
                                     <label for="attachment" th:class="${labelCls}">Main Download Attachment</label>
                                     <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 overflow-hidden">
                                         <input type="file" id="attachment" name="attachment" accept="*" class="text-sm text-slate-600" />
-                                        <span th:if="${data != null and data.attachment != null and !#strings.isEmpty(data.attachment)}"
-                                              class="block mt-2 text-xs text-slate-500"
-                                              th:text="'Current: ' + ${data.attachment}"></span>
+                                        <div th:if="${data != null and data.attachment != null and !#strings.isEmpty(data.attachment)}" class="mt-3 flex items-center gap-3 text-xs">
+                                            <a target="_blank" class="text-blue-600 hover:underline font-mono break-all"
+                                               th:href="${data.attachment.startsWith('http://') || data.attachment.startsWith('https://')} ? ${data.attachment} : (${data.attachment.startsWith('/')} ? @{${data.attachment}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + data.attachment})"><i class="fa fa-paperclip"></i> <span th:text="${data.attachment}"></span></a>
+                                            <label class="inline-flex items-center gap-2 text-slate-600 shrink-0">
+                                                <input type="hidden" name="attachment_deleted" value="0"/>
+                                                <input type="checkbox" name="attachment_deleted" value="1" class="rounded border-slate-300"/>
+                                                Remove
+                                            </label>
+                                        </div>
                                     </div>
                                 </div>
                                 <!-- Feature Hero Image -->
@@ -182,9 +188,16 @@
                                     <label for="img" th:class="${labelCls}">Feature Hero Image</label>
                                     <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4 overflow-hidden">
                                         <input type="file" id="img" name="img" accept="image/*" class="text-sm text-slate-600" />
-                                        <span th:if="${data != null and data.img != null and !#strings.isEmpty(data.img)}"
-                                              class="block mt-2 text-xs text-slate-500"
-                                              th:text="'Current: ' + ${data.img}"></span>
+                                        <div th:if="${data != null and data.img != null and !#strings.isEmpty(data.img)}" class="flex items-center gap-3 text-xs"
+                                             th:with="imgUrl=${data.img.startsWith('http://') || data.img.startsWith('https://')} ? ${data.img} : (${data.img.startsWith('/')} ? @{${data.img}} : ${(adminConfig != null and adminConfig.media_path != null ? adminConfig.media_path : (basePath != null ? basePath : '') + '/storage/media') + '/' + data.img})">
+                                            <a target="_blank" th:href="${imgUrl}"><img th:src="${imgUrl}" alt="Preview" class="h-16 w-24 object-cover border border-slate-200 rounded"/></a>
+                                            <span class="text-slate-500 font-mono break-all" th:text="${data.img}"></span>
+                                            <label class="inline-flex items-center gap-2 text-slate-600 shrink-0">
+                                                <input type="hidden" name="img_deleted" value="0"/>
+                                                <input type="checkbox" name="img_deleted" value="1" class="rounded border-slate-300"/>
+                                                Remove
+                                            </label>
+                                        </div>
                                         <div class="relative py-2 text-center text-[10px] text-slate-400 uppercase font-black tracking-[0.2em]">-- OR RELATIVE PATH --</div>
                                         <input type="text" name="image_path" th:class="${inputCls}" placeholder="Enter Image Path" />
                                     </div>
@@ -295,13 +308,13 @@
                         <div>
                             <label for="publish_at" th:class="${labelCls}">Scheduled Launch Time</label>
                             <input type="datetime-local" id="publish_at" name="publish_at" th:class="${inputCls}"
-                                   th:value="${data != null ? data.publishAt : ''}" />
+                                   th:value="${data != null and data.publishAt != null ? #strings.replace(#strings.substring(#strings.toString(data.publishAt), 0, 16), ' ', 'T') : ''}" />
                         </div>
                         <!-- Expire At -->
                         <div>
                             <label for="expire_at" th:class="${labelCls}">Scheduled Expiration Time</label>
                             <input type="datetime-local" id="expire_at" name="expire_at" th:class="${inputCls}"
-                                   th:value="${data != null ? data.expireAt : ''}" />
+                                   th:value="${data != null and data.expireAt != null ? #strings.replace(#strings.substring(#strings.toString(data.expireAt), 0, 16), ' ', 'T') : ''}" />
                         </div>
                         <!-- Checkboxes -->
                         <div class="space-y-4 pt-4">

@@ -164,6 +164,33 @@ class DatabaseSessionRepositoryTest {
         assertNotNull(serverA.findById(live.getId()));
     }
 
+    private DatabaseSession signedIn(long userId) throws Exception {
+        DatabaseSession session = serverA.createSession();
+        session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(
+                new UsernamePasswordAuthenticationToken(new TestPrincipal(userId), null, List.of())));
+        inRequest(() -> serverA.save(session));
+        return session;
+    }
+
+    @Test
+    void logoutOtherDevicesDeletesOnlyThatUsersOtherSessions() throws Exception {
+        DatabaseSession mine = signedIn(42L);
+        DatabaseSession myPhone = signedIn(42L);
+        DatabaseSession myLaptop = signedIn(42L);
+        DatabaseSession someoneElse = signedIn(7L);
+        DatabaseSession guest = serverA.createSession();
+        guest.setAttribute("lang_id", 1L);
+        inRequest(() -> serverA.save(guest));
+
+        assertEquals(2, serverB.deleteOtherSessionsOf(42L, mine.getId()));
+        assertNotNull(serverB.findById(mine.getId()), "the browser that asked stays signed in");
+        assertNull(serverA.findById(myPhone.getId()));
+        assertNull(serverA.findById(myLaptop.getId()));
+        assertNotNull(serverA.findById(someoneElse.getId()));
+        assertNotNull(serverA.findById(guest.getId()));
+        assertEquals(0, serverA.deleteOtherSessionsOf(null, mine.getId()));
+    }
+
     @Test
     void deleteEndsTheSessionOnEveryServer() throws Exception {
         DatabaseSession session = serverA.createSession();

@@ -586,6 +586,7 @@ CREATE TABLE "permissions" (
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,
   "name" varchar(255) NOT NULL,
   "label" varchar(255) DEFAULT NULL,
+  "description" text,
   "created_at" timestamp NULL DEFAULT NULL,
   "updated_at" timestamp NULL DEFAULT NULL,
   "deleted_at" timestamp NULL DEFAULT NULL
