@@ -16,9 +16,6 @@ You need a Spring Boot app with HashtagCMS to develop against: path A or B of th
 Read [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms) once: site,
 category, theme, hook and module have a precise meaning here.
 
-> Until 1.0.0 is on Maven Central, the `org.hashtagcms` artifacts resolve only from your local Maven repository: clone
-> hashtagcms-java and run `mvn -DskipTests install` once ([Installation](01-installation.md)).
-
 ## Where your code plugs in
 
 Pick the row that matches what you want to build. Most products use two or three of them.
