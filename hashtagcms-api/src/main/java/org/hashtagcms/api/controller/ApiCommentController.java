@@ -42,6 +42,7 @@ import java.util.Map;
  * newsletter do.</p>
  */
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 public class ApiCommentController {
 
     private final SiteRepository siteRepository;

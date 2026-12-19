@@ -49,6 +49,12 @@ class ConsumerAppIntegrationTest {
     }
 
     @Test
+    void theFrontendsExtraRoutesAnswerByDefault() throws Exception {
+        // htcms.frontend.public-routes.enabled is true unless set (LibraryRoutesSwitchedOffIntegrationTest turns it off).
+        mockMvc.perform(get("/health")).andExpect(status().isOk());
+    }
+
+    @Test
     void controllerOverrideReplacesShippedCountryController() throws Exception {
         // The point of this test: the consumer's bean replaces the shipped controller.
         Object countryController = applicationContext.getBean("countryController");

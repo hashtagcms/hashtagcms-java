@@ -26,6 +26,7 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 @RequiredArgsConstructor
 public class ApiCommonController {
 

@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * </ul>
  */
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class PasswordController {
 

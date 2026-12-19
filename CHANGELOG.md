@@ -21,7 +21,21 @@ to the version and date and start a new empty **Unreleased** section.
   ("expected single matching bean but found 2"). It now uses the unique (or `@Primary`) one, and without one leaves
   the remember-me reset out.
 
+- **The rate limiter counted an app's own pages:** it matched any POST whose path *ended* in `/login`, `/contact`,
+  `/profile`, `/register`, `/publish`... so an app's `/my/login` or `/my/contact` got a bare 429 after a few tries.
+  It now limits the library's own routes only, by exact path: the frontend's, the admin panel's under
+  `htcms.admin.prefix` and the API's under `htcms.api.route-prefix` (a custom prefix is followed; before, the cache
+  rule matched any `.../cache/<action>`). Same limits and keys as before; the frontend's `POST /comment/saveComment`
+  is now counted as `comment` too.
+
 ### Added
+- **`htcms.api.routes.enabled`** (default `true`): `false` publishes no API route (the private cache API included),
+  while the API module's services and the in-process load-data provider and gateways stay, for a website that draws
+  its pages from the database and offers no headless API.
+- **`htcms.frontend.public-routes.enabled`** (default `true`): `false` leaves the frontend drawing pages only: no
+  sign-up, profile, password-reset, contact, newsletter, comment, analytics/KPI, blog list and story, `/sitemap.xml`,
+  `/health` or remote cache-clear routes. Their services stay available in-process. `/health` moved from
+  `HomeController` to its own `HealthController` (same address and answer).
 - **`htcms.session.table`** (default `sessions`): the table database sessions are kept in, so a website can keep
   its sessions apart from PHP's `sessions` table. A plain table name only; anything else stops startup.
 - **`htcmsSessionDataSource`:** when the app declares a DataSource bean with this name (with

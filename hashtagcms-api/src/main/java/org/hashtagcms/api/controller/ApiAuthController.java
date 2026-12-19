@@ -38,6 +38,7 @@ import java.util.Optional;
  * {@code profile} require a valid {@code Bearer <token>} in {@code Authorization}.
  */
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 public class ApiAuthController {
 
     private final UserRepository userRepository;

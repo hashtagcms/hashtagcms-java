@@ -87,6 +87,11 @@
 # ------------------------------------------------------------------------------
 # htcms.admin.prefix=/admin
 # htcms.api.route-prefix=api/hashtagcms
+# false: no API route answers (the services stay, so pages still draw in database mode).
+# htcms.api.routes.enabled=true
+# false: the frontend draws pages only (no /register, /profile, /password/*, contact/newsletter/comment forms,
+# analytics/KPI publish, blog list/story, /sitemap.xml, /health). The form sign-in stays.
+# htcms.frontend.public-routes.enabled=true
 # The admin panel's address when it runs on another server: staff go there after login.
 # htcms.admin.url=
 # The site's public URL, used by cms:importdata --update-domain.
@@ -198,7 +203,7 @@
 # htcms.installer.claim-minutes=30
 # Public sign-up on /register. false when only staff create accounts.
 # htcms.security.registration-enabled=true
-# Rate limits, each "<max requests>,<window minutes>".
+# Rate limits, each "<max requests>,<window minutes>". Only the library's own routes (exact paths) are counted.
 # htcms.security.rate-limit.enabled=true
 # htcms.security.rate-limit.login=10,1
 # htcms.security.rate-limit.register=5,1

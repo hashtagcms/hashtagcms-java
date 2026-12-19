@@ -30,6 +30,7 @@ import java.util.Map;
 // "blogController" (overridable by name), and a second bean of that name here made the
 // admin one back off, so /admin/blog answered 404.
 @Controller("frontendBlogController")
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class BlogController {
 

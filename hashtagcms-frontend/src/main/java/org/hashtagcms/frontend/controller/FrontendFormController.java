@@ -24,6 +24,7 @@ import java.util.Map;
  */
 @Slf4j
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class FrontendFormController {
 

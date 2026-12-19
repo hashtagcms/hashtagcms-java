@@ -20,6 +20,7 @@ import java.util.Map;
  * event the same way). External-API publishing is out of scope.
  */
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class AnalyticsController {
 

@@ -21,6 +21,7 @@ import java.util.Map;
  */
 @Slf4j
 @org.springframework.stereotype.Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @org.springframework.context.annotation.Conditional(org.hashtagcms.api.spi.FrontendDataMode.Api.class)
 @ResponseBody
 @RequestMapping("/cms/cache")

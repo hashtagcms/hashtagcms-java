@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
  */
 @Slf4j
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 public class SitemapController {
 
     private static final MediaType XML_UTF8 = new MediaType(MediaType.APPLICATION_XML, java.nio.charset.StandardCharsets.UTF_8);

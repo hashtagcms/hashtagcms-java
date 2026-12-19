@@ -29,6 +29,7 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | `htcms.frontend.assets-base-url-by-domain` | string | *(blank)* | Per-host asset addresses, `www.a.com=https://cdn-a.example.com,...`; a listed host wins over `assets-base-url`. |
 | `htcms.frontend.mandatory-module-check` | boolean | `true` | A page whose mandatory module returned nothing answers 404 (PHP `setMandatoryCheck`). |
 | `htcms.frontend.themed-password-page` | boolean | `true` | Password reset pages render in the theme's `password` category. Turn off only when the seeded category is missing; a standalone page is used then. |
+| `htcms.frontend.public-routes.enabled` | boolean | `true` | `false`: the frontend draws pages only. Sign-up (`POST /register`), profile, password reset, the contact, newsletter and comment forms, analytics/KPI publish, the blog list and story pages, `/sitemap.xml`, `/health` and the remote cache-clear route do not answer (their controllers are not made); the services and gateways behind them stay available. The form sign-in (`POST /login`) is not affected. See [Configuration](03-configuration.md#hashtagcmsproperties). |
 
 **Related keys** (same file, existing prefixes):
 
@@ -114,6 +115,7 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `htcms.api.route-prefix` | string | `api/hashtagcms` | Base path of every API route, as PHP's `route_prefix` (env `HTCMS_API_PREFIX`). Blank serves the API from the root. |
+| `htcms.api.routes.enabled` | boolean | `true` | `false`: no API route answers (env `HTCMS_API_ROUTES_ENABLED`), the private cache API included; the module's services and the in-process load-data provider and gateways stay, so a website in `database` mode still draws pages. |
 | `htcms.api.login-session` | string | `+ 1 year` | Login session lifetime. |
 | `htcms.api.login-session-expiry-format` | string | `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` | Expiry timestamp format. |
 | `htcms.api.cache.enabled` | boolean | `true` | API response caching master switch. |
@@ -122,7 +124,7 @@ Bound to `ApiProperties` (prefix `htcms.api`), mirroring PHP `hashtagcmsapi.php`
 | `htcms.api.cache.load-config-ttl` | long | `14400` | How long a site config (`SITE_CONFIG_CACHE`) stays cached, in seconds; `0` = until an admin change or a cache clear. |
 | `htcms.api.etag.enabled` | boolean | `true` | GET/HEAD answers under the API prefix carry an `ETag`; a matching `If-None-Match` gets `304 Not Modified` with no body (env `HTCMS_API_ETAG`, PHP's `Etag` middleware). |
 | `htcms.api.client-version.android` / `.ios` | string | `1.0.0` | App versions the API reports to mobile clients. |
-| `htcms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`HTCMS_SECURITY_RATE_LIMIT_ENABLED`). |
+| `htcms.security.rate-limit.enabled` | boolean | `true` | Rate limiting on/off (`HTCMS_SECURITY_RATE_LIMIT_ENABLED`). Only the library's own routes are limited, by exact path: the frontend's, the admin panel's sign-in and password routes under `htcms.admin.prefix`, and the API's under `htcms.api.route-prefix`; an app's own paths (`/my/login`) never are. |
 | `htcms.security.rate-limit.login` | string | `10,1` | `requests,minutes` for login (frontend and API). |
 | `htcms.security.rate-limit.register` | string | `5,1` | Registration. |
 | `htcms.security.rate-limit.password-reset` | string | `5,1` | Password reset email and reset (frontend forms and the API's `password/forgot` and `password/reset`). |

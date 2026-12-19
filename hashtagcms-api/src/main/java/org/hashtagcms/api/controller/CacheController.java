@@ -41,6 +41,7 @@ import java.util.Map;
  * <p>Mounted at {@code <route-prefix>/private/cache/v1} (default {@code /api/hashtagcms/private/cache/v1}).</p>
  */
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 @RequestMapping("/private/cache/v1")
 public class CacheController {
 

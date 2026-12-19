@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 @RequestMapping("/public/configs/v1")
 public class ConfigController {
 

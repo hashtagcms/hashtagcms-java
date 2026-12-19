@@ -43,6 +43,7 @@ import java.util.Optional;
  * <p>Both are rate limited as {@code password-reset}.</p>
  */
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 @RequestMapping("/public/user/v1/password")
 public class ApiPasswordController {
 

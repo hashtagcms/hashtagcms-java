@@ -21,6 +21,7 @@ import org.apache.http.Header;
 
 
 @RestController
+@org.hashtagcms.api.config.ConditionalOnApiRoutes
 @RequestMapping("/public/sites/v1")
 public class LoadDataController {
 

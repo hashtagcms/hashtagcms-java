@@ -31,6 +31,7 @@ import java.util.regex.Pattern;
  */
 @Slf4j
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class AuthController {
 

@@ -19,6 +19,7 @@ import java.time.LocalDate;
  * pipeline (category "profile", requiredLogin) — this controller handles the POST.</p>
  */
 @Controller
+@org.hashtagcms.frontend.config.ConditionalOnFrontendPublicRoutes
 @RequiredArgsConstructor
 public class ProfileController {
 

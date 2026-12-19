@@ -34,6 +34,12 @@ Core / frontend configuration (mirrors PHP `hashtagcms.php` `info`).
 -   `htcms.frontend.domains`: `host=context` pairs (env `HTCMS_FRONTEND_DOMAINS`), PHP's `hashtagcms.domains`: one install serves many sites, and one site can answer on several hosts. Required for every host in `api` mode.
 -   How a request finds its site (as PHP): (1) the site whose `domain` is the request's address; (2) the site whose domain is the host when the scheme, port and a leading `www.` are ignored; (3) the host in `htcms.frontend.domains` (matched the same way); (4) `htcms.frontend.site`; (5) when the install has only one site, that site, with a warning in the log. Otherwise the website answers 404 "No site matches this domain (<host>)".
 -   `htcms.frontend.maintenance-html`: Body of the 503 page shown while a site's "Under maintenance" flag is on.
+-   `htcms.frontend.public-routes.enabled` (default `true`): `false` leaves the frontend drawing pages only. The
+    routes around them do not answer (their controllers are not made): `POST /register`, `/profile`, `/password/*`,
+    the contact, newsletter and comment forms, `/analytics/publish` and `/kpi/publish`, the blog list and story pages
+    (`/blog/latest`, `/blog/story/...`), `/sitemap.xml`, `/health` and, in `api` mode, `/cms/cache/clear`. The
+    services behind them (`PasswordResetService`, the gateways, the load-data provider) stay available to call. For an
+    app that keeps its own versions of these pages; the form sign-in (`POST /login`) is not affected.
 -   Related keys in the same file: `htcms.frontend.data.*` (frontend data source: `database`, the default, or `api`; see [Headless Frontend](15-headless-frontend.md)), `htcms.admin.pagination.*`, `htcms.cache.enabled`, `htcms.datasources.*` ([Query Modules on Another Database](18-multiple-databases.md)).
 
 ## `hashtagcmsadmin.properties`
@@ -72,7 +78,14 @@ API-specific settings (mirrors PHP `hashtagcmsapi.php`).
 -   `htcms.api.internal-key` (env `HTCMS_API_INTERNAL_KEY`): Shared secret with a frontend in `api` mode (see [Headless Frontend](15-headless-frontend.md#the-internal-key-in-api-mode)).
 -   `htcms.api.etag.enabled` (env `HTCMS_API_ETAG`, default `true`): GET/HEAD answers carry an `ETag` made from the
     body; a request with a matching `If-None-Match` gets `304 Not Modified` with no body (PHP's `Etag` middleware).
+-   `htcms.api.routes.enabled` (env `HTCMS_API_ROUTES_ENABLED`, default `true`): `false` publishes no API: no route
+    under the prefix answers, the private cache API included. The module's services and the in-process load-data
+    provider and gateways stay, so a website in `database` mode still draws its pages.
 -   `htcms.security.rate-limit.*`: Per-endpoint rate limits as `requests,minutes` (see the [Configuration Reference](04-config-reference.md)).
+    Only the library's own routes are counted, by their exact paths: the frontend's (`POST /login`, `/register`, ...),
+    the admin panel's sign-in and password routes under `htcms.admin.prefix`, and the API's under
+    `htcms.api.route-prefix`. An app's own `/my/login` or `/account/contact` is never limited, and a route group that
+    is switched off is not limited either.
 
 ## Media & File Storage (Pluggable Drivers)
 HashtagCMS Java has pluggable file storage (`htcms.storage.*`) supporting local disk, Amazon S3 / MinIO, and Google Cloud Storage (GCS).

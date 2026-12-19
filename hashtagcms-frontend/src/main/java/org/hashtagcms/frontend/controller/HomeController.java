@@ -629,12 +629,6 @@ public class HomeController {
                 || request.getParameter("clear_cache") != null || request.getParameter("clearCache") != null;
     }
 
-    @GetMapping("/health")
-    @ResponseBody
-    public String health() {
-        return "Health check OK";
-    }
-
     /** Milliseconds since {@code start} (a {@link System#nanoTime()}), to two places, as PHP's performance figures. */
     private static double millis(long start) {
         return Math.round((System.nanoTime() - start) / 10_000.0) / 100.0;
