@@ -301,6 +301,11 @@ All of these are under `/public` (for example `/public/sites/v1/load-data`), exc
 `/user/v1/me`, `/user/v1/profile` and `/user/v1/logout`. An unknown site or category
 answers 404 in both APIs, and the frontend then shows the theme's 404 page.
 
+The API server must keep its routes on: `htcms.api.routes.enabled=false` (Java, since 1.0.1) turns every one of
+them off, for a website that draws pages from the database and publishes no API. A website in `api` mode can set
+`htcms.frontend.public-routes.enabled=false` if it keeps its own sign-up, profile, blog, sitemap and forms; its pages
+are not affected.
+
 ### One module or hook as HTML
 
 `GET /public/service/v1/load-module?name=<module alias>` and `GET /public/service/v1/load-hook?name=<hook alias>` take

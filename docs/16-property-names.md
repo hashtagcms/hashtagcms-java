@@ -31,9 +31,9 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 
 | Section | Covers |
 |---|---|
-| `htcms.frontend.*` | Theme, site, lang, platform, assets, domains, blog, data mode (`htcms.frontend.data.*`) |
+| `htcms.frontend.*` | Theme, site, lang, platform, assets, domains, blog, data mode (`htcms.frontend.data.*`), the public-routes switch |
 | `htcms.admin.*` | Admin UI, URL prefix, permissions, pagination, site cloner |
-| `htcms.api.*` | URL prefix, internal key, login session, response cache, ETag, mobile client versions |
+| `htcms.api.*` | URL prefix, routes switch, internal key, login session, response cache, ETag, mobile client versions |
 | `htcms.security.*` | Registration, password reset, bcrypt, rate limits |
 | `htcms.cache.*` | The cache switch, the default cache config, the cache key environment, startup warm-up |
 | `htcms.storage.*` | Upload driver and buckets (unchanged) |
@@ -49,6 +49,8 @@ Before this change, HashtagCMS settings used five prefix styles: `htcms.`, `cms.
 | `htcms.redis.*`, `htcms.db.*` | Unchanged |
 | `htcms.datasources.*` | Extra databases for Query modules (added later, see [18](18-multiple-databases.md)) |
 | `htcms.mail.*` | sendmail fallback for password reset mail |
+| `htcms.session.*` | Where sessions are kept (`store`) and in which table (`table`) |
+| `htcms.seo.*` | One address per page, hreflang, sitemap |
 
 ## Old name to new name (old names are removed)
 
@@ -139,6 +141,16 @@ The rename happens before the first public release, so the old names are dropped
 - **Exception:** variables that follow a vendor's convention stay as they are: `AWS_*`, `GCS_*`,
   `GRAYLOG_*`, `LAST9_*`, `REDIS_ENABLED`, `FE_RESOURCE_VERSION`, `BE_RESOURCE_VERSION`,
   `HTCMS_MEDIA_PATH`.
+
+## Added in 1.0.1
+
+New keys only; nothing was renamed.
+
+| Key | Default | What |
+|---|---|---|
+| `htcms.api.routes.enabled` | `true` | `false`: no API route answers |
+| `htcms.frontend.public-routes.enabled` | `true` | `false`: the frontend draws pages only |
+| `htcms.session.table` | `sessions` | The table database sessions are kept in |
 
 ## Where they live
 

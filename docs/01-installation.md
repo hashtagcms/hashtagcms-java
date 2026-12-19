@@ -42,7 +42,7 @@ module brings what it needs.
 | `hashtagcms-starter` | `api` + `admin` + `frontend` | all of the below |
 | `hashtagcms-api` | `core` (database) | `/api/hashtagcms/...` |
 | `hashtagcms-admin` | `core` (database) | `/admin/...` |
-| `hashtagcms-frontend` | `contract`, `support` (no database) | `/`, `/login`, `/register`, every CMS page, `/health` |
+| `hashtagcms-frontend` | `contract`, `support` (no database) | `/`, `/login`, every CMS page; `/register`, `/profile`, `/password/*`, forms, blog, `/sitemap.xml`, `/health` unless `htcms.frontend.public-routes.enabled=false` |
 | `hashtagcms-bom` | version alignment only | |
 
 The website reads the database only through the API module, in the same process. So "website + database" is
@@ -145,6 +145,21 @@ htcms.api.route-prefix=api/hashtagcms  # the REST API
 such as `/shop` or `/account/orders`, still win, because a fixed path beats the website's catch-all. Only `/` itself
 can't be shared: if your app also maps `/`, requests to it fail with "Ambiguous handler methods mapped for '/'". Remove
 one of the two, or leave out the website (add `hashtagcms-api` and `hashtagcms-admin` instead of the starter).
+
+**Pages only.** An app that wants HashtagCMS to draw its pages and nothing else (it has its own sign-up, profile,
+blog, sitemap or health address, and publishes no headless API) can turn the rest off:
+
+```properties
+htcms.api.routes.enabled=false               # no /api/hashtagcms/** route (the cache API included)
+htcms.frontend.public-routes.enabled=false   # no /register, /profile, /password/*, forms, analytics, blog list
+                                             # and story, /sitemap.xml, /health
+```
+
+Their controllers are not made, so their addresses are free for your own; the services behind them (the
+load-data provider, the gateways, `PasswordResetService`) stay available to call. The pages, `/login` and the admin
+panel are not affected. Keep `htcms.api.routes.enabled=true` on a server that a website in `api` mode (path E) or a
+mobile app calls. The rate limiter counts only these library routes, by exact path, so your own `/account/login` or
+`/my/contact` is never limited by it.
 
 **Security.** The admin panel secures itself: every page under `/admin` needs a signed-in staff user, and guests are
 sent to its sign-in page at `/admin/login`, which also has forgot and reset password, remember-me and logout
@@ -349,7 +364,7 @@ mvn -DskipTests -pl hashtagcms-app -am package    # the bundle jar only
 # or: mvn -DskipTests install                     # also copies every module to ~/.m2, for paths A, B, D, E and F
 ```
 
-The jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`. (`./htcms build` does the same after rebuilding the
+The jar is `hashtagcms-app/target/hashtagcms-app-<version>.jar`. (`./htcms build` does the same after rebuilding the
 assets.)
 
 ### 2. Point it at a database
@@ -385,7 +400,7 @@ admin. The first browser to open it owns the install; others see "installation i
 ### 4. Run and check
 
 ```bash
-./htcms serve     # in the background (./htcms status, ./htcms stop); or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+./htcms serve     # in the background (./htcms status, ./htcms stop); or: java -jar hashtagcms-app/target/hashtagcms-app-<version>.jar
 ```
 
 | What | URL |
@@ -538,7 +553,7 @@ Without the internal key it starts with a warning, and the API then hides login-
 and rate-limits all its visitors as one.
 
 **Check it works:** `http://localhost:8080/` shows the home page, and `http://localhost:8080/health` answers
-`Health check OK`.
+`Health check OK` (unless `htcms.frontend.public-routes.enabled=false`; then use `/actuator/health`).
 
 The website keeps its own copy of the API's answers (site config 60 minutes, pages 30 minutes). How to shorten that,
 or clear it after an edit, is in [Headless Frontend → Caching](15-headless-frontend.md#caching-in-api-mode).

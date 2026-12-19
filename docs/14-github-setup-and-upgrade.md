@@ -54,7 +54,7 @@ use the web installer at `/install`.
 ### Step 5: Run
 ```bash
 ./htcms serve
-# or: java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+# or: java -jar hashtagcms-app/target/hashtagcms-app-<version>.jar
 ```
 - Frontend: `http://localhost:8082/hashtag-cms/`
 - Admin: `http://localhost:8082/hashtag-cms/admin/dashboard`
@@ -92,6 +92,20 @@ migrations on startup (`htcms.db.migrate=true`) or by running `java -jar my-app.
 deployment step. Released migrations
 (`V1__baseline.sql` and later) are never edited: every schema change is a new `V<n>__*.sql`.
 
+### Upgrading from 1.0.0 to 1.0.1
+
+Bump `hashtagcms.version` (or the BOM) to `1.0.1`. There are no new migrations and nothing to set: every new key
+defaults to 1.0.0's behaviour.
+
+| What | Before | 1.0.1 | Action |
+|---|---|---|---|
+| Festival flags on a PostgreSQL database made by HashtagCMS PHP (`boolean` columns) | saving a festival failed ("column autoplay is of type boolean") | reads and writes `boolean` and `smallint` columns | none |
+| Sessions table | always `sessions`, through the main DataSource | `htcms.session.table` (default `sessions`); a DataSource bean named `htcmsSessionDataSource` is used when the app declares one | optional ([Sessions on several servers](03-configuration.md#sessions-on-several-servers)) |
+| An app with a `UserDetailsService` of its own next to the library's | startup stopped ("expected single matching bean but found 2") | starts; "Log out other devices" uses the unique or `@Primary` one | none |
+| Rate limiter | any POST whose path *ended* in `/login`, `/contact`, `/profile`, `/publish`... was counted, an app's own `/my/login` included | only the library's own routes, by exact path, under the configured API and admin prefixes; `POST /comment/saveComment` is now counted as `comment` | none; drop a workaround such as `htcms.security.rate-limit.enabled=false` |
+| Library routes around the pages | always on | `htcms.api.routes.enabled` and `htcms.frontend.public-routes.enabled` (default `true`) turn them off | optional ([Installation → Pages only](01-installation.md#a2-things-to-check-in-an-existing-app)) |
+| `GET /health` | in `HomeController` | in its own `HealthController`, same address and answer | none, unless you referred to `HomeController.health()` |
+
 ---
 
 ## 3. Security hardening
@@ -100,6 +114,6 @@ Every item from the 2026-12-04 security audit was fixed before 1.0.0: the instal
 exists, CSRF protects the admin and web forms, the remember-me key comes from configuration, query modules bind
 parameters, the Redis cache only deserialises `org.hashtagcms.`, `java.util.` and `java.time.` types, cache
 management needs a Staff account, and rate limits apply to login, register, password reset, contact, newsletter,
-comments and KPI routes. Later hardening: only the first browser to open `/install` can finish it, the
+comments and KPI routes (since 1.0.1 the library's own routes only, by exact path). Later hardening: only the first browser to open `/install` can finish it, the
 password reset answers the same whether or not an email is registered, and the Docker image runs as an
 ordinary user. See [SECURITY.md](../SECURITY.md) for how to report a problem.

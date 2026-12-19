@@ -17,7 +17,7 @@ Words like site, context, platform, hook, module and zone: see
 [Key terms](https://github.com/hashtagcms/hashtagcms/blob/master/docs/00-index.md#key-terms) in the PHP docs. The Java
 edition uses the same data model, so the PHP concept pages apply.
 
-1. [Installation Guide](01-installation.md) - Every way to install and run it, the first admin, split deployment, troubleshooting.
+1. [Installation Guide](01-installation.md) - Every way to install and run it, the first admin, split deployment, troubleshooting; "Pages only" for an app that wants HashtagCMS to draw pages and nothing else (`htcms.api.routes.enabled`, `htcms.frontend.public-routes.enabled`).
 10. [Consumer Setup Guide](10-consumer-setup-guide.md) - Notes for apps built on HashtagCMS: production checklist and troubleshooting.
 9. [Running Without a Database Server](09-running-without-a-database.md) - The whole CMS on SQLite (one file) or in-memory H2 (tests and CI).
 15. [Headless Frontend](15-headless-frontend.md) - A website with no database of its own that reads another install's API (`htcms.frontend.data.mode=api`).
@@ -37,7 +37,7 @@ edition uses the same data model, so the PHP concept pages apply.
 
 ### Deployment & Maintenance
 3. [Configuration](03-configuration.md) — configuration files, your `config/application.properties` and environment overrides, databases, storage, background jobs (database, Redis, SQS), log shipping, persistent login, password reset mail, schema/seed.
-14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, upgrading with `cms:upgrade`, and the security hardening status.
+14. [GitHub Setup, Upgrade Workflow (`cms:upgrade`), and Release Checklist](14-github-setup-and-upgrade.md) — fresh GitHub download steps, upgrading with `cms:upgrade`, upgrading from 1.0.0 to 1.0.1, and the security hardening status.
 
 ### Reference
 4. [Configuration Reference](04-config-reference.md) — every configuration key with type and default.

@@ -46,10 +46,16 @@ All public pages are served by
 |---|---|---|
 | `GET /` | `home()` | the site's home category (`/`) |
 | `GET /{p1}/{*rest}` | `path()` | `/example`, `/en/web/example`, `/hi/web/example`, `/en/web/blog/2026/01/my-post` |
-| `GET /health` | `health()` | liveness check, answers `Health check OK` (also before the bundle is installed) |
 
 `/` and `/{p1}/{*rest}` also take POST and DELETE, so a form on a CMS page can post to the page itself
 (PHP routes every method to its frontend controller).
+
+`GET /health` (liveness, answers `Health check OK`, also before the bundle is installed) has its own
+`HealthController` since 1.0.1. It is one of the frontend's routes around the pages: sign-up, profile, password
+reset, the contact, newsletter and comment forms, analytics/KPI publish, the blog list and story pages and
+`/sitemap.xml`. `htcms.frontend.public-routes.enabled=false` (default `true`) leaves all of them out and keeps
+`HomeController`, for an app that keeps its own versions of these pages
+([Configuration](03-configuration.md#hashtagcmsproperties)).
 
 Both handlers delegate to the private `renderSegments(segments, …)`.
 
@@ -397,7 +403,7 @@ Public POST endpoints backing page forms:
 | `htcms.frontend.google-tag-manager-key` | *(blank)* | Google Tag Manager id; adds the gtag script (env `GOOGLE_TAG_MANAGER_KEY`) |
 | `htcms.seo.redirect-default-prefix` | `true` | 301 other spellings of a page's prefix to its canonical address |
 | `htcms.seo.hreflang` | `true` | hreflang + x-default links in pages, load-data and the sitemap |
-| `htcms.seo.sitemap` | `true` | serve `/sitemap.xml` |
+| `htcms.seo.sitemap` | `true` | serve `/sitemap.xml` (never served while `htcms.frontend.public-routes.enabled=false`) |
 
 See [04-config-reference.md](04-config-reference.md) for the full list.
 

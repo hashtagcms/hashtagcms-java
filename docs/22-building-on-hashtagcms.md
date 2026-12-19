@@ -53,6 +53,11 @@ A real add-on to read: [`org.hashtagcms:workflows`](https://github.com/hashtagcm
   the generic listing is used.
 - **A Custom module only calls beans that implement `CustomModuleHandler`.** The module's Data Handler is
   `beanName@method` or `fully.qualified.Class@method`.
+- **Your routes can take addresses the library would use.** An app that keeps its own sign-up, profile, blog,
+  sitemap or `/health` sets `htcms.frontend.public-routes.enabled=false` (and `htcms.api.routes.enabled=false` when
+  it publishes no API): the library's controllers for them are not made, their services stay available to call, and
+  the pages keep working ([Installation → Pages only](01-installation.md#a2-things-to-check-in-an-existing-app)).
+  The library's rate limiter counts only its own routes by exact path, never yours.
 - **Templates are read from the classpath** (`templates/...`), so a jar can ship admin forms and frontend module views.
   A module with View Name `notice-board` renders `views/fe/<theme directory>/notice-board`.
 - **Add-ons bring their own schema.** `cms:packages-register` runs no migrations in Java. Run your own Flyway

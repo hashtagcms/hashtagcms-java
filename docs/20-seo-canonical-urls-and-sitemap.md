@@ -60,7 +60,9 @@ category whose URL pattern needs a value (`{link_rewrite}` without `?`); and, in
 no text in that language or whose **Meta Robots** contains `noindex`. At most 50,000 URLs (one sitemap file).
 
 The data is kept for `htcms.seo.sitemap-cache-ttl` (default `60m`); any save in the admin clears it. Off with
-`htcms.seo.sitemap=false`. Add it to your `robots.txt`: `Sitemap: https://www.example.com/sitemap.xml`.
+`htcms.seo.sitemap=false`, or with every other route around the pages by `htcms.frontend.public-routes.enabled=false`
+(then the controller is not made at all, and an app can serve its own `/sitemap.xml`). Add it to your `robots.txt`:
+`Sitemap: https://www.example.com/sitemap.xml`.
 
 ### `api` mode
 
@@ -76,6 +78,6 @@ builds its `/sitemap.xml` from it with addresses on its own host, and keeps a co
 | :--- | :--- | :--- |
 | `htcms.seo.redirect-default-prefix` | `true` | 301 other spellings to the canonical address. |
 | `htcms.seo.hreflang` | `true` | hreflang links in pages, load-data and the sitemap. |
-| `htcms.seo.sitemap` | `true` | Serve `/sitemap.xml`. |
+| `htcms.seo.sitemap` | `true` | Serve `/sitemap.xml` (not served at all with `htcms.frontend.public-routes.enabled=false`). |
 | `htcms.seo.sitemap-cache-ttl` | `60m` | How long the API keeps the sitemap data. |
 | *(site prop)* `canonical_base` | *(none)* | Fixed base of every canonical URL. |

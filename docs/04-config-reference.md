@@ -51,7 +51,7 @@ Bound to `HashtagCmsProperties` (prefix `htcms.frontend`), mirroring PHP `hashta
 | :--- | :--- | :--- | :--- |
 | `htcms.seo.redirect-default-prefix` | boolean | `true` | 301 `/en/web/x`, `/web/x`, `/hi/x` and a trailing slash to the canonical address (GET and HEAD frontend requests only). PHP: `HASHTAGCMS_REDIRECT_DEFAULT_PREFIX`. |
 | `htcms.seo.hreflang` | boolean | `true` | hreflang + x-default links in the page head, load-data `meta.alternates` and the sitemap. PHP: `HASHTAGCMS_HREFLANG`. |
-| `htcms.seo.sitemap` | boolean | `true` | Serve `/sitemap.xml`. PHP: `HASHTAGCMS_SITEMAP`. |
+| `htcms.seo.sitemap` | boolean | `true` | Serve `/sitemap.xml`. PHP: `HASHTAGCMS_SITEMAP`. Not served at all with `htcms.frontend.public-routes.enabled=false`. |
 | `htcms.seo.sitemap-cache-ttl` | duration | `60m` | How long the API keeps a site's sitemap data (`0` = built on every request); any admin save clears it. In `api` mode the frontend keeps its copy for `htcms.frontend.data.config-cache-ttl`. |
 | *(site prop)* `canonical_base` | string | *(none)* | Fixed base of every canonical URL, e.g. `https://www.example.com`, for a frontend or CDN on another host than the site's Domain. |
 

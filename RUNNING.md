@@ -20,7 +20,7 @@ mvn -DskipTests -pl hashtagcms-app -am package   # the runnable jar
 ./htcms build                                      # the same, after rebuilding the admin and site assets
 ```
 
-The jar is `hashtagcms-app/target/hashtagcms-app-1.0.0.jar`. Use `mvn install` only when your own app depends on these
+The jar is `hashtagcms-app/target/hashtagcms-app-<version>.jar` (the version in `pom.xml`, for example `1.0.1-SNAPSHOT` on a development branch). Use `mvn install` only when your own app depends on these
 modules from `~/.m2` (see [docs/01](docs/01-installation.md)): your app keeps using the installed copies until you run
 it again.
 
@@ -33,7 +33,7 @@ it again.
 ./htcms stop         # or ./htcms restart
 ```
 
-Without the script: `java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar`, or `mvn spring-boot:run -pl hashtagcms-app`.
+Without the script: `java -jar hashtagcms-app/target/hashtagcms-app-<version>.jar`, or `mvn spring-boot:run -pl hashtagcms-app`.
 
 ## Develop with hot reload
 

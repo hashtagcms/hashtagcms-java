@@ -21,7 +21,7 @@ Point the JDBC URL at a file. It is created on first use; there is no user name 
 ```bash
 echo 'spring.datasource.url=jdbc:sqlite:./hashtagcms.db' >> config/application.properties
 ./htcms cms:install --admin-email you@example.com --admin-password 'choose-one'
-java -jar hashtagcms-app/target/hashtagcms-app-1.0.0.jar
+java -jar hashtagcms-app/target/hashtagcms-app-<version>.jar
 ```
 
 The web installer works too: leave out `cms:install`, start the jar and open `/install`.

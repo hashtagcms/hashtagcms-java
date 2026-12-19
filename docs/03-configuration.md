@@ -153,6 +153,12 @@ calls give up after 2 seconds (`spring.data.redis.connect-timeout` / `spring.dat
 - **PostgreSQL:** HashtagCMS adds `stringtype=unspecified` to the URL (unless the URL sets `stringtype`),
   so values bound as strings (dates and numbers from forms) convert as on MySQL. Turn it off with
   `htcms.db.postgres-untyped-strings=false`.
+- **A PostgreSQL database made by HashtagCMS PHP:** works as is, sharing the tables with the PHP admin. Laravel
+  makes the festival flags (`autoplay`, `loop`, `hover`, `controls`, `hide_on_complete`) real `boolean` columns
+  where the library's own migrations make `smallint`; since 1.0.1 the festival entity reads and writes both
+  (`FlagType`), so saving a festival no longer fails with "column autoplay is of type boolean". To keep the
+  website's sessions apart from PHP's, see `htcms.session.table` in
+  [Sessions on several servers](#sessions-on-several-servers).
 - **More databases for Query modules:** `htcms.datasources.<name>.*`, see
   [Query Modules on Another Database](18-multiple-databases.md).
 
@@ -335,7 +341,7 @@ For Docker, Kubernetes or a load balancer (Spring Boot Actuator; only `health` i
 | `/actuator/health/liveness` | the app is running | restart checks (Kubernetes `livenessProbe`) |
 | `/actuator/health/readiness` | the app has started and its database answers (503 while the database is down) | sending traffic (`readinessProbe`, load balancer) |
 | `/actuator/health` | everything above, plus Redis when it's on | an overall view |
-| `/health` | the app is running (plain text `Health check OK`) | simple checks, as before |
+| `/health` | the app is running (plain text `Health check OK`); not there with `htcms.frontend.public-routes.enabled=false` | simple checks, as before |
 
 All of them answer before install too, and sit under the context path (`/hashtag-cms/actuator/health/...` when
 `server.servlet.context-path=/hashtag-cms`). A website in `api` mode has no database, so its readiness is just

@@ -41,6 +41,7 @@ Pick how you want to run it. Each path is covered step by step, in Maven and Gra
 | Serve only the website, reading an API | `hashtagcms-frontend` | **No** | [E](docs/01-installation.md#e-website-only-no-database) |
 | Serve only the admin panel | `hashtagcms-admin` | Yes | [F](docs/01-installation.md#f-admin-panel-only) |
 | API, admin and website on separate servers | D + F + E | One shared database | [Split deployment](docs/01-installation.md#split-deployment-api-admin-and-website-on-separate-servers) |
+| Only the pages in your app (your own sign-up, blog, sitemap; no public API) | `hashtagcms-frontend` + `hashtagcms-api`, both route switches off | Yes | [Pages only](docs/01-installation.md#a2-things-to-check-in-an-existing-app) |
 
 ### Quick start (try it with no database server)
 
