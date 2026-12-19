@@ -16,6 +16,11 @@ to the version and date and start a new empty **Unreleased** section.
   upgrading. Other entities checked against the PHP schema: no other `boolean` column (`cms_permissions.readonly`
   is a `tinyInteger` in PHP and already mapped as `smallint`).
 
+- **Startup failed in an app with a sign-in of its own:** "Log out other devices" looked up the one
+  `UserDetailsService` and stopped startup when the app had a second one next to the library's
+  ("expected single matching bean but found 2"). It now uses the unique (or `@Primary`) one, and without one leaves
+  the remember-me reset out.
+
 ### Added
 - **`htcms.session.table`** (default `sessions`): the table database sessions are kept in, so a website can keep
   its sessions apart from PHP's `sessions` table. A plain table name only; anything else stops startup.

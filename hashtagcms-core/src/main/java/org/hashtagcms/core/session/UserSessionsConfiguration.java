@@ -50,7 +50,8 @@ public class UserSessionsConfiguration {
                                    ObjectProvider<UserDetailsService> users,
                                    ObjectProvider<RememberMeStamp> stamp,
                                    @Value("${htcms.security.remember-me-key:${REMEMBER_ME_KEY:}}") String rememberMeKey) {
-        UserDetailsService uds = users.getIfAvailable();
+        // getIfUnique: an app with a sign-in of its own has a second UserDetailsService (a @Primary one still wins).
+        UserDetailsService uds = users.getIfUnique();
         CmsRememberMeServices rememberMe = uds == null ? null
                 : new CmsRememberMeServices(RememberMeKey.resolve(rememberMeKey), uds, stamp.getIfAvailable());
         return new UserSessions(new JdbcTemplate(dataSource), databaseSessions.getIfAvailable(),
