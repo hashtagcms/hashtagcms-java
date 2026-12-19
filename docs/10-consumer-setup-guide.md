@@ -36,7 +36,7 @@ This page keeps what comes after the install: the production checklist and the c
 |---|---|---|
 | `Table 'x' doesn't exist` at runtime | Schema not provisioned | Run `java -jar my-app.jar cms:install` ([Installation](01-installation.md#creating-the-tables-and-the-first-admin)), or set `htcms.db.migrate=true` |
 | Admin loads but has no sites/modules | Schema created but not seeded | Run `cms:install` once to load the CMS data |
-| Can't resolve `org.hashtagcms:*` artifacts | Version not yet on Maven Central, or a mirror blocks it | Before the Maven Central release, `mvn -DskipTests install` in a clone; otherwise check the version and your `settings.xml` mirrors |
+| Can't resolve `org.hashtagcms:*` artifacts | A wrong version, or a mirror blocks Maven Central | Check the version and your `settings.xml` mirrors |
 | Can't log in | No admin user created | `cms:install --admin-email … --admin-password …`, or `cms:user-password <email> <pwd>` |
 
 ---

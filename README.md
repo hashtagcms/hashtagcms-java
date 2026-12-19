@@ -89,8 +89,7 @@ dependencies {
 }
 ```
 
-The artifacts go to Maven Central under `org.hashtagcms` with the 1.0.0 release. Until then, run
-`mvn -DskipTests install` in a clone first (and add `mavenLocal()` in Gradle).
+The artifacts are on Maven Central under `org.hashtagcms`.
 
 ---
 

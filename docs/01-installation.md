@@ -16,10 +16,7 @@ follow only that section.
 Paths D, E and F can run on separate servers that share one database: see
 [Split deployment](#split-deployment-api-admin-and-website-on-separate-servers).
 
-> **Before 1.0.0 is on Maven Central** (planned for 20 December): the `org.hashtagcms` coordinates below only
-> resolve from your local Maven repository. Clone the repository and run `mvn -DskipTests install` once
-> ([C, step 1](#1-get-the-code-and-build)); in Gradle, add `mavenLocal()` to `repositories`. Remove both once the
-> release is out.
+The `org.hashtagcms` artifacts are on Maven Central, so paths A, B, D, E and F need no extra repository.
 
 ---
 
@@ -69,6 +66,9 @@ java -jar target/my-site-0.0.1-SNAPSHOT.jar cms:install \
 
 - `--site-domain` is the scheme, host and port your app answers on. The website finds the site by it, so set it to
   your app's real address (or set `htcms.frontend.site` to the site context afterwards).
+- `--site-context` names the site (for example `--site-context my-site`). Without it the context is a random UUID.
+  Pass it whenever a website elsewhere will read this database through the API (path E): that website's
+  `htcms.frontend.domains` maps each host to this context.
 - It works on an empty database and on one that already has your own tables: the CMS tables are added beside yours.
 - Run it once per database. Running it again skips tables that already have rows.
 - With the bundle (path C) the same command is `./htcms cms:install`.
@@ -323,7 +323,8 @@ mysql -uroot -p -e "CREATE DATABASE mycms CHARACTER SET utf8mb4 COLLATE utf8mb4_
 # 2. tables, CMS data and your admin, with your app's own jar
 ./mvnw package -DskipTests    # or: ./gradlew bootJar  (then build/libs/...)
 java -jar target/my-site-0.0.1-SNAPSHOT.jar cms:install \
-    --admin-email you@example.com --admin-password 'Choose-a-strong-one1!' --site-domain http://localhost:8080
+    --admin-email you@example.com --admin-password 'Choose-a-strong-one1!' \
+    --site-context my-site --site-domain http://localhost:8080
 
 # 3. run
 ./mvnw spring-boot:run        # or: ./gradlew bootRun
@@ -451,7 +452,9 @@ htcms.api.etag.enabled=true             # the default: GET answers carry an ETag
 htcms.api.internal-key=${HTCMS_API_INTERNAL_KEY:}
 ```
 
-**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check).
+**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check). Pass
+`--site-context` (for example `my-site`): a website in api mode (path E) needs it, and the `?site=` below is that
+context.
 
 **Check it works:**
 
@@ -572,7 +575,8 @@ spring.jpa.open-in-view=false
 htcms.admin.prefix=/admin   # the default
 ```
 
-**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check).
+**Install:** build the app and run `cms:install` with its jar, as in [B4](#b4-install-run-check). Pass
+`--site-context` (for example `my-site`) when a website in api mode (path E) will show this site.
 
 ### F2. Sign in
 
@@ -745,7 +749,7 @@ docker compose up -d --build
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Could not find artifact org.hashtagcms:...` | Before the Maven Central release, or a mirror blocks it | `mvn -DskipTests install` in a clone, and `mavenLocal()` in Gradle |
+| `Could not find artifact org.hashtagcms:...` | A wrong version, or a mirror in `settings.xml` blocks Maven Central | Check the version, and that your mirror passes through Maven Central |
 | The website answers 404 "No site matches this domain" | Several sites, and the request's host is none of their domains | Set the site's domain in the admin, `htcms.frontend.domains=<host>=<context>` or `htcms.frontend.site=<context>`, or install with the right `--site-domain` |
 | `Ambiguous handler methods mapped for '/'` | Your app and the website both map `/` | See [Who owns `/`](#a2-things-to-check-in-an-existing-app) |
 | `no such table` for a CMS table | Tables not created | Run `cms:install` with your app's jar, or set `htcms.db.migrate=true` |
