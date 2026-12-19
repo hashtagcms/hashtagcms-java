@@ -55,16 +55,18 @@ public class ApiCommonController {
 
     /**
      * PHP {@code ServiceController::loadModule}: {@code GET api/hashtagcms/public/service/v1/load-module?name=ALIAS}
-     * plus the load-data-mobile parameters. Answers {@code {meta, module}} for the module with that alias on the
+     * plus the load-data-mobile parameters. Answers {@code {module}} (id, name, alias, viewName, dataType, data, moduleProps) for the module with that alias on the
      * category's theme (its own modules or a hook's), 400 without a name, 404 for an unknown alias. With
-     * {@code format=html} the answer also has {@code html}: the module rendered through its theme view, as the
-     * website renders it. Without {@code format} (or with any other value) the answer is the JSON alone.
+     * {@code format=html} the answer is the module's HTML alone ({@code text/html}), rendered through its theme view as
+     * the website renders it. Without {@code format} (or with any other value) the answer is the JSON. Errors are JSON.
      */
     @GetMapping("/public/service/v1/load-module")
     public ResponseEntity<?> loadModule(HttpServletRequest httpRequest,
                                         org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
                                         @RequestParam(value = "name", required = false) String name,
                                         @RequestParam(value = "format", required = false) String format,
+                                        @RequestParam(value = "withCss", required = false) String withCss,
+                                        @RequestParam(value = "withJs", required = false) String withJs,
                                         @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
         if (name == null || name.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Module alias is missing", "status", 400));
@@ -82,13 +84,10 @@ public class ApiCommonController {
         }
         for (Object module : modules) {
             if (name.equals(asMap(module).get("alias"))) {
-                Map<String, Object> answer = new java.util.LinkedHashMap<>();
-                answer.put("meta", metaWithoutTheme(meta));
-                answer.put("module", module);
                 if (wantsHtml) {
-                    answer.put("html", moduleHtmlRenderer.renderModules(page, typedModules(page, name)));
+                    return htmlResponse(withAssets(meta, moduleHtmlRenderer.renderModules(page, typedModules(page, name)), withCss, withJs));
                 }
-                return ResponseEntity.ok(answer);
+                return ResponseEntity.ok(Map.of("module", publicModule(module)));
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the module alias", "status", 404));
@@ -96,14 +95,16 @@ public class ApiCommonController {
 
     /**
      * PHP {@code ServiceController::loadHook}: {@code GET api/hashtagcms/public/service/v1/load-hook?name=ALIAS},
-     * answering {@code {meta, hook}}. With {@code format=html} the answer also has {@code html}: the hook's modules
-     * rendered in their order, as the website renders them.
+     * answering {@code {hook}} (id, name, alias, direction, modules). With {@code format=html} the answer is the HTML alone
+     * ({@code text/html}): the hook's modules rendered in their order, as the website renders them.
      */
     @GetMapping("/public/service/v1/load-hook")
     public ResponseEntity<?> loadHook(HttpServletRequest httpRequest,
                                       org.hashtagcms.api.dto.LoadDataRequest loadDataRequest,
                                       @RequestParam(value = "name", required = false) String name,
                                       @RequestParam(value = "format", required = false) String format,
+                                      @RequestParam(value = "withCss", required = false) String withCss,
+                                      @RequestParam(value = "withJs", required = false) String withJs,
                                       @RequestHeader(value = "client_type", required = false) String clientType) throws Exception {
         if (name == null || name.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Hook alias is missing", "status", 400));
@@ -116,16 +117,65 @@ public class ApiCommonController {
         Map<String, Object> meta = asMap(toMap(page).get("meta"));
         for (Object hook : asList(asMap(meta.get("theme")).get("hooks"))) {
             if (name.equals(asMap(hook).get("alias"))) {
-                Map<String, Object> answer = new java.util.LinkedHashMap<>();
-                answer.put("meta", metaWithoutTheme(meta));
-                answer.put("hook", hook);
                 if (wantsHtml) {
-                    answer.put("html", moduleHtmlRenderer.renderModules(page, typedHookModules(page, name)));
+                    return htmlResponse(withAssets(meta, moduleHtmlRenderer.renderModules(page, typedHookModules(page, name)), withCss, withJs));
                 }
-                return ResponseEntity.ok(answer);
+                return ResponseEntity.ok(Map.of("hook", publicHook(hook)));
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the hook alias", "status", 404));
+    }
+
+    private static final java.util.regex.Pattern CSS_TAG = java.util.regex.Pattern.compile(
+            "<link\\b[^>]*\\brel\\s*=\\s*[\"']?stylesheet\\b[^>]*>|<style\\b[^>]*>.*?</style\\s*>",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern JS_TAG = java.util.regex.Pattern.compile(
+            "<script\\b[^>]*>.*?</script\\s*>", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+
+    /**
+     * {@code withCss} and {@code withJs} (with {@code format=html}): the stylesheets and scripts of the theme's and the
+     * category's header and footer content go around the module HTML, CSS before it and JS after it, so the HTML can be
+     * shown on its own. Only {@code <link rel="stylesheet">}, {@code <style>} and {@code <script>} tags are taken. PHP the same.
+     */
+    static String withAssets(Map<String, Object> meta, String html, String withCss, String withJs) {
+        boolean css = flag(withCss);
+        boolean js = flag(withJs);
+        if (!css && !js) {
+            return html;
+        }
+        StringBuilder before = new StringBuilder();
+        StringBuilder after = new StringBuilder();
+        for (String owner : List.of("theme", "category")) {
+            for (String part : List.of("headerContent", "footerContent")) {
+                Object value = asMap(meta.get(owner)).get(part);
+                String content = value == null ? "" : value.toString();
+                if (css) {
+                    java.util.regex.Matcher m = CSS_TAG.matcher(content);
+                    while (m.find()) {
+                        before.append(m.group()).append('\n');
+                    }
+                }
+                if (js) {
+                    java.util.regex.Matcher m = JS_TAG.matcher(content);
+                    while (m.find()) {
+                        after.append('\n').append(m.group());
+                    }
+                }
+            }
+        }
+        return before + (html == null ? "" : html) + after;
+    }
+
+    /** The {@code format=html} answer: the HTML alone. */
+    private static ResponseEntity<String> htmlResponse(String html) {
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/html;charset=UTF-8"))
+                .body(html);
+    }
+
+    /** A flag parameter is on when given with no value or any value but false, 0, no or off. */
+    private static boolean flag(String value) {
+        return value != null && !List.of("false", "0", "no", "off").contains(value.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     /** {@code format=html} (any case) asks for the rendered HTML; anything else keeps the JSON alone. */
@@ -185,15 +235,30 @@ public class ApiCommonController {
                 .orElse(List.of());
     }
 
-    private static Map<String, Object> metaWithoutTheme(Map<String, Object> meta) {
-        Map<String, Object> copy = new java.util.LinkedHashMap<>(meta);
-        if (copy.get("theme") instanceof Map<?, ?> theme) {
-            Map<String, Object> t = new java.util.LinkedHashMap<>(asMap(theme));
-            t.remove("hooks");
-            t.remove("modules");
-            copy.put("theme", t);
+    /** The module fields load-module and load-hook answer with (PHP the same); its query, cache and admin settings stay inside. */
+    private static final List<String> PUBLIC_MODULE_FIELDS = List.of("id", "name", "alias", "viewName", "dataType", "data", "moduleProps");
+
+    /** The hook fields load-hook answers with, its modules trimmed like load-module's. */
+    private static final List<String> PUBLIC_HOOK_FIELDS = List.of("id", "name", "alias", "direction", "modules");
+
+    private static Map<String, Object> publicModule(Object module) {
+        Map<String, Object> source = asMap(module);
+        Map<String, Object> answer = new java.util.LinkedHashMap<>();
+        for (String field : PUBLIC_MODULE_FIELDS) {
+            Object value = source.get(field);
+            answer.put(field, value == null && "moduleProps".equals(field) ? List.of() : value);
         }
-        return copy;
+        return answer;
+    }
+
+    private static Map<String, Object> publicHook(Object hook) {
+        Map<String, Object> source = asMap(hook);
+        Map<String, Object> answer = new java.util.LinkedHashMap<>();
+        for (String field : PUBLIC_HOOK_FIELDS) {
+            answer.put(field, source.get(field));
+        }
+        answer.put("modules", asList(source.get("modules")).stream().map(ApiCommonController::publicModule).toList());
+        return answer;
     }
 
     @SuppressWarnings("unchecked")

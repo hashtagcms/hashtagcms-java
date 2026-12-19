@@ -520,7 +520,10 @@ make slow work `@Async` or a job. To send changes to another service without cod
    Name `notice-board`, Service Params `limit=5`, and an alias such as `NOTICE_BOARD`.
 5. **Admin > Pages Manager**: pick the category and platform, drag the module into a hook, save.
 6. Open the category on the website. The notices are there. The same data is in the category's load-data answer
-   from the API, with no extra code.
+   from the API, with no extra code, and `GET /api/hashtagcms/public/service/v1/load-module?name=NOTICE_BOARD` (with
+   the same `site`, `lang`, `platform` and `category`) answers the module alone. Add `format=html` to get it rendered
+   through your template, and `withCss=true&withJs=true` to include the theme's stylesheets and scripts
+   ([Headless Frontend](15-headless-frontend.md#one-module-or-hook-as-html)).
 
 To show it on another site, copy the module in **Admin > Sites > Site Settings > Modules**.
 

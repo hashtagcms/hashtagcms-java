@@ -304,18 +304,25 @@ answers 404 in both APIs, and the frontend then shows the theme's 404 page.
 ### One module or hook as HTML
 
 `GET /public/service/v1/load-module?name=<module alias>` and `GET /public/service/v1/load-hook?name=<hook alias>` take
-the load-data parameters (`site`, `lang`, `platform`, `category`) and answer `{"meta", "module"}` or `{"meta", "hook"}`.
-Add `format=html` and the answer also has `html`: the module, or the hook's modules in their order, rendered through
-the theme's templates exactly as the website renders them. Without `format`, or with any other value, the answer is
-JSON only, as before. PHP answers the same.
+the load-data parameters (`site`, `lang`, `platform`, `category`) and answer `{"module"}` or `{"hook"}`, with no `meta`.
+A module has `id`, `name`, `alias`, `viewName`, `dataType`, `data` and `moduleProps` (its query, cache and admin
+settings are not in the answer); a hook has `id`, `name`, `alias`, `direction` and its `modules`.
+Add `format=html` and the answer is the HTML alone (`text/html`, no JSON): the module, or the hook's modules in their
+order, rendered through the theme's templates exactly as the website renders them. Without `format`, or with any other
+value, the answer is JSON. Errors are JSON either way. PHP answers the same.
 
 ```bash
 curl "http://localhost:8080/api/hashtagcms/public/service/v1/load-module?name=MODULE_HEADER&site=<context>&lang=en&platform=web&category=/&format=html"
 ```
 
-What `html` holds:
-- Only the module's own markup. The page layout and the theme's CSS and JS are not in it, so the page that shows it
-  loads the theme's `app.css` and `app.js` itself. A module's `data-stack` script or style stays where the module
+With `format=html`, `withCss=true` puts every `<link rel="stylesheet">` and `<style>` tag of the theme's header and
+footer content, then the category's, before the HTML, and `withJs=true` puts their `<script>` tags after it, so the
+HTML can be shown on a page that does not load the theme. Other tags (such as `<meta>`) are left out; `false`, `0`,
+`no` and `off` turn a flag off; without `format=html` they do nothing.
+
+What the HTML holds:
+- Only the module's own markup, plus the stylesheets and scripts asked for with `withCss` and `withJs`. The page
+  layout is not in it. A module's `data-stack` script or style stays where the module
   printed it.
 - A Static module comes back as its stored content. A module whose template fails is left out, as on the website.
 - The rendering comes from `hashtagcms-frontend` (`PageRenderer`, through the `ModuleHtmlRenderer` interface in

@@ -98,11 +98,11 @@ class ApiCommonControllerTest {
 
     @Test
     void loadModuleAndHookNeedAName() throws Exception {
-        ResponseEntity<?> mod = controller.loadModule(null, null, null, null, null);
+        ResponseEntity<?> mod = controller.loadModule(null, null, null, null, null, null, null);
         assertThat(mod.getStatusCode().value()).isEqualTo(400);
         assertThat(((Map<?, ?>) mod.getBody()).get("message")).isEqualTo("Module alias is missing");
 
-        ResponseEntity<?> hook = controller.loadHook(null, null, " ", null, null);
+        ResponseEntity<?> hook = controller.loadHook(null, null, " ", null, null, null, null);
         assertThat(hook.getStatusCode().value()).isEqualTo(400);
         assertThat(((Map<?, ?>) hook.getBody()).get("message")).isEqualTo("Hook alias is missing");
     }
@@ -139,43 +139,74 @@ class ApiCommonControllerTest {
     void loadModuleAndHookAreJsonOnlyWithoutFormatHtml() throws Exception {
         wirePage(ALIASES);
         for (String format : new String[]{null, "json", ""}) {
-            Map<String, Object> mod = (Map<String, Object>) controller.loadModule(null, null, "MODULE_HEADER", format, null).getBody();
-            assertThat(mod).containsOnlyKeys("meta", "module");
-            Map<String, Object> hook = (Map<String, Object>) controller.loadHook(null, null, "HOOK_BODY", format, null).getBody();
-            assertThat(hook).containsOnlyKeys("meta", "hook");
+            Map<String, Object> mod = (Map<String, Object>) controller.loadModule(null, null, "MODULE_HEADER", format, null, null, null).getBody();
+            assertThat(mod).containsOnlyKeys("module");
+            Map<String, Object> hook = (Map<String, Object>) controller.loadHook(null, null, "HOOK_BODY", format, null, null, null).getBody();
+            assertThat(hook).containsOnlyKeys("hook");
         }
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void formatHtmlAddsTheRenderedModuleOrHook() throws Exception {
+    void formatHtmlAnswersTheRenderedModuleOrHookAloneAsHtml() throws Exception {
         wirePage(ALIASES);
-        ResponseEntity<?> mod = controller.loadModule(null, null, "MODULE_FIRST", "html", null);
+        ResponseEntity<?> mod = controller.loadModule(null, null, "MODULE_FIRST", "html", null, null, null);
         assertThat(mod.getStatusCode().value()).isEqualTo(200);
-        Map<String, Object> body = (Map<String, Object>) mod.getBody();
-        assertThat(body).containsKeys("meta", "module");
-        assertThat(body.get("html")).isEqualTo("<div>MODULE_FIRST</div>");
+        assertThat(mod.getHeaders().getContentType().toString()).startsWith("text/html");
+        assertThat(mod.getBody()).isEqualTo("<div>MODULE_FIRST</div>");
 
         // A hook renders its modules in position order, as the website does; format is not case sensitive.
-        Map<String, Object> hook = (Map<String, Object>) controller.loadHook(null, null, "HOOK_BODY", "HTML", null).getBody();
-        assertThat(hook.get("html")).isEqualTo("<div>MODULE_FIRST</div><div>MODULE_SECOND</div>");
+        ResponseEntity<?> hook = controller.loadHook(null, null, "HOOK_BODY", "HTML", null, null, null);
+        assertThat(hook.getHeaders().getContentType().toString()).startsWith("text/html");
+        assertThat(hook.getBody()).isEqualTo("<div>MODULE_FIRST</div><div>MODULE_SECOND</div>");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void onlyThePublicModuleAndHookFieldsAreAnswered() throws Exception {
+        wirePage(ALIASES);
+        Map<String, Object> mod = (Map<String, Object>) ((Map<String, Object>) controller
+                .loadModule(null, null, "MODULE_FIRST", null, null, null, null).getBody()).get("module");
+        assertThat(mod).containsOnlyKeys("id", "name", "alias", "viewName", "dataType", "data", "moduleProps");
+        assertThat(mod.get("alias")).isEqualTo("MODULE_FIRST");
+
+        Map<String, Object> hook = (Map<String, Object>) ((Map<String, Object>) controller
+                .loadHook(null, null, "HOOK_BODY", null, null, null, null).getBody()).get("hook");
+        assertThat(hook).containsOnlyKeys("id", "name", "alias", "direction", "modules");
+        for (Object m : (List<Object>) hook.get("modules")) {
+            assertThat((Map<String, Object>) m).containsOnlyKeys("id", "name", "alias", "viewName", "dataType", "data", "moduleProps");
+        }
+    }
+
+    @Test
+    void withCssAndWithJsWrapTheHtmlInTheThemeAndCategoryAssets() {
+        Map<String, Object> meta = Map.of(
+                "theme", Map.of("headerContent", "<meta name=\"x\"><link rel=\"stylesheet\" href=\"/theme.css\"><style>.t{}</style>",
+                        "footerContent", "<script src=\"/theme.js\"></script>"),
+                "category", Map.of("headerContent", "<link rel=\"stylesheet\" href=\"/category.css\">",
+                        "footerContent", "<script>var c = 1;</script>"));
+        assertThat(ApiCommonController.withAssets(meta, "<div>M</div>", "true", "true")).isEqualTo(
+                "<link rel=\"stylesheet\" href=\"/theme.css\">\n<style>.t{}</style>\n<link rel=\"stylesheet\" href=\"/category.css\">\n"
+                        + "<div>M</div>\n<script src=\"/theme.js\"></script>\n<script>var c = 1;</script>");
+        assertThat(ApiCommonController.withAssets(meta, "<div>M</div>", "", null)).startsWith("<link").doesNotContain("<script");
+        assertThat(ApiCommonController.withAssets(meta, "<div>M</div>", "false", "0")).isEqualTo("<div>M</div>");
+        assertThat(ApiCommonController.withAssets(meta, "<div>M</div>", null, null)).isEqualTo("<div>M</div>");
     }
 
     @Test
     void formatHtmlKeepsTheErrors() throws Exception {
         wirePage(ALIASES);
-        assertThat(controller.loadModule(null, null, "NO_SUCH", "html", null).getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.loadHook(null, null, "NO_SUCH", "html", null).getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.loadModule(null, null, null, "html", null).getStatusCode().value()).isEqualTo(400);
+        assertThat(controller.loadModule(null, null, "NO_SUCH", "html", null, null, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.loadHook(null, null, "NO_SUCH", "html", null, null, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.loadModule(null, null, null, "html", null, null, null).getStatusCode().value()).isEqualTo(400);
     }
 
     @Test
     void formatHtmlWithoutTheFrontendIs501AndJsonStillWorks() throws Exception {
         wirePage(null);
-        ResponseEntity<?> r = controller.loadModule(null, null, "MODULE_HEADER", "html", null);
+        ResponseEntity<?> r = controller.loadModule(null, null, "MODULE_HEADER", "html", null, null, null);
         assertThat(r.getStatusCode().value()).isEqualTo(501);
-        assertThat(controller.loadHook(null, null, "HOOK_BODY", "html", null).getStatusCode().value()).isEqualTo(501);
-        assertThat(controller.loadModule(null, null, "MODULE_HEADER", null, null).getStatusCode().value()).isEqualTo(200);
+        assertThat(controller.loadHook(null, null, "HOOK_BODY", "html", null, null, null).getStatusCode().value()).isEqualTo(501);
+        assertThat(controller.loadModule(null, null, "MODULE_HEADER", null, null, null, null).getStatusCode().value()).isEqualTo(200);
     }
 
     @Test

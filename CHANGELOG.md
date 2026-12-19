@@ -99,9 +99,14 @@ the admin and the pages behave as in HashtagCMS PHP.
   load-data-mobile, load-module, load-hook, blog latests and story, sitemap, comments, contact, newsletter,
   analytics, user register, login, profile and password reset, and the private cache routes.
 - Bearer tokens, the internal key for a trusted frontend, ETag / 304 on GET answers, and PHP's error bodies.
-- `format=html` on load-module and load-hook adds `html`, the module (or the hook's modules) rendered through the
-  theme templates as the website renders it; without it the answer is JSON only. A server without the frontend
+- `format=html` on load-module and load-hook answers the HTML alone (`text/html`): the module (or the hook's modules)
+  rendered through the theme templates as the website renders it; without it the answer is JSON. A server without the frontend
   answers `501` to `format=html`. See docs/15.
+- load-module and load-hook answer only the module or the hook, with no `meta`: a module has `id`, `name`, `alias`,
+  `viewName`, `dataType`, `data` and `moduleProps` (its query, cache and admin settings are not sent); a hook has
+  `id`, `name`, `alias`, `direction` and its `modules`. Same as PHP.
+- `withCss` and `withJs` with `format=html`: the theme's and the category's stylesheets (before the HTML) and scripts
+  (after it), taken from their header and footer content. Same as PHP.
 
 ### Security
 - Rate limits for sign-in, password reset, forms, comments, profile and cache actions (`htcms.security.rate-limit.*`).
