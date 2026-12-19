@@ -173,6 +173,8 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      # upload-sarif reads this run's details (get-a-workflow-run).
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:

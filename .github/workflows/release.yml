@@ -15,6 +15,10 @@ on:
         required: false
         default: false
         type: boolean
+      release_tag:
+        description: 'An existing tag (e.g. v1.0.1) to build and attach the GitHub Release for, when its tag-push run did not.'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -24,27 +28,33 @@ jobs:
     name: Build, Sign & Deploy
     runs-on: ubuntu-latest
 
+    env:
+      # The tag this run releases: the pushed tag, or the release_tag input of a manual run.
+      RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref || inputs.release_tag || github.ref }}
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
 
       - name: Set up Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '20'
 
       - name: Set Release Version
         run: |
           TARGET_VERSION="${{ inputs.version }}"
-          if [ -z "$TARGET_VERSION" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TARGET_VERSION="${GITHUB_REF#refs/tags/v}"
+          if [ -z "$TARGET_VERSION" ] && [[ "${RELEASE_TAG}" == v* ]]; then
+            TARGET_VERSION="${RELEASE_TAG#v}"
           fi
 
           if [ -n "$TARGET_VERSION" ]; then
@@ -101,13 +111,16 @@ jobs:
             exit 0
           fi
           if [ "$HAS_KEY" != "true" ]; then
-            echo "::error::GPG_PRIVATE_KEY is not set. Maven Central rejects unsigned artifacts." >&2
-            exit 1
+            # Releases are published to Central from a maintainer's machine (mvn -P release deploy). Without the
+            # signing secrets this run still builds, tests and bundles everything, and makes the GitHub Release.
+            echo "::notice::No GPG_PRIVATE_KEY secret: built, tested and bundled without uploading to Maven Central. Publish with 'mvn -P release deploy' where the signing key is."
+            mvn -B clean deploy -Prelease -Dgpg.skip=true -DskipUpload=true
+            exit 0
           fi
           mvn -B clean deploy -Prelease
 
       - name: Checksum the app jar
-        if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
+        if: "${{ env.RELEASE_TAG != '' && !inputs.dry_run }}"
         # cms:upgrade refuses a release without <jar>.sha256 next to the jar.
         run: |
           cd hashtagcms-app/target
@@ -115,10 +128,11 @@ jobs:
           ls -l hashtagcms-app-*.jar*
 
       - name: Create GitHub Release
-        if: "${{ startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run }}"
+        if: "${{ env.RELEASE_TAG != '' && !inputs.dry_run }}"
         uses: softprops/action-gh-release@v2
         with:
-          name: "HashtagCMS Java ${{ github.ref_name }}"
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: "HashtagCMS Java ${{ env.RELEASE_TAG }}"
           generate_release_notes: true
           draft: false
           prerelease: false
