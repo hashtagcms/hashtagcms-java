@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -11,7 +12,7 @@ import java.io.StringWriter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
-/** RateLimitFilter: path-suffix matching (frontend + API aliases) and the fixed-window limit itself. */
+/** RateLimitFilter: exact matching of the library's own routes (frontend, admin, API under its prefix) and the fixed-window limit itself. */
 class RateLimitFilterTest {
 
     private static HttpServletRequest request(String method, String servletPath, String remoteAddr) {
@@ -23,7 +24,7 @@ class RateLimitFilterTest {
     }
 
     @Test
-    void matchesApiAliasesByPathSuffixNotOnlyTheFrontendExactPath() throws Exception {
+    void theFrontendAndTheApiLoginShareOneBudget() throws Exception {
         RateLimitProperties props = new RateLimitProperties();
         props.setLogin("1,1");
         RateLimitFilter filter = new RateLimitFilter(props);
@@ -34,8 +35,7 @@ class RateLimitFilterTest {
         filter.doFilterInternal(request("POST", "/login", "1.2.3.4"), res1, chain);
         verify(chain, times(1)).doFilter(any(), any());
 
-        // ...so a DIFFERENT alias ending in the same suffix (API's /auth/login) from the
-        // same IP is blocked too: suffix matching, not per-controller exact-path matching.
+        // ...so the API's own login route from the same IP is blocked too: both count against "login".
         HttpServletResponse res2 = responseWithWriter();
         filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/login", "1.2.3.4"), res2, chain);
         verify(chain, times(1)).doFilter(any(), any()); // still 1 — not called again
@@ -71,8 +71,9 @@ class RateLimitFilterTest {
 
         verify(chain, times(2)).doFilter(any(), any());
         verify(third).setStatus(429);
-        assertThat(RateLimitFilter.isCacheAction("/admin/cache/settings")).isFalse();
-        assertThat(RateLimitFilter.isCacheAction("/cache/v1/clear-load-data")).isTrue();
+        assertThat(filter.isCacheAction("/admin/cache/settings")).isFalse();
+        assertThat(filter.isCacheAction("/api/hashtagcms/private/cache/clear-load-data")).isTrue();
+        assertThat(filter.isCacheAction("/cache/v1/clear-load-data")).as("only under the API prefix").isFalse();
     }
 
     @Test
@@ -134,6 +135,78 @@ class RateLimitFilterTest {
         filter.doFilterInternal(request("POST", "/login", "3.3.3.3"), responseWithWriter(), chain);
 
         verify(chain, times(2)).doFilter(any(), any());
+    }
+
+    @Test
+    void anAppsOwnPathsThatEndLikeALibraryRouteAreNotLimited() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setLogin("1,1");
+        props.setContact("1,1");
+        props.setProfile("1,1");
+        props.setKpi("1,1");
+        RateLimitFilter filter = new RateLimitFilter(props);
+        FilterChain chain = mock(FilterChain.class);
+
+        String[] appPaths = {"/my/login", "/my/contact", "/account/profile", "/events/kpi/publish", "/host/register",
+                "/support/password/reset", "/api/ve1/login"};
+        for (String path : appPaths) {
+            for (int i = 0; i < 3; i++) {
+                HttpServletResponse res = responseWithWriter();
+                filter.doFilterInternal(request("POST", path, "8.8.8.8"), res, chain);
+                verify(res, never()).setStatus(429);
+            }
+        }
+        verify(chain, times(appPaths.length * 3)).doFilter(any(), any());
+    }
+
+    @Test
+    void theConfiguredApiAndAdminPrefixesAreTheOnesLimited() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setLogin("1,1");
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("htcms.api.route-prefix", "headless/")
+                .withProperty("htcms.admin.prefix", "cms-admin");
+        RateLimitFilter filter = new RateLimitFilter(props, env);
+        FilterChain chain = mock(FilterChain.class);
+
+        HttpServletResponse oldPrefix = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/login", "4.4.4.4"), oldPrefix, chain);
+        filter.doFilterInternal(request("POST", "/api/hashtagcms/public/user/v1/login", "4.4.4.4"), oldPrefix, chain);
+        verify(oldPrefix, never()).setStatus(429);
+
+        filter.doFilterInternal(request("POST", "/headless/public/user/v1/login", "4.4.4.5"), responseWithWriter(), chain);
+        HttpServletResponse api = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/headless/public/user/v1/login", "4.4.4.5"), api, chain);
+        verify(api).setStatus(429);
+
+        filter.doFilterInternal(request("POST", "/cms-admin/login", "4.4.4.6"), responseWithWriter(), chain);
+        HttpServletResponse admin = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/cms-admin/login", "4.4.4.6"), admin, chain);
+        verify(admin).setStatus(429);
+    }
+
+    @Test
+    void routeGroupsThatAreSwitchedOffAreNotLimitedButTheFormLoginStays() throws Exception {
+        RateLimitProperties props = new RateLimitProperties();
+        props.setLogin("1,1");
+        props.setRegister("1,1");
+        props.setCache("1,1");
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("htcms.api.routes.enabled", "false")
+                .withProperty("htcms.frontend.public-routes.enabled", "false");
+        RateLimitFilter filter = new RateLimitFilter(props, env);
+        FilterChain chain = mock(FilterChain.class);
+
+        for (String path : new String[]{"/api/hashtagcms/public/user/v1/login", "/register", "/api/hashtagcms/private/cache/v1/keys"}) {
+            HttpServletResponse second = responseWithWriter();
+            filter.doFilterInternal(request("POST", path, "5.4.3.2"), responseWithWriter(), chain);
+            filter.doFilterInternal(request("POST", path, "5.4.3.2"), second, chain);
+            verify(second, never()).setStatus(429);
+        }
+        filter.doFilterInternal(request("POST", "/login", "5.4.3.3"), responseWithWriter(), chain);
+        HttpServletResponse login = responseWithWriter();
+        filter.doFilterInternal(request("POST", "/login", "5.4.3.3"), login, chain);
+        verify(login).setStatus(429);
     }
 
     private static HttpServletResponse responseWithWriter() throws Exception {

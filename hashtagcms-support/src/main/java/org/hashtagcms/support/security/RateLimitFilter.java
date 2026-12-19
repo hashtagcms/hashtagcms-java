@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -20,11 +19,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * flooding, contact/newsletter-form spam, KPI/analytics ingestion flooding, and
  * repeated cache-management reads on {@code /cache/**}.
  *
- * <p>Covers both the frontend module's fixed routes and the API module's equivalents
- * (e.g. {@code ApiCommonController}'s {@code /common/contact}, {@code /kpi/publish})
- * — matched by path <b>suffix</b> rather than exact equality, since the API module's
- * base path is configurable ({@code htcms.api.route-prefix}, e.g.
- * {@code /api/hashtagcms/public/user/v1/login} ends in {@code /login}).</p>
+ * <p>Only the library's own routes are limited, matched <b>exactly</b>: the frontend's fixed routes
+ * ({@code POST /login}, {@code /register}, {@code /password/email}, ...), the admin panel's sign-in and password
+ * routes under {@code htcms.admin.prefix}, and the API's under {@code htcms.api.route-prefix} (e.g.
+ * {@code /api/hashtagcms/public/user/v1/login}). An application's own paths that merely end the same way, such as
+ * {@code /my/login} or {@code /account/contact}, are never counted (before 1.0.1 a suffix match caught them). A
+ * route group that is switched off ({@code htcms.api.routes.enabled=false},
+ * {@code htcms.frontend.public-routes.enabled=false}) is not limited either: it does not answer.</p>
  *
  * <p>Runs via a plain {@link jakarta.servlet.Filter} (not a {@code @PostMapping}
  * interceptor) ordered <i>before</i> Spring Security's filter chain
@@ -45,29 +46,56 @@ import java.util.concurrent.ConcurrentHashMap;
 @Order(-200)
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private record Rule(String method, String pathSuffix, String limitKey) {
+    /** The limit a matched route counts against. */
+    private record Rule(String limitKey) {
     }
 
-    private static final List<Rule> RULES = List.of(
-            new Rule("POST", "/login", "login"),
-            new Rule("POST", "/register", "register"),
-            new Rule("POST", "/password/email", "passwordReset"),
-            new Rule("POST", "/password/reset", "passwordReset"),
-            new Rule("POST", "/password/forgot", "passwordReset"),
-            new Rule("POST", "/comment", "comment"),
-            new Rule("POST", "/contact", "contact"),
-            new Rule("POST", "/newsletter", "newsletter"),
-            new Rule("POST", "/subscribe", "newsletter"),
-            new Rule("POST", "/configure", "newsletter"),
-            new Rule("POST", "/update-profile", "profile"),
-            new Rule("POST", "/profile", "profile"),
-            new Rule("POST", "/publish", "kpi")
-    );
-
-    /** Cache-management actions: limited on GET and POST, with or without a {@code /v1} segment. */
+    /** Cache-management actions: limited on GET and POST, at {@code <api>/private/cache/<action>}, with or without {@code /v1}. */
     private static final java.util.Set<String> CACHE_ACTIONS = java.util.Set.of(
             "keys", "clear-all", "clear-key", "clear-site-config", "clear-load-data");
-    private static final Rule CACHE_RULE = new Rule("*", "/cache/*", "cache");
+    private static final Rule CACHE_RULE = new Rule("cache");
+
+    /** The frontend's own form routes (POST), at the root. */
+    private static final java.util.Map<String, String> FRONTEND_POSTS = java.util.Map.ofEntries(
+            java.util.Map.entry("/login", "login"),
+            java.util.Map.entry("/register", "register"),
+            java.util.Map.entry("/password/email", "passwordReset"),
+            java.util.Map.entry("/password/reset", "passwordReset"),
+            java.util.Map.entry("/password/forgot", "passwordReset"),
+            java.util.Map.entry("/profile", "profile"),
+            java.util.Map.entry("/profile/store", "profile"),
+            java.util.Map.entry("/update-profile", "profile"),
+            java.util.Map.entry("/common/contact", "contact"),
+            java.util.Map.entry("/common/newsletter", "newsletter"),
+            java.util.Map.entry("/common/subscribe", "newsletter"),
+            java.util.Map.entry("/common/configure", "newsletter"),
+            java.util.Map.entry("/comment/saveComment", "comment"),
+            java.util.Map.entry("/analytics/publish", "kpi"),
+            java.util.Map.entry("/kpi/publish", "kpi"));
+
+    /** The admin panel's sign-in and password routes (POST), under {@code htcms.admin.prefix}. */
+    private static final java.util.Map<String, String> ADMIN_POSTS = java.util.Map.of(
+            "/login", "login",
+            "/password/email", "passwordReset",
+            "/password/reset", "passwordReset");
+
+    /** The API's routes (POST), under {@code htcms.api.route-prefix}. */
+    private static final java.util.Map<String, String> API_POSTS = java.util.Map.ofEntries(
+            java.util.Map.entry("/public/user/v1/login", "login"),
+            java.util.Map.entry("/public/user/v1/register", "register"),
+            java.util.Map.entry("/public/user/v1/password/forgot", "passwordReset"),
+            java.util.Map.entry("/public/user/v1/password/reset", "passwordReset"),
+            java.util.Map.entry("/user/v1/profile", "profile"),
+            java.util.Map.entry("/public/common/v1/contact", "contact"),
+            java.util.Map.entry("/public/common/v1/newsletter", "newsletter"),
+            java.util.Map.entry("/public/common/v1/subscribe", "newsletter"),
+            java.util.Map.entry("/public/common/v1/configure", "newsletter"),
+            java.util.Map.entry("/public/common/v1/comment", "comment"),
+            java.util.Map.entry("/public/kpi/v1/publish", "kpi"));
+
+    private final java.util.Map<String, Rule> posts = new java.util.HashMap<>();
+    /** {@code <api>/private/cache}, or null when the API's routes are off. */
+    private final String cacheBase;
 
     private final RateLimitProperties properties;
     private final ConcurrentHashMap<String, Window> windows = new ConcurrentHashMap<>();
@@ -80,8 +108,48 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.internalKey = internalKey;
     }
 
+    /** With the default prefixes ({@code /api/hashtagcms}, {@code /admin}) and every route group on. */
     public RateLimitFilter(RateLimitProperties properties) {
+        this(properties, null);
+    }
+
+    /** Reads {@code htcms.api.route-prefix}, {@code htcms.admin.prefix} and the two route switches. */
+    @org.springframework.beans.factory.annotation.Autowired
+    public RateLimitFilter(RateLimitProperties properties, org.springframework.core.env.Environment env) {
         this.properties = properties;
+        String api = prefix(env, "htcms.api.route-prefix", "api/hashtagcms");
+        String admin = prefix(env, "htcms.admin.prefix", "/admin");
+        if (on(env, "htcms.frontend.public-routes.enabled")) {
+            FRONTEND_POSTS.forEach((path, key) -> posts.put(path, new Rule(key)));
+        } else {
+            posts.put("/login", new Rule("login"));          // the form login stays, whatever the switch
+        }
+        ADMIN_POSTS.forEach((path, key) -> posts.put(admin + path, new Rule(key)));
+        boolean apiOn = on(env, "htcms.api.routes.enabled");
+        if (apiOn) {
+            API_POSTS.forEach((path, key) -> posts.put(api + path, new Rule(key)));
+        }
+        this.cacheBase = apiOn ? api + "/private/cache" : null;
+    }
+
+    private static boolean on(org.springframework.core.env.Environment env, String property) {
+        return env == null || !"false".equalsIgnoreCase(env.getProperty(property, "true").trim());
+    }
+
+    /** As the API and admin modules read their prefixes: a leading slash, no trailing one, blank is the root. */
+    static String prefix(org.springframework.core.env.Environment env, String property, String fallback) {
+        String value = env == null ? null : env.getProperty(property);
+        String p = (value == null ? fallback : value).trim();
+        if (p.isEmpty() || "/".equals(p)) {
+            return "";
+        }
+        if (!p.startsWith("/")) {
+            p = "/" + p;
+        }
+        while (p.length() > 1 && p.endsWith("/")) {
+            p = p.substring(0, p.length() - 1);
+        }
+        return p;
     }
 
     @Override
@@ -104,7 +172,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         if (!tryConsume(key, limit)) {
             log.warn("[rate-limit] {} {} blocked for {} ({} req/{}s exceeded)",
-                    rule.method(), request.getServletPath(), clientIp, limit.maxRequests(), limit.windowSeconds());
+                    request.getMethod(), request.getServletPath(), clientIp, limit.maxRequests(), limit.windowSeconds());
             response.setStatus(429);
             response.setHeader("Retry-After", String.valueOf(limit.windowSeconds()));
             response.setContentType("application/json");
@@ -119,31 +187,25 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private Rule matchRule(HttpServletRequest request) {
         String path = request.getServletPath();
         String method = request.getMethod();
-        if (isCacheAction(path) && ("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method))) {
+        if (path == null) {
+            return null;
+        }
+        if (("GET".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method)) && isCacheAction(path)) {
             return CACHE_RULE;
         }
-        for (Rule rule : RULES) {
-            if (rule.method().equalsIgnoreCase(method) && path.endsWith(rule.pathSuffix())) {
-                return rule;
-            }
-        }
-        return null;
+        return "POST".equalsIgnoreCase(method) ? posts.get(path) : null;
     }
 
-    /** {@code .../cache/<action>} or {@code .../cache/v1/<action>}. */
-    static boolean isCacheAction(String path) {
-        if (path == null) {
+    /** {@code <api>/private/cache/<action>} or {@code <api>/private/cache/v1/<action>}. */
+    boolean isCacheAction(String path) {
+        if (cacheBase == null || !path.startsWith(cacheBase + "/")) {
             return false;
         }
-        int slash = path.lastIndexOf('/');
-        if (slash < 0 || !CACHE_ACTIONS.contains(path.substring(slash + 1))) {
-            return false;
+        String rest = path.substring(cacheBase.length() + 1);
+        if (rest.startsWith("v1/")) {
+            rest = rest.substring(3);
         }
-        String parent = path.substring(0, slash);
-        if (parent.endsWith("/v1")) {
-            parent = parent.substring(0, parent.length() - 3);
-        }
-        return parent.endsWith("/cache");
+        return CACHE_ACTIONS.contains(rest);
     }
 
     /** Above this many tracked clients, finished windows are dropped so the map cannot grow without bound. */
