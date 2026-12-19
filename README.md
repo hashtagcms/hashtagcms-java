@@ -19,6 +19,12 @@ from the ready-made bundle jar.
 Free and open source under the Apache License 2.0 (see [LICENSE](LICENSE)). The PHP edition is MIT-licensed; both are
 free.
 
+### HashtagCMS ecosystem
+
+The Java edition is one half of the HashtagCMS ecosystem. Both editions share one data model and one headless API.
+
+![HashtagCMS Ecosystem](docs/img/hashtagcms-ecosystem.png)
+
 ---
 
 ## Installation
