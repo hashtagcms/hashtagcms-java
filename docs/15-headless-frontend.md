@@ -318,7 +318,12 @@ curl "http://localhost:8080/api/hashtagcms/public/service/v1/load-module?name=MO
 With `format=html`, `withCss=true` puts every `<link rel="stylesheet">` and `<style>` tag of the theme's header and
 footer content, then the category's, before the HTML, and `withJs=true` puts their `<script>` tags after it, so the
 HTML can be shown on a page that does not load the theme. Other tags (such as `<meta>`) are left out; `false`, `0`,
-`no` and `off` turn a flag off; without `format=html` they do nothing.
+`no` and `off` turn a flag off.
+
+Without `format=html`, the same flags add `css` and `js` lists to the JSON, beside `module` or `hook`:
+`{"css": [{"href": "/hashtag-cms/assets/fe/modern/css/app.css"}], "js": [{"src": "/hashtag-cms/assets/fe/modern/js/app.js"}]}`.
+An inline `<style>` or `<script>` is `{"inline": ...}`, and each entry has the tag's other attributes (`media`,
+`integrity`, `type`, `defer`, ...; an attribute with no value is `true`). PHP answers the same.
 
 What the HTML holds:
 - Only the module's own markup, plus the stylesheets and scripts asked for with `withCss` and `withJs`. The page

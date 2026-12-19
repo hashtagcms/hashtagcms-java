@@ -193,6 +193,28 @@ class ApiCommonControllerTest {
     }
 
     @Test
+    void withCssAndWithJsAddCssAndJsNodesToTheJson() {
+        Map<String, Object> meta = Map.of(
+                "theme", Map.of("headerContent", "<meta name=\"x\"><link rel=\"stylesheet\" href=\"/theme.css\" media=\"print\"><style>.t{}</style>",
+                        "footerContent", "<script src='/theme.js' defer></script>"),
+                "category", Map.of("headerContent", "<link rel=stylesheet href=/category.css integrity=\"sha384-x\">",
+                        "footerContent", "<script type=\"module\">var c = 1;</script>"));
+        Map<String, Object> answer = ApiCommonController.withAssetNodes(meta, new java.util.LinkedHashMap<>(Map.of("module", Map.of())), "true", "true");
+        assertThat(answer).containsOnlyKeys("module", "css", "js");
+        assertThat(answer.get("css")).isEqualTo(List.of(
+                Map.of("href", "/theme.css", "media", "print"),
+                Map.of("inline", ".t{}"),
+                Map.of("href", "/category.css", "integrity", "sha384-x")));
+        assertThat(answer.get("js")).isEqualTo(List.of(
+                Map.of("src", "/theme.js", "defer", true),
+                Map.of("inline", "var c = 1;", "type", "module")));
+        assertThat(ApiCommonController.withAssetNodes(meta, new java.util.LinkedHashMap<>(Map.of("hook", Map.of())), null, "1"))
+                .containsOnlyKeys("hook", "js");
+        assertThat(ApiCommonController.withAssetNodes(meta, new java.util.LinkedHashMap<>(Map.of("module", Map.of())), "false", "0"))
+                .containsOnlyKeys("module");
+    }
+
+    @Test
     void formatHtmlKeepsTheErrors() throws Exception {
         wirePage(ALIASES);
         assertThat(controller.loadModule(null, null, "NO_SUCH", "html", null, null, null).getStatusCode().value()).isEqualTo(404);

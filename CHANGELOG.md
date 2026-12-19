@@ -106,7 +106,8 @@ the admin and the pages behave as in HashtagCMS PHP.
   `viewName`, `dataType`, `data` and `moduleProps` (its query, cache and admin settings are not sent); a hook has
   `id`, `name`, `alias`, `direction` and its `modules`. Same as PHP.
 - `withCss` and `withJs` with `format=html`: the theme's and the category's stylesheets (before the HTML) and scripts
-  (after it), taken from their header and footer content. Same as PHP.
+  (after it), taken from their header and footer content. Without `format=html` they add `css` and `js` lists to the
+  JSON (`{"href"}`, `{"src"}` or `{"inline"}`, with the tag's other attributes). Same as PHP.
 
 ### Security
 - Rate limits for sign-in, password reset, forms, comments, profile and cache actions (`htcms.security.rate-limit.*`).

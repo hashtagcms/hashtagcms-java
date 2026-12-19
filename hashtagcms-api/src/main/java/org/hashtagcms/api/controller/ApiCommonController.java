@@ -87,7 +87,7 @@ public class ApiCommonController {
                 if (wantsHtml) {
                     return htmlResponse(withAssets(meta, moduleHtmlRenderer.renderModules(page, typedModules(page, name)), withCss, withJs));
                 }
-                return ResponseEntity.ok(Map.of("module", publicModule(module)));
+                return ResponseEntity.ok(withAssetNodes(meta, new java.util.LinkedHashMap<>(Map.of("module", publicModule(module))), withCss, withJs));
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the module alias", "status", 404));
@@ -120,7 +120,7 @@ public class ApiCommonController {
                 if (wantsHtml) {
                     return htmlResponse(withAssets(meta, moduleHtmlRenderer.renderModules(page, typedHookModules(page, name)), withCss, withJs));
                 }
-                return ResponseEntity.ok(Map.of("hook", publicHook(hook)));
+                return ResponseEntity.ok(withAssetNodes(meta, new java.util.LinkedHashMap<>(Map.of("hook", publicHook(hook))), withCss, withJs));
             }
         }
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Could not find the hook alias", "status", 404));
@@ -138,32 +138,83 @@ public class ApiCommonController {
      * shown on its own. Only {@code <link rel="stylesheet">}, {@code <style>} and {@code <script>} tags are taken. PHP the same.
      */
     static String withAssets(Map<String, Object> meta, String html, String withCss, String withJs) {
-        boolean css = flag(withCss);
-        boolean js = flag(withJs);
-        if (!css && !js) {
-            return html;
+        Map<String, List<String>> tags = assetTags(meta, withCss, withJs);
+        StringBuilder out = new StringBuilder();
+        tags.get("css").forEach(tag -> out.append(tag).append('\n'));
+        out.append(html == null ? "" : html);
+        tags.get("js").forEach(tag -> out.append('\n').append(tag));
+        return out.toString();
+    }
+
+    /**
+     * {@code withCss} and {@code withJs} without {@code format=html}: the same stylesheets and scripts as {@code css}
+     * and {@code js} lists beside the module or hook. A stylesheet is {@code {"href": ...}}, a script {@code {"src": ...}},
+     * an inline one {@code {"inline": ...}}; each also carries the tag's other attributes (media, integrity, type,
+     * defer, ...), a bare attribute as {@code true}. PHP the same.
+     */
+    static Map<String, Object> withAssetNodes(Map<String, Object> meta, Map<String, Object> answer, String withCss, String withJs) {
+        Map<String, List<String>> tags = assetTags(meta, withCss, withJs);
+        if (flag(withCss)) {
+            answer.put("css", tags.get("css").stream().map(t -> assetNode(t, "href")).toList());
         }
-        StringBuilder before = new StringBuilder();
-        StringBuilder after = new StringBuilder();
+        if (flag(withJs)) {
+            answer.put("js", tags.get("js").stream().map(t -> assetNode(t, "src")).toList());
+        }
+        return answer;
+    }
+
+    /** The stylesheet ({@code withCss}) and script ({@code withJs}) tags of the theme's, then the category's, header and footer content. */
+    private static Map<String, List<String>> assetTags(Map<String, Object> meta, String withCss, String withJs) {
+        List<String> css = new java.util.ArrayList<>();
+        List<String> js = new java.util.ArrayList<>();
         for (String owner : List.of("theme", "category")) {
             for (String part : List.of("headerContent", "footerContent")) {
                 Object value = asMap(meta.get(owner)).get(part);
                 String content = value == null ? "" : value.toString();
-                if (css) {
-                    java.util.regex.Matcher m = CSS_TAG.matcher(content);
-                    while (m.find()) {
-                        before.append(m.group()).append('\n');
-                    }
+                if (flag(withCss)) {
+                    CSS_TAG.matcher(content).results().forEach(r -> css.add(r.group()));
                 }
-                if (js) {
-                    java.util.regex.Matcher m = JS_TAG.matcher(content);
-                    while (m.find()) {
-                        after.append('\n').append(m.group());
-                    }
+                if (flag(withJs)) {
+                    JS_TAG.matcher(content).results().forEach(r -> js.add(r.group()));
                 }
             }
         }
-        return before + (html == null ? "" : html) + after;
+        return Map.of("css", css, "js", js);
+    }
+
+    private static final java.util.regex.Pattern TAG_PARTS = java.util.regex.Pattern.compile(
+            "^<([a-z]+)\\b([^>]*?)/?>(.*?)(?:</\\1\\s*>)?$", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern ATTRIBUTE = java.util.regex.Pattern.compile(
+            "([a-zA-Z_:][-a-zA-Z0-9_:.]*)(?:\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+)))?");
+
+    /** One tag as a node: its attributes ({@code rel} left out), and {@code inline} for a style or a script without {@code urlAttribute}. */
+    static Map<String, Object> assetNode(String tag, String urlAttribute) {
+        java.util.regex.Matcher parts = TAG_PARTS.matcher(tag.trim());
+        String attributes = parts.find() ? parts.group(2) : "";
+        String body = parts.hasMatch() && parts.group(3) != null ? parts.group(3).trim() : "";
+        Map<String, Object> attrs = new java.util.LinkedHashMap<>();
+        java.util.regex.Matcher a = ATTRIBUTE.matcher(attributes);
+        while (a.find()) {
+            String name = a.group(1).toLowerCase(java.util.Locale.ROOT);
+            if ("rel".equals(name)) {
+                continue;
+            }
+            Object value = !a.group().contains("=") ? Boolean.TRUE
+                    : a.group(2) != null ? a.group(2) : a.group(3) != null ? a.group(3) : nullToEmpty(a.group(4));
+            attrs.put(name, value);
+        }
+        Map<String, Object> node = new java.util.LinkedHashMap<>();
+        if (attrs.containsKey(urlAttribute)) {
+            node.put(urlAttribute, attrs.remove(urlAttribute));
+        } else {
+            node.put("inline", body);
+        }
+        node.putAll(attrs);
+        return node;
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
     }
 
     /** The {@code format=html} answer: the HTML alone. */
