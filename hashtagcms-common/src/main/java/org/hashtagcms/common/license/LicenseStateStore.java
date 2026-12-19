@@ -89,7 +89,8 @@ final class LicenseStateStore {
 
     private void save() {
         try {
-            Files.createDirectories(file.getParent());
+            // file is always <cacheDir>/license.state, so it has a parent.
+            Files.createDirectories(java.util.Objects.requireNonNull(file.getParent()));
             Properties out = new Properties();
             out.putAll(props);
             out.setProperty(SIG, checksum(props));

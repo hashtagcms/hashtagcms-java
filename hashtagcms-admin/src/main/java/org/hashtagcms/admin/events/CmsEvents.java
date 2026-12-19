@@ -103,7 +103,7 @@ public class CmsEvents {
                 try {
                     f.setAccessible(true);
                     out.putIfAbsent(snake(f.getName()), plain(f.get(entity)));
-                } catch (Exception ignored) {
+                } catch (IllegalAccessException | RuntimeException ignored) {
                     // inaccessible field: skip
                 }
             }

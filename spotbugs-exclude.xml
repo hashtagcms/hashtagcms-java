@@ -18,6 +18,12 @@
     <!-- The admin's bean keeps its old name on purpose; the class itself moved to core for the installer. -->
     <Match><Class name="org.hashtagcms.admin.service.LangDataCopier"/><Bug pattern="NM_SAME_SIMPLE_NAME_AS_SUPERCLASS"/></Match>
 
+    <!-- The Spring bean hands its MessageSource to the static AdminMessages.get(...) used outside beans, on purpose. -->
+    <Match><Class name="org.hashtagcms.admin.util.AdminMessages"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
+
+    <!-- viewRenderer is @Autowired (never null); settings() checks it for null only for the site id fallback. -->
+    <Match><Class name="org.hashtagcms.admin.controller.CategoryController"/><Method name="settings"/><Bug pattern="NP_NULL_ON_SOME_PATH"/></Match>
+
     <!-- Baseline (2026-12-08) -->
     <Match><Class name="org.hashtagcms.admin.controller.BaseController"/><Bug pattern="NP_NULL_PARAM_DEREF"/></Match>
     <Match><Class name="org.hashtagcms.admin.controller.BaseController"/><Bug pattern="RV_RETURN_VALUE_IGNORED_BAD_PRACTICE"/></Match>
