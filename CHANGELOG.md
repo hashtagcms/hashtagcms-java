@@ -6,7 +6,7 @@ when upgrading, and the PHP release it keeps in step with, where there is one.
 When you change behaviour, add a line under **Unreleased** in the same change. At release time, rename **Unreleased**
 to the version and date and start a new empty **Unreleased** section.
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-19)
 
 First release of HashtagCMS Java, under Apache 2.0: a Spring Boot 4.2 / Java 21 edition of HashtagCMS with packages
 `org.hashtagcms.*`, published to Maven Central under `org.hashtagcms` as modules (`hashtagcms-core`, `-support`,
