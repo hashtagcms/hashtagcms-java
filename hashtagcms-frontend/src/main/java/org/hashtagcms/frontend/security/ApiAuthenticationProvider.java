@@ -2,6 +2,7 @@ package org.hashtagcms.frontend.security;
 
 import lombok.extern.slf4j.Slf4j;
 import org.hashtagcms.api.gateway.UserGateway;
+import org.hashtagcms.support.security.CmsUserDetailsService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.AuthenticationServiceException;
@@ -56,7 +57,7 @@ public class ApiAuthenticationProvider implements AuthenticationProvider {
     }
 
     private UserDetails principal(UserGateway.UserAccount account, String userType) {
-        UserDetailsService local = localUsers.getIfAvailable();
+        UserDetailsService local = CmsUserDetailsService.pick(localUsers);
         if (local != null && account.email() != null) {
             try {
                 return local.loadUserByUsername(account.email());

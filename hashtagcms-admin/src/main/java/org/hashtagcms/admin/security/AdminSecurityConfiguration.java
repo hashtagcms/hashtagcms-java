@@ -4,6 +4,7 @@ import org.hashtagcms.support.security.CsrfProtectionMatcher;
 import org.hashtagcms.support.security.HashtagCmsSecurityFilterChain;
 import org.hashtagcms.support.security.LoginFailureHandler;
 import org.hashtagcms.support.security.CmsRememberMeServices;
+import org.hashtagcms.support.security.CmsUserDetailsService;
 import org.hashtagcms.support.security.RememberMeKey;
 import org.hashtagcms.support.security.RememberMeStamp;
 import org.springframework.beans.factory.ObjectProvider;
@@ -83,7 +84,8 @@ public class AdminSecurityConfiguration {
                         .invalidateHttpSession(true)
                         .deleteCookies("JSESSIONID", "remember-me")
                         .permitAll());
-        UserDetailsService users = userDetailsServices.getIfAvailable();
+        // The library's own store first: an app with a sign-in of its own has a second UserDetailsService.
+        UserDetailsService users = CmsUserDetailsService.pick(userDetailsServices);
         if (users != null) {
             // Same key, parameter and cookie as the website's chain, so the cookie works in both.
             String key = RememberMeKey.resolve(rememberMeKey);

@@ -57,9 +57,9 @@ class ApiSignInTest {
 
     @SuppressWarnings("unchecked")
     private static ObjectProvider<UserDetailsService> local(UserDetailsService uds) {
-        ObjectProvider<UserDetailsService> p = mock(ObjectProvider.class);
-        when(p.getIfAvailable()).thenReturn(uds);
-        return p;
+        java.util.Map<String, Object> beans = uds == null ? java.util.Map.of() : java.util.Map.of("users", uds);
+        return new org.springframework.beans.factory.support.StaticListableBeanFactory(beans)
+                .getBeanProvider(UserDetailsService.class);
     }
 
     private static Authentication form(String email, String password) {

@@ -59,7 +59,7 @@ public class DatabaseSessionConfiguration {
         Duration timeout = binder.bind("server.servlet.session.timeout", Duration.class)
                 .orElse(Duration.ofMinutes(30));
         String table = binder.bind("htcms.session.table", String.class)
-                .orElse(DatabaseSessionRepository.DEFAULT_TABLE).trim();
+                .map(String::trim).orElse(DatabaseSessionRepository.DEFAULT_TABLE);
         boolean ownPool = beanFactory.containsBean(SESSION_DATA_SOURCE);
         DataSource sessions = ownPool ? beanFactory.getBean(SESSION_DATA_SOURCE, DataSource.class)
                 : dataSource.getObject();

@@ -151,7 +151,8 @@ public class WebSecurityConfig {
         // on every login. The cookie is HttpOnly (TokenBasedRememberMeServices
         // default) and valid for 14 days. Not in api mode: the cookie would sign the
         // visitor in from the local store without an API token (PHP has none there either).
-        org.springframework.security.core.userdetails.UserDetailsService userDetailsService = userDetailsServices.getIfAvailable();
+        // The library's own store first: an app with a sign-in of its own has a second UserDetailsService.
+        org.springframework.security.core.userdetails.UserDetailsService userDetailsService = CmsUserDetailsService.pick(userDetailsServices);
         if (!apiMode() && userDetailsService != null) {
             String key = resolveRememberMeKey();
             httpSecurity.rememberMe(rm -> rm

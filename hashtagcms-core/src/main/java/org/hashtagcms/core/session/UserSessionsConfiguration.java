@@ -1,6 +1,7 @@
 package org.hashtagcms.core.session;
 
 import org.hashtagcms.support.security.CmsRememberMeServices;
+import org.hashtagcms.support.security.CmsUserDetailsService;
 import org.hashtagcms.support.security.RememberMeKey;
 import org.hashtagcms.support.security.RememberMeStamp;
 import org.springframework.beans.factory.ObjectProvider;
@@ -50,8 +51,8 @@ public class UserSessionsConfiguration {
                                    ObjectProvider<UserDetailsService> users,
                                    ObjectProvider<RememberMeStamp> stamp,
                                    @Value("${htcms.security.remember-me-key:${REMEMBER_ME_KEY:}}") String rememberMeKey) {
-        // getIfUnique: an app with a sign-in of its own has a second UserDetailsService (a @Primary one still wins).
-        UserDetailsService uds = users.getIfUnique();
+        // The library's own store first: an app with a sign-in of its own has a second UserDetailsService.
+        UserDetailsService uds = CmsUserDetailsService.pick(users);
         CmsRememberMeServices rememberMe = uds == null ? null
                 : new CmsRememberMeServices(RememberMeKey.resolve(rememberMeKey), uds, stamp.getIfAvailable());
         return new UserSessions(new JdbcTemplate(dataSource), databaseSessions.getIfAvailable(),

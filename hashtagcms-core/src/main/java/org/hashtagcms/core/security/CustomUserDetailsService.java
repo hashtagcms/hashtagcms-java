@@ -13,7 +13,7 @@ import java.util.Set;
 
 @lombok.extern.slf4j.Slf4j
 @Component
-public class CustomUserDetailsService implements UserDetailsService {
+public class CustomUserDetailsService implements org.hashtagcms.support.security.CmsUserDetailsService {
 
     @Autowired
     private UserRepository userRepository;
