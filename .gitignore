@@ -65,3 +65,9 @@ hashtagcms-app.log
 
 # Files uploaded by the running app (htcms.storage.local.upload-dir)
 /uploads/
+
+# Local AI tool notes (not part of the project)
+.antigravity/
+.antigravityignore
+.agent/
+.claude/
