@@ -65,13 +65,18 @@ class PostgresMappingTest {
     /**
      * The festival flags are smallint (PostgreSQL) / tinyint(1) (MySQL) columns, as in the V1
      * baselines, so the Integer fields map to them directly. A boolean converter here made
-     * every festival save fail on PostgreSQL ("autoplay is of type smallint").
+     * every festival save fail on PostgreSQL ("autoplay is of type smallint"). A database built by HashtagCMS PHP has
+     * real boolean columns instead: {@link org.hashtagcms.core.model.type.FlagType} reads and writes both.
      */
     @Test
     void festivalFlagsStayNumbers() throws Exception {
         for (String name : List.of("autoplay", "loop", "hover", "controls", "hideOnComplete")) {
             assertNull(Festival.class.getDeclaredField(name).getAnnotation(Convert.class), name);
             assertEquals(Integer.class, Festival.class.getDeclaredField(name).getType(), name);
+            org.hibernate.annotations.Type type = Festival.class.getDeclaredField(name)
+                    .getAnnotation(org.hibernate.annotations.Type.class);
+            assertNotNull(type, name + " needs @Type(FlagType.class) for PHP's boolean columns");
+            assertEquals(org.hashtagcms.core.model.type.FlagType.class, type.value(), name);
         }
     }
 

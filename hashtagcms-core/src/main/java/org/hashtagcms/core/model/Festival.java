@@ -1,6 +1,8 @@
 package org.hashtagcms.core.model;
 
+import org.hashtagcms.core.model.type.FlagType;
 import org.hibernate.annotations.SQLRestriction;
+import org.hibernate.annotations.Type;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -62,15 +64,21 @@ public class Festival extends CrudTimeProp implements Serializable {
 
     private Integer direction;
 
+    // Flags: smallint / tinyint(1) in the library's baselines, boolean in a PostgreSQL database built by PHP.
+    @Type(FlagType.class)
     private Integer autoplay;
 
+    @Type(FlagType.class)
     @Column(name = "`loop`")
     private Integer loop;
 
+    @Type(FlagType.class)
     private Integer hover;
 
+    @Type(FlagType.class)
     private Integer controls;
 
+    @Type(FlagType.class)
     @Column(name = "hide_on_complete")
     private Integer hideOnComplete;
 
