@@ -37,6 +37,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * at least {@link #TOUCH_INTERVAL} old. An attribute that can't be serialised is left out of the row (it stays
  * in this server's request only) and logged once per name.</p>
  *
+ * <p>The table is {@code sessions} unless another is named ({@code htcms.session.table}), for an app that keeps its
+ * sessions apart from PHP's; it must have the same columns. The name must be a plain identifier.</p>
+ *
  * <p>Before the CMS is installed there is no {@code sessions} table yet: the web installer's sessions are then kept
  * in this server's memory, and each one moves into the table on its first save once the table exists, so an
  * install in progress keeps its session.</p>
@@ -53,7 +56,14 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
     private static final String KEY_CREATED = "created";
     private static final String KEY_MAX_INACTIVE = "maxInactiveSeconds";
 
+    /** The default table, PHP's. */
+    public static final String DEFAULT_TABLE = "sessions";
+
+    private static final java.util.regex.Pattern PLAIN_IDENTIFIER =
+            java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,62}");
+
     private final JdbcTemplate jdbc;
+    private final String table;
     private final Duration defaultMaxInactive;
     private final DefaultSerializer serializer = new DefaultSerializer();
     private final DefaultDeserializer deserializer;
@@ -68,9 +78,28 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
     private volatile long tableCheckedAt;
 
     public DatabaseSessionRepository(JdbcTemplate jdbc, Duration defaultMaxInactive, ClassLoader classLoader) {
+        this(jdbc, defaultMaxInactive, classLoader, DEFAULT_TABLE);
+    }
+
+    /**
+     * @param table the sessions table, a plain identifier (letters, digits, underscore; not starting with a digit)
+     * @throws IllegalArgumentException when {@code table} is anything else
+     */
+    public DatabaseSessionRepository(JdbcTemplate jdbc, Duration defaultMaxInactive, ClassLoader classLoader,
+                                     String table) {
+        if (table == null || !PLAIN_IDENTIFIER.matcher(table).matches()) {
+            throw new IllegalArgumentException("htcms.session.table must be a plain table name (letters, digits and _,"
+                    + " not starting with a digit), got: " + table);
+        }
+        this.table = table;
         this.jdbc = jdbc;
         this.defaultMaxInactive = defaultMaxInactive;
         this.deserializer = new DefaultDeserializer(classLoader);
+    }
+
+    /** The table sessions are kept in. */
+    public String table() {
+        return table;
     }
 
     @Override
@@ -89,7 +118,7 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
         }
         tableCheckedAt = now;
         try {
-            jdbc.queryForList("SELECT id FROM sessions WHERE 1 = 0");
+            jdbc.queryForList("SELECT id FROM " + table + " WHERE 1 = 0");
             tableReady = true;
         } catch (org.springframework.dao.DataAccessException e) {
             tableReady = false;
@@ -119,21 +148,21 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
         long lastActivity = session.getLastAccessedTime().getEpochSecond();
         boolean moved = session.storedId() != null && !session.storedId().equals(session.getId());
         if (moved) {
-            jdbc.update("UPDATE sessions SET id = ? WHERE id = ?", session.getId(), session.storedId());
+            jdbc.update("UPDATE " + table + " SET id = ? WHERE id = ?", session.getId(), session.storedId());
         }
         if (session.storedId() == null || moved || !payload.equals(session.storedPayload())) {
             RequestInfo info = RequestInfo.current();
-            int updated = jdbc.update("UPDATE sessions SET user_id = ?, ip_address = ?, user_agent = ?, payload = ?,"
+            int updated = jdbc.update("UPDATE " + table + " SET user_id = ?, ip_address = ?, user_agent = ?, payload = ?,"
                             + " last_activity = ? WHERE id = ?",
                     userId(session), info.ipAddress(), info.userAgent(), payload, lastActivity, session.getId());
             if (updated == 0) {
-                jdbc.update("INSERT INTO sessions (id, user_id, ip_address, user_agent, payload, last_activity)"
+                jdbc.update("INSERT INTO " + table + " (id, user_id, ip_address, user_agent, payload, last_activity)"
                                 + " VALUES (?, ?, ?, ?, ?, ?)",
                         session.getId(), userId(session), info.ipAddress(), info.userAgent(), payload, lastActivity);
             }
             session.markSaved(payload, lastActivity);
         } else if (lastActivity - session.storedLastActivity() >= TOUCH_INTERVAL.toSeconds()) {
-            jdbc.update("UPDATE sessions SET last_activity = ? WHERE id = ?", lastActivity, session.getId());
+            jdbc.update("UPDATE " + table + " SET last_activity = ? WHERE id = ?", lastActivity, session.getId());
             session.markSaved(payload, lastActivity);
         }
     }
@@ -155,7 +184,7 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
             return null;
         }
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT payload, last_activity FROM sessions WHERE id = ?", id);
+                "SELECT payload, last_activity FROM " + table + " WHERE id = ?", id);
         if (rows.isEmpty()) {
             return null;
         }
@@ -185,7 +214,7 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
         if (!tableReady()) {
             return;
         }
-        jdbc.update("DELETE FROM sessions WHERE id = ?", id);
+        jdbc.update("DELETE FROM " + table + " WHERE id = ?", id);
     }
 
     /** Ends every session of this user except {@code keepId} (log out other devices); returns how many. */
@@ -197,7 +226,7 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
         if (!tableReady()) {
             return 0;
         }
-        return jdbc.update("DELETE FROM sessions WHERE user_id = ? AND id <> ?", userId, keepId == null ? "" : keepId);
+        return jdbc.update("DELETE FROM " + table + " WHERE user_id = ? AND id <> ?", userId, keepId == null ? "" : keepId);
     }
 
     /** Deletes the sessions idle for longer than the default timeout; returns how many. */
@@ -207,7 +236,7 @@ public class DatabaseSessionRepository implements SessionRepository<DatabaseSess
             return 0;
         }
         long cutoff = now.minus(defaultMaxInactive).getEpochSecond();
-        return jdbc.update("DELETE FROM sessions WHERE last_activity < ?", cutoff);
+        return jdbc.update("DELETE FROM " + table + " WHERE last_activity < ?", cutoff);
     }
 
     private Long userId(DatabaseSession session) {

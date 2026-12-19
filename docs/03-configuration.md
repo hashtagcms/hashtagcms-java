@@ -286,6 +286,26 @@ signed out, and an admin save would fail its CSRF check. The two stores:
   the table once it's there. Because sessions live in the table, people stay signed in when the app restarts
   or is redeployed. After an upgrade that changes a class stored in the session, an old row may no longer be
   readable: it is deleted (with a warning in the log) and that visitor simply signs in again.
+- **Another table, another pool:** `htcms.session.table` (env `HTCMS_SESSION_TABLE`, default `sessions`) names
+  the table, for a website that should not share PHP's `sessions` table (with the same columns; a plain table name
+  only). Sessions are written through the app's DataSource, unless the app declares a DataSource bean named
+  `htcmsSessionDataSource`: then through that one. This lets a website whose main pool is read-only (a database
+  user that may only `SELECT`) keep its sessions with a second, small pool whose user may write only that table:
+
+  ```java
+  @Bean(name = "htcmsSessionDataSource", defaultCandidate = false) // never injected as "the" DataSource
+  DataSource htcmsSessionDataSource() {
+      HikariDataSource ds = new HikariDataSource();
+      ds.setJdbcUrl("jdbc:postgresql://db/cms");
+      ds.setUsername("site_sessions");   // GRANT SELECT, INSERT, UPDATE, DELETE ON site_sessions
+      ds.setPassword(System.getenv("SESSION_DB_PASSWORD"));
+      ds.setMaximumPoolSize(3);
+      return ds;
+  }
+  ```
+
+  `defaultCandidate = false` keeps Spring Boot's own DataSource (from `spring.datasource.*`) in place and keeps
+  JPA on it.
 - **Sessions in memory:** `htcms.session.store=memory`, each server's own memory. Fine for one server; with
   several, turn on sticky sessions on the load balancer. A website in `api` mode has no database, so it always
   keeps sessions in memory (setting `database` there stops startup with this advice).

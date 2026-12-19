@@ -281,4 +281,43 @@ class DatabaseSessionRepositoryTest {
         assertEquals(3, other.findById(session.getId()).<Integer>getAttribute("install_step"),
                 "another server reads it from the table");
     }
+
+    /** htcms.session.table: an app that may not write PHP's sessions table keeps its sessions in a table of its own. */
+    @Test
+    void sessionsCanLiveInAnotherTable() throws Exception {
+        jdbc.execute("CREATE TABLE site_sessions (id varchar(255) PRIMARY KEY, user_id integer, ip_address varchar(45),"
+                + " user_agent text, payload text NOT NULL, last_activity integer NOT NULL)");
+        DatabaseSessionRepository site = new DatabaseSessionRepository(jdbc, Duration.ofMinutes(30),
+                getClass().getClassLoader(), "site_sessions");
+        DatabaseSessionRepository otherServer = new DatabaseSessionRepository(jdbc, Duration.ofMinutes(30),
+                getClass().getClassLoader(), "site_sessions");
+
+        DatabaseSession session = site.createSession();
+        session.setAttribute("cart", "two tickets");
+        inRequest(() -> site.save(session));
+        assertEquals("two tickets", otherServer.findById(session.getId()).<String>getAttribute("cart"));
+        assertEquals(1, (int) jdbc.queryForObject("SELECT COUNT(*) FROM site_sessions", Integer.class));
+        assertEquals(0, rows(), "nothing goes to PHP's sessions table");
+
+        // Touch, id change, expiry and delete all use the same table.
+        String oldId = session.getId();
+        session.changeSessionId();
+        inRequest(() -> site.save(session));
+        assertNull(otherServer.findById(oldId));
+        assertNotNull(otherServer.findById(session.getId()));
+        assertEquals(0, site.deleteExpired(Instant.now()));
+        assertEquals(1, site.deleteExpired(Instant.now().plus(Duration.ofHours(1))));
+        assertEquals(0, (int) jdbc.queryForObject("SELECT COUNT(*) FROM site_sessions", Integer.class));
+    }
+
+    @Test
+    void aTableNameMustBeAPlainIdentifier() {
+        for (String bad : List.of("", " ", "sessions; DROP TABLE users", "site-sessions", "1sessions", "a.b", "\"s\"")) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> new DatabaseSessionRepository(jdbc, Duration.ofMinutes(30), getClass().getClassLoader(), bad),
+                    bad);
+        }
+        assertEquals("Site_Sessions2", new DatabaseSessionRepository(jdbc, Duration.ofMinutes(30),
+                getClass().getClassLoader(), "Site_Sessions2").table());
+    }
 }

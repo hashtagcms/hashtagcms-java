@@ -6,6 +6,23 @@ when upgrading, and the PHP release it keeps in step with, where there is one.
 When you change behaviour, add a line under **Unreleased** in the same change. At release time, rename **Unreleased**
 to the version and date and start a new empty **Unreleased** section.
 
+## Unreleased
+
+### Fixed
+- **Festival flags on a PostgreSQL database built by HashtagCMS PHP:** `autoplay`, `loop`, `hover`, `controls` and
+  `hide_on_complete` are real `boolean` columns there (Laravel `$table->boolean()`), `smallint` in the library's
+  baseline. Saving a festival failed with "column autoplay is of type boolean but expression is of type integer".
+  The fields stay `Integer` (0/1) and now read and write either column type (`FlagType`). Nothing to do when
+  upgrading. Other entities checked against the PHP schema: no other `boolean` column (`cms_permissions.readonly`
+  is a `tinyInteger` in PHP and already mapped as `smallint`).
+
+### Added
+- **`htcms.session.table`** (default `sessions`): the table database sessions are kept in, so a website can keep
+  its sessions apart from PHP's `sessions` table. A plain table name only; anything else stops startup.
+- **`htcmsSessionDataSource`:** when the app declares a DataSource bean with this name (with
+  `defaultCandidate = false`), database sessions use it instead of the main DataSource, so a website whose main
+  pool is read-only can still write its sessions (docs/03, Sessions on several servers).
+
 ## 1.0.0 (2026-12-19)
 
 First release of HashtagCMS Java, under Apache 2.0: a Spring Boot 4.2 / Java 21 edition of HashtagCMS with packages

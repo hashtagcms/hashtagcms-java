@@ -189,6 +189,9 @@
 # Sessions: database (default, the sessions table, shared by every server or container, like
 # Laravel) or memory (each server's own; use sticky sessions with several servers).
 # htcms.session.store=database
+# The table for database sessions (default sessions, PHP's). Another table needs the same columns.
+# A DataSource bean named htcmsSessionDataSource, if the app declares one, is used for sessions.
+# htcms.session.table=sessions
 # Web installer (/install): open only until the first admin exists, and only for the browser that
 # opened it first. false removes it (install with ./htcms cms:install).
 # htcms.installer.enabled=true
