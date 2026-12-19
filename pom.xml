@@ -66,7 +66,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <resilience4j.version>2.4.0</resilience4j.version>
         <license-client.version>1.0.0</license-client.version>
-        <disruptor.version>3.4.4</disruptor.version>
+        <disruptor.version>4.0.0</disruptor.version>
         <db-scheduler.version>17.3.0</db-scheduler.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Set to true in a module that must not go to Maven Central (the bundle app, examples). -->
