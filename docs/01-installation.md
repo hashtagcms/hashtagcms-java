@@ -95,7 +95,7 @@ Import the BOM, then add the starter (or only the modules you want, see [What ea
 
 ```xml
 <properties>
-  <hashtagcms.version>1.0.0</hashtagcms.version>
+  <hashtagcms.version>1.0.1</hashtagcms.version>
 </properties>
 
 <dependencyManagement>
@@ -122,7 +122,7 @@ Import the BOM, then add the starter (or only the modules you want, see [What ea
 
 ```groovy
 dependencies {
-    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
     implementation 'org.hashtagcms:hashtagcms-starter'
 }
 ```
@@ -238,7 +238,7 @@ files below by hand.
 
   <properties>
     <java.version>21</java.version>
-    <hashtagcms.version>1.0.0</hashtagcms.version>
+    <hashtagcms.version>1.0.1</hashtagcms.version>
   </properties>
 
   <dependencyManagement>
@@ -293,7 +293,7 @@ repositories {
 }
 
 dependencies {
-    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
     implementation 'org.hashtagcms:hashtagcms-starter'
 }
 ```
@@ -446,7 +446,7 @@ A server that answers only the REST API: for a mobile app, a JavaScript site, or
 **Gradle:**
 
 ```groovy
-implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
 implementation 'org.hashtagcms:hashtagcms-api'
 ```
 
@@ -524,7 +524,7 @@ The website alone, with no database of its own: every page, setting and sign-in 
 **Gradle:**
 
 ```groovy
-implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
 implementation 'org.hashtagcms:hashtagcms-frontend'
 ```
 
@@ -576,7 +576,7 @@ or clear it after an edit, is in [Headless Frontend → Caching](15-headless-fro
 **Gradle:**
 
 ```groovy
-implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
 implementation 'org.hashtagcms:hashtagcms-admin'
 ```
 

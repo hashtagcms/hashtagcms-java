@@ -6,13 +6,13 @@
     <parent>
         <groupId>org.hashtagcms</groupId>
         <artifactId>hashtagcms-java</artifactId>
-        <version>1.0.1-SNAPSHOT</version>
+        <version>1.0.1</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <groupId>com.example.consumer</groupId>
     <artifactId>consumer-app</artifactId>
-    <version>1.0.1-SNAPSHOT</version>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
 
     <name>HashtagCMS Example Consumer App</name>

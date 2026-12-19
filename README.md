@@ -68,7 +68,7 @@ lists what you can change. For MySQL, MariaDB, PostgreSQL or Docker, see [path C
     <dependency>
       <groupId>org.hashtagcms</groupId>
       <artifactId>hashtagcms-bom</artifactId>
-      <version>1.0.0</version>
+      <version>1.0.1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -85,7 +85,7 @@ lists what you can change. For MySQL, MariaDB, PostgreSQL or Docker, see [path C
 
 ```groovy
 dependencies {
-    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.0')
+    implementation platform('org.hashtagcms:hashtagcms-bom:1.0.1')
     implementation 'org.hashtagcms:hashtagcms-starter'
 }
 ```

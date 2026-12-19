@@ -120,7 +120,7 @@ notice-board/
     <dependency>
       <groupId>org.hashtagcms</groupId>
       <artifactId>hashtagcms-bom</artifactId>
-      <version>1.0.0</version>
+      <version>1.0.1</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>

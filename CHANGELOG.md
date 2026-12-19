@@ -8,6 +8,8 @@ to the version and date and start a new empty **Unreleased** section.
 
 ## Unreleased
 
+## 1.0.1 (2026-12-19)
+
 ### Fixed
 - **Festival flags on a PostgreSQL database built by HashtagCMS PHP:** `autoplay`, `loop`, `hover`, `controls` and
   `hide_on_complete` are real `boolean` columns there (Laravel `$table->boolean()`), `smallint` in the library's
